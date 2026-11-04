@@ -1,6 +1,6 @@
 ---
 id: '003'
-status: in-progress
+status: doing
 priority: haute
 estimate: ''
 order: 30
@@ -45,3 +45,5 @@ Palette chaleureuse/organique, typographie, espacements, rayons, ombres, icônes
 
 ## Commentaires
 
+**Assistant IA** — 2026-11-04 18:00
+Tokens, thèmes clair/sombre, contrastes validés (0 échec) et guide de style livrés (`design/`). Nutri-Score revu : segments francs, le grade actif est agrandi et dépasse du cadre. Feuille « Y aller » retirée (gérée par le système, voir carte 020). Composants portés en React dans `frontend/src/components/ui.tsx` (icônes : Phosphor). Reste : tableaux, menus, sélecteur de date, états vides illustrés, contraste du texte sur Nutri-Score C/D.
