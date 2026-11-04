@@ -120,3 +120,33 @@ class Invitation(models.Model):
 
     def __str__(self) -> str:
         return f"{self.email} → {self.household}"
+
+
+class PasswordReset(models.Model):
+    """Lien de réinitialisation de mot de passe, à usage unique. Le jeton n'est jamais stocké en clair."""
+
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="password_resets")
+    token_hash = models.CharField(max_length=64, unique=True)
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    created_at = models.DateTimeField(auto_now_add=True)
+    expires_at = models.DateTimeField()
+    used_at = models.DateTimeField(null=True, blank=True)
+
+    @classmethod
+    def issue(cls, *, user: User, ttl: timedelta, created_by: User | None = None) -> tuple["PasswordReset", str]:
+        """Remplace les liens non utilisés de cet utilisateur et renvoie (lien, jeton en clair)."""
+        cls.objects.filter(user=user, used_at__isnull=True).delete()
+        token = secrets.token_urlsafe(32)
+        obj = cls.objects.create(user=user, token_hash=hash_token(token), created_by=created_by, expires_at=timezone.now() + ttl)
+        return obj, token
+
+    @classmethod
+    def find_valid(cls, token: str) -> "PasswordReset | None":
+        return (
+            cls.objects.select_related("user")
+            .filter(token_hash=hash_token(token), used_at__isnull=True, expires_at__gt=timezone.now(), user__is_active=True)
+            .first()
+        )
+
+    def __str__(self) -> str:
+        return f"reset for {self.user}"

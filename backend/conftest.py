@@ -72,3 +72,11 @@ def member(member_user) -> ApiClient:
 @pytest.fixture
 def anon() -> ApiClient:
     return ApiClient()
+
+
+@pytest.fixture
+def public() -> ApiClient:
+    """Visiteur non connecté, avec le cookie CSRF (routes publiques : connexion, réinitialisation…)."""
+    c = ApiClient()
+    c.cookies["csrftoken"] = "test"
+    return c

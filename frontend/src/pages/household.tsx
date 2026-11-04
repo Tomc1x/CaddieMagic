@@ -1,14 +1,14 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import { Trash, UserPlus, X } from "@phosphor-icons/react";
+import { Key, Trash, UserPlus, X } from "@phosphor-icons/react";
 import { Button, Card, Chip, Field, IconButton, PageHeader, SectionTitle, Select, Sheet, Skeleton } from "@/components/ui";
 import { CopyLink } from "@/components/CopyLink";
 import { useErrorText } from "@/lib/errors";
 import { useUser } from "@/lib/auth";
 import { shortDate } from "@/lib/format";
 import {
-  createInvitation, householdKey, inviteLink, invitationsKey, membersKey, removeMember, revokeInvitation, saveHousehold, setMemberRole,
+  createInvitation, householdKey, inviteLink, issuePasswordReset, resetLink, invitationsKey, membersKey, removeMember, revokeInvitation, saveHousehold, setMemberRole,
   useHousehold, useInvitations, useMembers, type InvitationCreated, type Member,
 } from "@/lib/household";
 
@@ -26,6 +26,7 @@ export function Household() {
   const [actionError, setActionError] = useState("");
   const [inviteOpen, setInviteOpen] = useState(false);
   const [toRemove, setToRemove] = useState<Member | null>(null);
+  const [resetFor, setResetFor] = useState<Member | null>(null);
   const msg = useErrorText();
   const refreshMembers = () => qc.invalidateQueries({ queryKey: membersKey });
 
@@ -92,6 +93,7 @@ export function Household() {
                       <option value="admin">{t("Admin")}</option>
                     </Select>
                   </div>
+                  <IconButton label={t("Reset password for {{name}}", { name: m.name || m.email })} onClick={() => setResetFor(m)}><Key size={20} /></IconButton>
                   <IconButton label={t("Remove {{name}}", { name: m.name || m.email })} onClick={() => setToRemove(m)}><Trash size={20} /></IconButton>
                 </>
               ) : (
@@ -122,6 +124,8 @@ export function Household() {
       <DetailsForm key={household.data.id + household.data.name + household.data.people_count} isAdmin={isAdmin} initial={household.data} />
 
       <InviteSheet open={inviteOpen} onClose={() => { setInviteOpen(false); void qc.invalidateQueries({ queryKey: invitationsKey }); }} />
+
+      <ResetSheet member={resetFor} onClose={() => setResetFor(null)} />
 
       <Sheet open={!!toRemove} onClose={() => setToRemove(null)} title={t("Remove {{name}}?", { name: toRemove?.name || toRemove?.email || "" })}>
         <p className="mb-4 text-ink-2">{t("They'll lose access to your household's lists, stock and planning.")}</p>
@@ -240,6 +244,51 @@ function InviteSheet({ open, onClose }: { open: boolean; onClose: () => void }) 
           </Select>
           <Button type="submit" disabled={pending}>{t("Create invitation")}</Button>
         </form>
+      )}
+    </Sheet>
+  );
+}
+
+function ResetSheet({ member, onClose }: { member: Member | null; onClose: () => void }) {
+  const { t } = useTranslation();
+  const msg = useErrorText();
+  const [token, setToken] = useState<string | null>(null);
+  const [error, setError] = useState("");
+  const [pending, setPending] = useState(false);
+  const name = member?.name || member?.email || "";
+
+  // Repart de zéro à chaque ouverture : un lien n'est jamais réaffiché.
+  useEffect(() => {
+    if (member) { setToken(null); setError(""); }
+  }, [member]);
+
+  async function create() {
+    if (!member || pending) return;
+    setPending(true);
+    setError("");
+    try {
+      setToken((await issuePasswordReset(member.id)).token);
+    } catch (err) {
+      setError(msg(err));
+    } finally {
+      setPending(false);
+    }
+  }
+
+  return (
+    <Sheet open={!!member} onClose={onClose} title={t("Reset password for {{name}}", { name })}>
+      {token ? (
+        <div className="grid gap-3">
+          <p className="text-sm text-ink-2">{t("Send this link to {{name}}. It's valid for 24 hours and shown only once. Creating a new one cancels this one.", { name })}</p>
+          <CopyLink value={resetLink(token)} />
+          <div className="flex justify-end"><Button onClick={onClose}>{t("Done")}</Button></div>
+        </div>
+      ) : (
+        <div className="grid gap-4">
+          {error && <p role="alert" className="rounded-field bg-clay-soft p-3 text-sm font-semibold text-up">{error}</p>}
+          <p>{t("This creates a link that lets {{name}} choose a new password. Their current password keeps working until they use it.", { name })}</p>
+          <Button onClick={create} disabled={pending}>{t("Create reset link")}</Button>
+        </div>
       )}
     </Sheet>
   );

@@ -9,6 +9,8 @@ import { AuthProvider, PublicOnly, RequireAuth } from "@/lib/auth";
 const page = <M,>(load: () => Promise<M>, name: keyof M) => lazy(() => load().then((m) => ({ default: m[name] as unknown as ComponentType })));
 
 const Login = page(() => import("@/pages/auth-forms"), "Login");
+const ForgotPassword = page(() => import("@/pages/password-reset"), "ForgotPassword");
+const ResetPassword = page(() => import("@/pages/password-reset"), "ResetPassword");
 const Onboarding = page(() => import("@/pages/onboarding"), "Onboarding");
 const Signup = page(() => import("@/pages/auth-forms"), "Signup");
 const Home = page(() => import("@/pages/home"), "Home");
@@ -61,6 +63,12 @@ export function App() {
                 <Route path="/login" element={<Login />} />
                 <Route path="/signup" element={<Signup />} />
               </Route>
+            </Route>
+
+            {/* Réinitialisation du mot de passe : ouverte à tous (même connecté, un lien reçu doit fonctionner) */}
+            <Route element={<Bare />}>
+              <Route path="/forgot-password" element={<ForgotPassword />} />
+              <Route path="/reset-password" element={<ResetPassword />} />
             </Route>
 
             {/* Utilisateurs connectés */}

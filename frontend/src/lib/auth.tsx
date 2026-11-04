@@ -15,7 +15,7 @@ export type AuthUser = {
   household_id: number | null;
   household_onboarded: boolean | null;
 };
-export type InstanceStatus = { initialized: boolean; open_signup: boolean };
+export type InstanceStatus = { initialized: boolean; open_signup: boolean; password_reset_email: boolean };
 
 type State = "loading" | "error" | "uninitialized" | "anonymous" | "authenticated";
 type SignupInput = { name: string; email: string; password: string; language?: string; invite_token?: string };

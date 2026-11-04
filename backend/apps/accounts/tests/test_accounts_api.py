@@ -49,7 +49,7 @@ def login_as(email: str) -> Client:
 # ───────── Amorçage et inscription ─────────
 @pytest.mark.django_db
 def test_status_before_and_after_bootstrap(client):
-    assert api(client, "get", "/auth/status").json() == {"initialized": False, "open_signup": False}
+    assert api(client, "get", "/auth/status").json() == {"initialized": False, "open_signup": False, "password_reset_email": False}
     api(client, "post", "/auth/signup", {"name": "Alex", "email": "alex@example.com", "password": PWD})
     assert api(client, "get", "/auth/status").json()["initialized"] is True
 

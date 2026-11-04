@@ -1,15 +1,18 @@
 """Règles métier des comptes et du foyer (sans dépendance à HTTP, donc faciles à tester)."""
 
+from datetime import timedelta
+
 from django.conf import settings
 from django.contrib.auth import authenticate
 from django.contrib.auth.password_validation import validate_password
 from django.core.cache import cache
 from django.core.exceptions import ValidationError
+from django.core.mail import send_mail
 from django.core.validators import validate_email
 from django.db import transaction
 from django.utils import timezone
 
-from .models import Household, Invitation, Role, User
+from .models import Household, Invitation, PasswordReset, Role, User
 
 MAX_FAILED_LOGINS = 5
 DEFAULT_HOUSEHOLD_NAMES = {"en": "My household", "fr": "Mon foyer"}
@@ -129,3 +132,61 @@ def invite(*, household: Household, actor: User, email: str, role: str) -> tuple
         raise ServiceError(409, "This person already has an account.")
     Invitation.objects.filter(household=household, email=email, accepted_at__isnull=True).delete()
     return Invitation.issue(household=household, email=email, role=role, invited_by=actor)
+
+
+# ───────── Réinitialisation de mot de passe ─────────
+RESET_REQUESTS_PER_HOUR = 3
+
+_RESET_MAIL = {
+    "en": (
+        "Reset your CaddieMagic password",
+        "Hello {name},\n\nUse this link to choose a new password (valid {minutes} minutes):\n{link}\n\n"
+        "If you did not ask for this, ignore this message.",
+    ),
+    "fr": (
+        "Réinitialisez votre mot de passe CaddieMagic",
+        "Bonjour {name},\n\nUtilisez ce lien pour choisir un nouveau mot de passe (valable {minutes} minutes) :\n{link}\n\n"
+        "Si vous n'êtes pas à l'origine de cette demande, ignorez ce message.",
+    ),
+}
+
+
+def issue_reset_for_member(*, household: Household, actor: User, target: User) -> tuple[PasswordReset, str]:
+    """L'admin génère un lien à transmettre à un membre (aucun e-mail nécessaire)."""
+    if target.household_id != household.id:
+        raise ServiceError(404, "Member not found.")
+    return PasswordReset.issue(user=target, ttl=timedelta(hours=settings.PASSWORD_RESET_ADMIN_TTL_HOURS), created_by=actor)
+
+
+def request_reset_by_email(*, email: str, base_url: str) -> None:
+    """Envoie un lien court par e-mail. Ne révèle jamais si l'adresse existe, ni si la limite est atteinte."""
+    email = _check_email(email)
+    if not settings.PASSWORD_RESET_EMAIL_ENABLED:
+        return
+    key = f"reset-req:{email}"
+    count = cache.get(key, 0)
+    if count >= RESET_REQUESTS_PER_HOUR:
+        return
+    cache.set(key, count + 1, 3600)
+    user = User.objects.filter(email=email, is_active=True).first()
+    if user is None:
+        return
+    minutes = settings.PASSWORD_RESET_EMAIL_TTL_MINUTES
+    _, token = PasswordReset.issue(user=user, ttl=timedelta(minutes=minutes))
+    subject, body = _RESET_MAIL.get(user.language, _RESET_MAIL["en"])
+    link = f"{base_url.rstrip('/')}/reset-password?token={token}"
+    send_mail(subject, body.format(name=user.name or user.email, minutes=minutes, link=link), settings.DEFAULT_FROM_EMAIL, [user.email])
+
+
+def confirm_reset(*, token: str, password: str) -> User:
+    reset = PasswordReset.find_valid(token)
+    if reset is None:
+        raise ServiceError(404, "This reset link is invalid or has expired.")
+    user = reset.user
+    _check_password(password, user)  # en cas d'échec, le lien reste utilisable
+    with transaction.atomic():
+        user.set_password(password)  # invalide aussi les sessions ouvertes (empreinte du mot de passe)
+        user.save(update_fields=["password"])
+        PasswordReset.objects.filter(user=user, used_at__isnull=True).update(used_at=timezone.now())
+    cache.delete(f"login-fail:{user.email}")
+    return user

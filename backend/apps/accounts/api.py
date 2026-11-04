@@ -7,7 +7,7 @@ from ninja.errors import HttpError
 from ninja.security import APIKeyCookie
 
 from . import services
-from .models import Household, Invitation, User
+from .models import Household, Invitation, PasswordReset, User
 from .services import ServiceError
 
 router = Router(tags=["accounts"])
@@ -161,7 +161,11 @@ def instance_status(request):
     """Permet à l'interface de savoir s'il faut afficher l'amorçage (aucun compte) ou la connexion."""
     from django.conf import settings
 
-    return {"initialized": Household.objects.exists(), "open_signup": settings.ALLOW_OPEN_SIGNUP}
+    return {
+        "initialized": Household.objects.exists(),
+        "open_signup": settings.ALLOW_OPEN_SIGNUP,
+        "password_reset_email": settings.PASSWORD_RESET_EMAIL_ENABLED,
+    }
 
 
 @router.get("/auth/invitation", auth=None, response={200: InvitationInfo, 404: Detail})
@@ -256,6 +260,56 @@ def complete_onboarding(request):
     h.onboarded = True
     h.save(update_fields=["onboarded"])
     return h
+
+
+class ResetIssued(Schema):
+    token: str  # affiché une seule fois ; l'admin transmet le lien
+    expires_at: str
+
+
+class ResetRequestIn(Schema):
+    email: str
+
+
+class ResetConfirmIn(Schema):
+    token: str
+    password: str
+
+
+class ResetInfo(Schema):
+    email: str
+
+
+@router.post("/household/members/{member_id}/password-reset", response={201: ResetIssued})
+def issue_password_reset(request, member_id: int):
+    h = _require_admin(request)
+    target = h.members.filter(id=member_id).first()
+    if target is None:
+        raise HttpError(404, "Member not found.")
+    reset, token = services.issue_reset_for_member(household=h, actor=request.user, target=target)
+    return Status(201, {"token": token, "expires_at": reset.expires_at.isoformat()})
+
+
+@router.get("/auth/password-reset", auth=None, response={200: ResetInfo, 404: Detail})
+def password_reset_info(request, token: str):
+    """Permet à la page de réinitialisation de vérifier le lien avant d'afficher le formulaire."""
+    reset = PasswordReset.find_valid(token)
+    if reset is None:
+        raise HttpError(404, "This reset link is invalid or has expired.")
+    return {"email": reset.user.email}
+
+
+@router.post("/auth/password-reset/request", auth=CsrfCheck(), response={202: Detail, 422: Detail})
+def password_reset_request(request, data: ResetRequestIn):
+    """Réponse identique que l'adresse existe ou non (pas d'énumération des comptes)."""
+    services.request_reset_by_email(email=data.email, base_url=request.build_absolute_uri("/"))
+    return Status(202, {"detail": "ok"})
+
+
+@router.post("/auth/password-reset/confirm", auth=CsrfCheck(), response={200: Detail, 404: Detail, 422: Detail})
+def password_reset_confirm(request, data: ResetConfirmIn):
+    services.confirm_reset(token=data.token, password=data.password)
+    return {"detail": "ok"}
 
 
 @router.get("/household/members", response=list[MemberOut])

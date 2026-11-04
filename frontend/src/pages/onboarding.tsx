@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { Navigate } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
@@ -20,8 +20,9 @@ export function Onboarding() {
   const msg = useErrorText();
 
   const [step, setStep] = useState(0);
-  const [name, setName] = useState("");
-  const [people, setPeople] = useState(1);
+  // Valeurs saisies ; tant que rien n'est saisi, on affiche celles du foyer (pas d'effet : aucun clignotement).
+  const [typedName, setName] = useState<string | null>(null);
+  const [typedPeople, setPeople] = useState<number | null>(null);
   const [nameError, setNameError] = useState("");
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
@@ -30,14 +31,8 @@ export function Onboarding() {
   const [emailError, setEmailError] = useState("");
   const [invites, setInvites] = useState<InvitationCreated[]>([]);
 
-  // Préremplit avec les valeurs actuelles du foyer (une seule fois, à l'arrivée des données).
-  const loaded = household.data;
-  useEffect(() => {
-    if (loaded) {
-      setName(loaded.name);
-      setPeople(loaded.people_count);
-    }
-  }, [loaded?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  const name = typedName ?? household.data?.name ?? "";
+  const people = typedPeople ?? household.data?.people_count ?? 1;
 
   // Réservé à l'admin tant que le foyer n'est pas configuré.
   if (!user || user.role !== "admin" || user.household_onboarded) return <Navigate to="/" replace />;
@@ -119,9 +114,9 @@ export function Onboarding() {
               <div className="grid gap-2">
                 <span className="text-sm font-semibold">{t("How many people?")}</span>
                 <div className="flex items-center gap-4">
-                  <Button variant="secondary" aria-label={t("Fewer")} onClick={() => setPeople((p) => Math.max(1, p - 1))}>−</Button>
+                  <Button variant="secondary" aria-label={t("Fewer")} onClick={() => setPeople(Math.max(1, people - 1))}>−</Button>
                   <span className="tnum font-heading text-3xl" aria-live="polite">{people}</span>
-                  <Button variant="secondary" aria-label={t("More")} onClick={() => setPeople((p) => Math.min(20, p + 1))}>+</Button>
+                  <Button variant="secondary" aria-label={t("More")} onClick={() => setPeople(Math.min(20, people + 1))}>+</Button>
                 </div>
               </div>
             </>

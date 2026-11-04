@@ -152,7 +152,21 @@ INVITATION_TTL_DAYS = int(env("INVITATION_TTL_DAYS", "7") or 7)
 # Sources de produits interrogées dans cet ordre (toutes gratuites, aucune clé requise).
 PRODUCT_PROVIDERS = env_list("PRODUCT_PROVIDERS", "openfoodfacts,openproductsfacts,upcitemdb")
 
-EMAIL_BACKEND = env("EMAIL_BACKEND", "django.core.mail.backends.console.EmailBackend")
+# E-mail (facultatif) : sans EMAIL_HOST, rien n'est envoyé et la réinitialisation passe par l'admin.
+EMAIL_HOST = env("EMAIL_HOST", "")
+EMAIL_PORT = int(env("EMAIL_PORT", "587") or 587)
+EMAIL_HOST_USER = env("EMAIL_HOST_USER", "")
+EMAIL_HOST_PASSWORD = env("EMAIL_HOST_PASSWORD", "")
+EMAIL_USE_TLS = env_bool("EMAIL_USE_TLS", True)
+DEFAULT_FROM_EMAIL = env("DEFAULT_FROM_EMAIL", "CaddieMagic <no-reply@localhost>")
+EMAIL_BACKEND = env(
+    "EMAIL_BACKEND",
+    "django.core.mail.backends.smtp.EmailBackend" if EMAIL_HOST else "django.core.mail.backends.console.EmailBackend",
+)
+# Lien de réinitialisation envoyé par e-mail : seulement si un SMTP est configuré (ou forcé par cette variable).
+PASSWORD_RESET_EMAIL_ENABLED = env_bool("PASSWORD_RESET_EMAIL_ENABLED", bool(EMAIL_HOST))
+PASSWORD_RESET_ADMIN_TTL_HOURS = int(env("PASSWORD_RESET_ADMIN_TTL_HOURS", "24") or 24)
+PASSWORD_RESET_EMAIL_TTL_MINUTES = int(env("PASSWORD_RESET_EMAIL_TTL_MINUTES", "60") or 60)
 
 LOGGING = {
     "version": 1,

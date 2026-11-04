@@ -11,7 +11,7 @@ import { useAuth } from "@/lib/auth";
 
 const isEmail = (v: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.trim());
 
-function AuthFrame({ title, subtitle, children, footer }: { title: string; subtitle: string; children: ReactNode; footer?: ReactNode }) {
+export function AuthFrame({ title, subtitle, children, footer }: { title: string; subtitle: string; children: ReactNode; footer?: ReactNode }) {
   const { i18n } = useTranslation();
   return (
     <div className="mx-auto grid min-h-[90dvh] max-w-md content-center gap-6 py-6">
@@ -29,7 +29,7 @@ function AuthFrame({ title, subtitle, children, footer }: { title: string; subti
   );
 }
 
-const FormError = ({ message }: { message: string }) =>
+export const FormError = ({ message }: { message: string }) =>
   message ? (
     <p role="alert" className="rounded-field bg-clay-soft p-3 text-sm font-semibold text-up">
       {message}
@@ -73,6 +73,7 @@ export function Login() {
         <Field label={t("Email")} name="email" type="email" autoComplete="email" inputMode="email" value={email} onChange={(e) => setEmail(e.target.value)} error={emailError} />
         <Field label={t("Password")} name="password" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
         <Button type="submit" disabled={pending}>{pending ? t("Signing in…") : t("Sign in")}</Button>
+        <Link to="/forgot-password" className="tap justify-center text-sm font-semibold text-clay underline">{t("Forgot your password?")}</Link>
       </form>
     </AuthFrame>
   );
