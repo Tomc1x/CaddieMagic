@@ -60,6 +60,10 @@ export type ProductInput = {
 /** Sous 70 % de confiance, la fiche vient d'une source peu fiable : l'interface invite à la vérifier. */
 export const LOW_CONFIDENCE = 0.7;
 
+export type ExternalPrices = { median: number | null; count: number; source: string; items: { price: number; date: string; store_name: string; city: string }[] };
+export const useExternalPrices = (id: string | undefined, enabled: boolean) =>
+  useQuery({ queryKey: ["product", String(id), "external"], queryFn: () => api<ExternalPrices>("GET", `/products/${id}/external-prices`), enabled: !!id && enabled, retry: false, staleTime: 6 * 3600_000 });
+
 export const productKey = (id: number | string) => ["product", String(id)] as const;
 export const pricesKey = (id: number | string, storeId?: number) => ["product", String(id), "prices", storeId ?? "all"] as const;
 export const storesKey = ["stores"] as const;

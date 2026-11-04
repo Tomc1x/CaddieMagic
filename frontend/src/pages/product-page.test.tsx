@@ -135,4 +135,38 @@ describe("Fiche produit", () => {
       expect(await within(d).findByRole("alert")).toHaveTextContent("Product not found.");
     });
   });
+
+  describe("Prix constatés ailleurs (Open Prices)", () => {
+    const ext = { median: 3.85, count: 2, source: "Open Prices", items: [{ price: 4.45, date: "2026-10-06", store_name: "Carrefour Express", city: "Nancy" }, { price: 3.65, date: "2026-09-04", store_name: "Carrefour Market", city: "Rouvroy" }] };
+
+    it("affiche la médiane et les relevés récents, avec leur provenance", async () => {
+      signedInServer({ "GET /api/products/1": { body: product() }, "GET /api/products/1/external-prices": { body: ext } });
+      renderApp("/products/1");
+      await screen.findByText("€3.85"); // médiane, une fois les données arrivées
+      const card = screen.getByRole("heading", { name: "Seen elsewhere" }).closest("div")!;
+      expect(within(card).getByText("€3.85")).toBeInTheDocument();
+      expect(within(card).getByText(/Carrefour Express · Nancy/)).toBeInTheDocument();
+      expect(within(card).getByText(/Community data from Open Prices/)).toBeInTheDocument();
+    });
+
+    it("n'affiche rien de gênant quand il n'y a pas de données", async () => {
+      signedInServer({ "GET /api/products/1": { body: product() }, "GET /api/products/1/external-prices": { body: { median: null, count: 0, items: [], source: "Open Prices" } } });
+      renderApp("/products/1");
+      expect(await screen.findByText("No recent community prices")).toBeInTheDocument();
+    });
+
+    it("signale discrètement l'indisponibilité du service sans bloquer la fiche", async () => {
+      signedInServer({ "GET /api/products/1": { body: product() }, "GET /api/products/1/external-prices": { status: 503, body: { detail: "Open Prices is unreachable right now." } } });
+      renderApp("/products/1");
+      expect(await screen.findByText("Community prices are unavailable right now.")).toBeInTheDocument();
+      expect(screen.getByRole("heading", { name: "Semi-skimmed milk" })).toBeInTheDocument();
+    });
+
+    it("ne cherche rien pour un produit sans code-barres", async () => {
+      const s = signedInServer({ "GET /api/products/1": { body: product({ barcode: null }) } });
+      renderApp("/products/1");
+      await screen.findByRole("heading", { name: "Semi-skimmed milk" });
+      expect(s.called("GET /api/products/1/external-prices")).toHaveLength(0);
+    });
+  });
 });

@@ -37,3 +37,6 @@ Photo, nom, marque, **quantité du conditionnement (ex. 500 ml, 250 g)**, calori
 
 **Assistant IA** — 2026-11-04 23:00
 Fiche branchée. Les boutons « Ajouter à la liste / au stock » ont été **retirés** : ils affichaient une confirmation sans rien enregistrer.
+
+**Assistant IA** — 2026-11-05 14:00
+Ajout de l'encart « Vu ailleurs » : prix récents (90 jours) constatés par la communauté Open Prices, avec la médiane, indicatifs et non enregistrés dans l'historique. Décision prise avec toi : Open Prices sert de prix par défaut quand le foyer n'en a aucun (ordre : prix du magasin > moyenne de tes autres magasins > Open Prices > inconnu). Les listes l'utilisent et le signalent (« N d'après Open Prices »). Limite : couverture inégale (Coca-Cola 33 cl : aucun prix récent, donc laissé inconnu).

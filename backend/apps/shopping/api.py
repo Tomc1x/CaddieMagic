@@ -4,6 +4,7 @@ from django.db import transaction
 from ninja import Field, Router, Schema, Status
 from ninja.errors import HttpError
 
+from apps.catalog import openprices
 from apps.catalog.models import Product
 from apps.stores.geo import distance_km
 from apps.stores.models import ProductAisle, Store
@@ -61,6 +62,7 @@ class Estimate(Schema):
     total: float
     priced: int
     estimated: int
+    external: int = 0  # lignes chiffrées d'après Open Prices (données de la communauté)
     unknown: int
     count: int
 
@@ -122,6 +124,13 @@ def _item_out(it: ListItem, aisles: dict[int, tuple[str, int]] | None = None, he
     )  # fmt: skip
 
 
+def _external(items, prices) -> dict[int, Decimal]:
+    """Open Prices pour les produits sans aucun prix dans le foyer (au plus quelques appels réseau par requête)."""
+    priced = {pid for pid, _ in prices}
+    missing = [i.product for i in items if i.product_id and i.product_id not in priced]
+    return openprices.external_medians(missing)
+
+
 def _detail(lst: ShoppingList) -> ListDetail:
     items = list(lst.items.select_related("product"))
     aisles: dict[int, tuple[str, int]] = {}
@@ -133,7 +142,7 @@ def _detail(lst: ShoppingList) -> ListDetail:
         ).select_related("aisle")
         aisles = {link.product_id: (link.aisle.name, link.aisle.position) for link in links}
         prices = totals.latest_prices({i.product_id for i in items if i.product_id})
-        estimate = totals.estimate(items, lst.store_id, prices)
+        estimate = totals.estimate(items, lst.store_id, prices, _external(items, prices))
         here = {pid: p for (pid, sid), p in prices.items() if sid == lst.store_id}
     out = sorted((_item_out(i, aisles, here) for i in items), key=lambda i: (i.aisle_position is None, i.aisle_position or 0, i.id))
     base = _list_out(lst)
@@ -249,12 +258,13 @@ def compare_stores(request, list_id: int, lat: float | None = None, lng: float |
     if not items or not stores:
         return []
     prices = totals.latest_prices({i.product_id for i in items if i.product_id})
+    external = _external(items, prices)
     rows = []
     for s in stores:
         dist = None
         if lat is not None and s.latitude is not None:
             dist = round(distance_km(lat, lng, float(s.latitude), float(s.longitude)), 2)
-        rows.append({**totals.estimate(items, s.id, prices), "store_id": s.id, "store_name": s.name, "distance_km": dist})
+        rows.append({**totals.estimate(items, s.id, prices, external), "store_id": s.id, "store_name": s.name, "distance_km": dist})
     rows.sort(key=lambda r: (r["total"], r["store_name"]))
     top = max(r["total"] for r in rows)
     return [StoreRank(**r, savings_vs_most_expensive=round(top - r["total"], 2)) for r in rows]

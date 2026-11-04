@@ -7,7 +7,7 @@ export type ListItem = {
   id: number; product_id: number | null; name: string; brand: string; quantity: number; unit: Unit | null; pack_quantity: number | null;
   checked: boolean; aisle: string | null; aisle_position: number | null; unit_price_here: number | null; line_total: number | null;
 };
-export type Estimate = { total: number; priced: number; estimated: number; unknown: number; count: number };
+export type Estimate = { total: number; priced: number; estimated: number; external: number; unknown: number; count: number };
 export type ListDetail = ListSummary & { items: ListItem[]; estimate: Estimate | null };
 export type StoreRank = Estimate & { store_id: number; store_name: string; distance_km: number | null; savings_vs_most_expensive: number };
 

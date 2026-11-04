@@ -20,9 +20,11 @@ def latest_prices(product_ids: set[int]) -> dict[tuple[int, int], Decimal]:
     return out
 
 
-def estimate(items, store_id: int, prices: dict[tuple[int, int], Decimal]) -> dict:
+def estimate(items, store_id: int, prices: dict[tuple[int, int], Decimal], external: dict[int, Decimal] | None = None) -> dict:
+    """Ordre de préférence : prix relevé ici, moyenne des autres magasins du foyer, médiane Open Prices, sinon inconnu."""
+    external = external or {}
     total = Decimal(0)
-    priced = estimated = unknown = 0
+    priced = estimated = ext = unknown = 0
     for it in items:
         if it.product_id is None:
             unknown += 1
@@ -36,12 +38,16 @@ def estimate(items, store_id: int, prices: dict[tuple[int, int], Decimal]) -> di
         if others:
             total += (sum(others) / len(others)) * it.quantity
             estimated += 1
+        elif it.product_id in external:
+            total += external[it.product_id] * it.quantity
+            ext += 1
         else:
             unknown += 1
     return {
         "total": float(total.quantize(CENT, rounding=ROUND_HALF_UP)),
         "priced": priced,
         "estimated": estimated,
+        "external": ext,
         "unknown": unknown,
         "count": len(items),
     }

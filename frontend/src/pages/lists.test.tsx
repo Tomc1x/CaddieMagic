@@ -10,7 +10,7 @@ const item = (over: Record<string, unknown> = {}) => ({
 });
 const detail = (over: Record<string, unknown> = {}) => ({
   ...summary(), store_id: 1, items: [item(), item({ id: 2, product_id: 5, name: "Apples", aisle: "Veg", aisle_position: 1, quantity: 1.2, unit: "kg", unit_price_here: 3.2, line_total: 3.84 }), item({ id: 3, product_id: null, name: "Sponges", aisle: null, aisle_position: null, quantity: 1, unit_price_here: null, line_total: null })],
-  estimate: { total: 6.14, priced: 2, estimated: 0, unknown: 1, count: 3 }, ...over,
+  estimate: { total: 6.14, priced: 2, estimated: 0, external: 0, unknown: 1, count: 3 }, ...over,
 });
 
 describe("Mes listes", () => {
@@ -122,6 +122,12 @@ describe("Détail d'une liste", () => {
     renderApp("/lists/1");
     await userEvent.click(await screen.findByRole("button", { name: "Remove Sponges" }));
     await waitFor(() => expect(s.called("DELETE /api/lists/1/items/3")).toHaveLength(1));
+  });
+
+  it("précise combien de lignes sont chiffrées d'après Open Prices", async () => {
+    base({ "GET /api/lists/1": { body: detail({ estimate: { total: 7.3, priced: 0, estimated: 0, external: 2, unknown: 1, count: 3 } }) } });
+    renderApp("/lists/1");
+    expect(await screen.findByText("2 from Open Prices")).toBeInTheDocument();
   });
 
   it("signale les articles sans prix", async () => {

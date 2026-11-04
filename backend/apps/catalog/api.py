@@ -11,8 +11,9 @@ from ninja.errors import HttpError
 from apps.core.auth import require_admin
 from apps.stores.models import Store
 
-from . import pricing, services
+from . import openprices, pricing, services
 from .models import PriceReading, Product
+from .providers.base import ProviderError
 
 router = Router(tags=["catalog"])
 
@@ -252,6 +253,36 @@ def delete(request, product_id: int):
 
 
 # ───────── Prix ─────────
+class ExternalPriceOut(Schema):
+    price: float
+    date: str
+    store_name: str
+    city: str
+
+
+class ExternalPrices(Schema):
+    median: float | None
+    count: int
+    items: list[ExternalPriceOut]
+    source: str = "Open Prices"
+
+
+@router.get("/products/{product_id}/external-prices", response=ExternalPrices)
+def external_prices(request, product_id: int):
+    """Prix récents constatés ailleurs par la communauté (Open Prices). Indicatif, jamais enregistré dans l'historique du foyer."""
+    p = _get(product_id)
+    try:
+        found = openprices.external_prices(p.barcode, openprices.OpenPricesClient())
+    except ProviderError as e:
+        raise HttpError(503, "Open Prices is unreachable right now.") from e
+    found = sorted(found, key=lambda x: x.date, reverse=True)
+    med = openprices.median_of(found)
+    return ExternalPrices(
+        median=float(med) if med is not None else None, count=len(found),
+        items=[ExternalPriceOut(price=float(x.price), date=x.date.isoformat(), store_name=x.store_name, city=x.city) for x in found[:8]],
+    )  # fmt: skip
+
+
 def _price_out(p: Product, r: PriceReading, user=None) -> PriceOut:
     value, label = p.unit_price(r.price)
     return PriceOut(

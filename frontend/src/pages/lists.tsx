@@ -174,7 +174,7 @@ export function ListDetailPage() {
           <Card>
             <p className="text-sm text-ink-2">{t("Estimated total")}</p>
             <p className="font-heading text-4xl font-semibold">{l.estimate ? <>≈ <Money value={l.estimate.total} /></> : "—"}</p>
-            {l.estimate && <Chip tone="sage" className="mt-2">{t("{{a}}/{{b}} items priced", { a: l.estimate.priced, b: l.estimate.count })}</Chip>}
+            {l.estimate && <div className="mt-2 flex flex-wrap gap-2"><Chip tone="sage">{t("{{a}}/{{b}} items priced", { a: l.estimate.priced, b: l.estimate.count })}</Chip>{l.estimate.external > 0 && <Chip>{t("{{n}} from Open Prices", { n: l.estimate.external })}</Chip>}</div>}
             <p className="mt-3 text-sm text-ink-2">{store ? <>{t("At")} <b>{store.name}</b></> : t("Choose a store to see an estimate.")}</p>
             <LinkButton to={`/lists/${l.id}/stores`} variant="secondary" className="mt-3 w-full"><Storefront size={18} aria-hidden />{store ? t("Compare stores") : t("Choose a store")}</LinkButton>
           </Card>

@@ -160,7 +160,7 @@ class TestDetail:
         shop.store = s
         shop.save()
         est = member.get_json(f"/lists/{shop.id}").json()["estimate"]
-        assert est == {"total": 2.3, "priced": 1, "estimated": 0, "unknown": 1, "count": 2}
+        assert est == {"total": 2.3, "priced": 1, "estimated": 0, "external": 0, "unknown": 1, "count": 2}
 
     def test_each_line_carries_its_total_at_the_chosen_store_when_a_price_is_known(self, member, shop):
         s = Store.objects.create(name="Centre")

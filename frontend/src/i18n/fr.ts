@@ -361,4 +361,13 @@ export const fr: Record<string, string> = {
   "Delete this price?": "Supprimer ce prix ?",
   "The reading of {{date}} will be removed from the history.": "Le relevé du {{date}} sera retiré de l'historique.",
   "Actions": "Actions",
+
+  // Open Prices
+  "Seen elsewhere": "Vu ailleurs",
+  "Community prices are unavailable right now.": "Les prix de la communauté sont indisponibles pour le moment.",
+  "No recent community prices": "Aucun prix récent de la communauté",
+  "Typical recent price": "Prix récent typique",
+  "Community data from Open Prices — indicative, not recorded in your history.": "Données de la communauté Open Prices — indicatives, non enregistrées dans votre historique.",
+  "{{n}} from Open Prices": "{{n}} d'après Open Prices",
+  "Open Prices is unreachable right now.": "Open Prices est injoignable pour le moment.",
 };

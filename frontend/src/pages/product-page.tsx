@@ -5,8 +5,8 @@ import { ChartLine, PencilSimple, Plus, Warning } from "@phosphor-icons/react";
 import { AddToListSheet } from "@/components/AddToList";
 import { Button, Card, Chip, EmptyState, LinkButton, Money, NutriScore, PageHeader, ProductPic, Skeleton, Trend } from "@/components/ui";
 import { ApiError } from "@/lib/api";
-import { LOW_CONFIDENCE, useProduct, type Product } from "@/lib/catalog";
-import { qtyLabel, unitPriceText } from "@/lib/format";
+import { LOW_CONFIDENCE, useExternalPrices, useProduct, type Product } from "@/lib/catalog";
+import { money, qtyLabel, shortDate, unitPriceText } from "@/lib/format";
 
 export const SOURCE_NAMES: Record<string, string> = {
   openfoodfacts: "Open Food Facts",
@@ -23,6 +23,7 @@ export function ProductPage() {
   const { id } = useParams();
   const q = useProduct(id);
   const [adding, setAdding] = useState(false);
+  const external = useExternalPrices(id, !!q.data?.barcode);
 
   if (q.isPending) {
     return (
@@ -103,6 +104,31 @@ export function ProductPage() {
               </ul>
             )}
           </Card>
+
+          {q.data?.barcode && (
+            <Card>
+              <h2 className="mb-2 text-xl">{t("Seen elsewhere")}</h2>
+              {external.isPending ? <Skeleton className="h-10" /> : external.isError ? (
+                <p className="text-sm text-ink-2">{t("Community prices are unavailable right now.")}</p>
+              ) : external.data.count === 0 ? (
+                <p className="text-ink-2">{t("No recent community prices")}</p>
+              ) : (
+                <>
+                  <p className="text-sm text-ink-2">{t("Typical recent price")}</p>
+                  <p className="font-heading text-3xl font-semibold">{money(external.data.median!)}</p>
+                  <ul className="mt-2">
+                    {external.data.items.slice(0, 5).map((x, i) => (
+                      <li key={i} className="flex items-center justify-between gap-3 border-b border-dashed border-line py-2 text-sm last:border-0">
+                        <span className="min-w-0 truncate">{[x.store_name, x.city].filter(Boolean).join(" · ") || "—"} <span className="text-ink-2">· {shortDate(x.date)}</span></span>
+                        <span className="tnum font-semibold">{money(x.price)}</span>
+                      </li>
+                    ))}
+                  </ul>
+                  <p className="mt-2 text-xs text-ink-2">{t("Community data from Open Prices — indicative, not recorded in your history.")}</p>
+                </>
+              )}
+            </Card>
+          )}
 
           {known.length > 0 && (
             <Card>
