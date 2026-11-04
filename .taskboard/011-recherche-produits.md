@@ -1,6 +1,6 @@
 ---
 id: '011'
-status: backlog
+status: done
 priority: haute
 estimate: ''
 order: 110
@@ -25,18 +25,14 @@ Recherche par nom ou code, résultats multi-sources avec badge de provenance, fi
 - Recherche cascade (providers), pagination, produits du foyer en priorité
 
 ## Checklist
-### Interface (étape 1)
-- [ ] Wireframe mobile
-- [ ] Maquette mobile
-- [ ] Maquette ordinateur
-- [ ] États : vide, chargement, erreur, hors-ligne
-- [ ] Accessibilité (contrastes, focus, lecteur d'écran)
-- [ ] Textes en anglais et français (i18n)
-- [ ] Intégration de la page avec données factices
 ### Branchement (étape 2)
-- [ ] Brancher les fonctionnalités listées ci-dessus
-- [ ] Tests
-- [ ] Validation
+- [x] Recherche par nom, marque ou code-barres (attente de 300 ms avant l'envoi), filtre Nutri-Score A–B
+- [x] Aucun résultat : création préremplie, ou recherche en ligne si la saisie ressemble à un code-barres
+- [x] États : chargement, erreur avec « Réessayer »
+- [x] 7 tests
+- [ ] Recherche en ligne par texte (pour l'instant : produits déjà connus du foyer + recherche par code-barres)
 
 ## Commentaires
 
+**Assistant IA** — 2026-11-04 23:00
+Recherche branchée sur les produits du foyer. Les produits entrent dans la base du foyer par scan ou création.

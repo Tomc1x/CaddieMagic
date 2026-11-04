@@ -2,6 +2,8 @@ import i18n from "@/i18n";
 
 const loc = () => (i18n.language === "fr" ? "fr-FR" : "en-GB");
 export const money = (n: number) => new Intl.NumberFormat(loc(), { style: "currency", currency: "EUR" }).format(n);
+/** Prix au kilo / au litre / à la pièce : « 8,23 €/kg » (fr) ou « €8.23/kg » (en). */
+export const unitPriceText = (value: number, label: string) => `${money(value)}${label}`;
 export const shortDate = (iso: string) => new Intl.DateTimeFormat(loc(), { day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(iso));
 export const longDate = (iso: string) => new Intl.DateTimeFormat(loc(), { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" }).format(new Date(iso));
 

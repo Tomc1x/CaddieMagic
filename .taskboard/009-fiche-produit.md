@@ -1,6 +1,6 @@
 ---
 id: '009'
-status: backlog
+status: done
 priority: haute
 estimate: ''
 order: 90
@@ -25,18 +25,15 @@ Photo, nom, marque, **quantité du conditionnement (ex. 500 ml, 250 g)**, calori
 - Lecture produit, normalisation quantité/unité, prix par magasin, tendance, ajout liste/stock
 
 ## Checklist
-### Interface (étape 1)
-- [ ] Wireframe mobile
-- [ ] Maquette mobile
-- [ ] Maquette ordinateur
-- [ ] États : vide, chargement, erreur, hors-ligne
-- [ ] Accessibilité (contrastes, focus, lecteur d'écran)
-- [ ] Textes en anglais et français (i18n)
-- [ ] Intégration de la page avec données factices
 ### Branchement (étape 2)
-- [ ] Brancher les fonctionnalités listées ci-dessus
-- [ ] Tests
-- [ ] Validation
+- [x] Fiche chargée depuis l'API : nom, marque, quantité du conditionnement, photo, Nutri-Score, allergènes, valeurs nutritionnelles (masquées si inconnues)
+- [x] Prix par magasin : dernier prix, **tendance** (hausse/baisse/stable, avec texte en plus de la flèche), prix au kg/L, magasin le moins cher
+- [x] Source et niveau de confiance ; avertissement + lien de correction sous 70 %
+- [x] États : chargement, produit introuvable, erreur avec « Réessayer », aucun prix
+- [x] 10 tests + vérifié dans Chrome avec de vrais relevés
+- [ ] Ajouter à la liste / au stock (retirés tant que les cartes 043 et 044 ne sont pas branchées)
 
 ## Commentaires
 
+**Assistant IA** — 2026-11-04 23:00
+Fiche branchée. Les boutons « Ajouter à la liste / au stock » ont été **retirés** : ils affichaient une confirmation sans rien enregistrer.

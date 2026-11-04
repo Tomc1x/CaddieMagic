@@ -1,6 +1,6 @@
 ---
 id: '010'
-status: backlog
+status: done
 priority: haute
 estimate: ''
 order: 100
@@ -25,18 +25,15 @@ Formulaire : code-barres, nom, marque, photo, quantité et unité (g, kg, ml, L,
 - Enregistrement local mémorisé, validation des unités, upload photo
 
 ## Checklist
-### Interface (étape 1)
-- [ ] Wireframe mobile
-- [ ] Maquette mobile
-- [ ] Maquette ordinateur
-- [ ] États : vide, chargement, erreur, hors-ligne
-- [ ] Accessibilité (contrastes, focus, lecteur d'écran)
-- [ ] Textes en anglais et français (i18n)
-- [ ] Intégration de la page avec données factices
 ### Branchement (étape 2)
-- [ ] Brancher les fonctionnalités listées ci-dessus
-- [ ] Tests
-- [ ] Validation
+- [x] Création : code-barres facultatif, nom, marque, quantité + unité, nutrition, Nutri-Score, allergènes
+- [x] Correction d'une fiche existante (marque la fiche comme vérifiée par le foyer)
+- [x] Préremplissage depuis la recherche (`?name=`) et le scan (`?barcode=`)
+- [x] Validation (nom, quantité > 0, code-barres 4–14 chiffres, nutrition ≥ 0, virgule décimale acceptée), code-barres déjà utilisé, double envoi bloqué
+- [x] 8 tests
+- [ ] Photo du produit (pas d'envoi de fichier côté serveur pour l'instant)
 
 ## Commentaires
 
+**Assistant IA** — 2026-11-04 23:00
+Formulaire branché. L'ajout de photo a été retiré (aucun stockage de fichiers) ; la photo vient des sources en ligne quand elles en ont une.

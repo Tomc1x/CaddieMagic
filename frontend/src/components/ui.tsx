@@ -5,7 +5,9 @@ import { twMerge } from "tailwind-merge";
 import { useTranslation } from "react-i18next";
 import { ArrowLeft, CaretUp, CaretDown, Minus, Check, X } from "@phosphor-icons/react";
 import { money, shortDate } from "@/lib/format";
-import { stores, type PricePoint } from "@/data/mock";
+import { stores } from "@/data/mock";
+
+export type ChartPoint = { date: string; storeId: string | number; price: number };
 
 export const cx = (...a: (string | false | null | undefined)[]) => twMerge(a.filter(Boolean).join(" "));
 
@@ -143,7 +145,7 @@ export function Trend({ dir, pct }: { dir: "up" | "down" | "flat"; pct?: number 
 }
 
 const storeColors = ["var(--clay)", "var(--sage)", "oklch(60% 0.1 260)"];
-export function PriceChart({ points, height = 180 }: { points: PricePoint[]; height?: number }) {
+export function PriceChart({ points, height = 180, names }: { points: ChartPoint[]; height?: number; names?: Record<string, string> }) {
   const { t } = useTranslation();
   const W = 600, H = height, pad = { l: 40, r: 12, t: 12, b: 24 };
   if (!points.length) return null;
@@ -179,7 +181,7 @@ export function PriceChart({ points, height = 180 }: { points: PricePoint[]; hei
       </svg>
       <figcaption className="mt-1 flex flex-wrap gap-3 text-sm">
         {ids.map((id, i) => (
-          <span key={id} className="inline-flex items-center gap-1.5"><i className="size-3 rounded-full" style={{ background: storeColors[i % 3] }} />{stores.find((s) => s.id === id)?.name}</span>
+          <span key={id} className="inline-flex items-center gap-1.5"><i className="size-3 rounded-full" style={{ background: storeColors[i % 3] }} />{names?.[String(id)] ?? stores.find((s) => s.id === id)?.name}</span>
         ))}
       </figcaption>
     </figure>

@@ -1,6 +1,6 @@
 ---
 id: '041'
-status: backlog
+status: done
 priority: haute
 estimate: ''
 order: 27
@@ -21,11 +21,16 @@ Modèle Product (code-barres, quantité + unité normalisée, nutrition, Nutri-S
 
 Cascade de providers branchables (interface `ProductProvider`) : Open Food Facts → autres bases gratuites → saisie manuelle mémorisée ; cache en base des codes-barres déjà résolus pour économiser les quotas.
 ## Checklist
-- [ ] Modèles Product, PriceReading
-- [ ] Interface ProductProvider + adapter Open Food Facts
-- [ ] Cascade, cache et gestion des quotas
-- [ ] API : recherche, fiche, création/correction, historique et tendance des prix
-- [ ] Tests (providers simulés)
+- [x] Modèles Product, PriceReading, Store (+ contraintes : quantité > 0, prix > 0, code-barres unique ou vide)
+- [x] Unités et prix comparables au kg / litre / pièce
+- [x] Interface `ProductProvider` + adaptateurs Open Food Facts (et bases sœurs) et UPCitemdb, ordre réglable (`PRODUCT_PROVIDERS`)
+- [x] Cascade : base locale → sources dans l'ordre → erreur « sources injoignables » (jamais mémorisée) ou « introuvable » (mémorisé 24 h)
+- [x] Validation du chiffre de contrôle GS1 des codes-barres
+- [x] API : recherche, fiche avec prix par magasin et tendances, création, correction, suppression (admin), prix (ajout, historique, suppression auteur/admin)
+- [x] 171 tests (sources simulées, sans réseau) + vérification réelle contre Open Food Facts
+- [ ] Recherche en ligne par texte (Open Food Facts) — à décider
 
 ## Commentaires
 
+**Assistant IA** — 2026-11-04 23:00
+Backend produits livré. Constat réel : Open Food Facts retrouve Nutella et Coca-Cola ; UPCitemdb (dernier recours) renvoie parfois un résultat peu fiable (confiance 0,5), signalé dans l'interface.
