@@ -1,6 +1,6 @@
 ---
 id: '018'
-status: backlog
+status: done
 priority: haute
 estimate: ''
 order: 180
@@ -40,3 +40,5 @@ Adresse modifiable, carte, horaires, rayons, produits suivis, **bouton « Y alle
 
 ## Commentaires
 
+**Assistant IA** — 2026-11-05 03:00
+Détail branché : modification, suppression (admin, confirmation), produits suivis avec prix et rayon, bouton « Y aller ». Reste : tester la géolocalisation sur un vrai téléphone.

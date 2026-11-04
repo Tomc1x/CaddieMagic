@@ -1,6 +1,6 @@
 ---
 id: '019'
-status: backlog
+status: done
 priority: moyenne
 estimate: ''
 order: 190
@@ -40,3 +40,5 @@ Ordonner les rayons par glisser-déposer, renommer, ajouter, affecter les produi
 
 ## Commentaires
 
+**Assistant IA** — 2026-11-05 03:00
+Éditeur de rayons branché : ordre, ajout, renommage, suppression ; rayons par défaut dans la langue du profil ; ordre vérifié après rechargement dans Chrome.

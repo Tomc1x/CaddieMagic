@@ -80,7 +80,32 @@ export const usePriceHistory = (id: string | undefined, storeId?: number) =>
     enabled: !!id,
   });
 
-export const useStores = () => useQuery({ queryKey: storesKey, queryFn: () => api<Store[]>("GET", "/stores") });
+export type StoreInput = {
+  name: string; address: string; latitude: number | null; longitude: number | null; opening_hours?: string; favorite: boolean; default_aisles?: boolean;
+};
+export type Aisle = { id: number; name: string; position: number; product_count: number };
+export type TrackedProduct = { product_id: number; name: string; brand: string; quantity: number; unit: Unit; price: number | null; observed_on: string | null; aisle_id: number | null };
+
+/** `position` : position de l'utilisateur ; le serveur renvoie alors la distance et trie du plus proche au plus loin. */
+export const useStores = (position?: { latitude: number; longitude: number } | null) =>
+  useQuery({
+    queryKey: position ? [...storesKey, position.latitude, position.longitude] : storesKey,
+    queryFn: () => api<Store[]>("GET", "/stores", undefined, position ? { lat: String(position.latitude), lng: String(position.longitude) } : undefined),
+    placeholderData: keepPreviousData,
+  });
+export const useAisles = (storeId: string | undefined) => useQuery({ queryKey: ["aisles", String(storeId)], queryFn: () => api<Aisle[]>("GET", `/stores/${storeId}/aisles`), enabled: !!storeId });
+export const useTrackedProducts = (storeId: string | undefined) =>
+  useQuery({ queryKey: ["store-products", String(storeId)], queryFn: () => api<TrackedProduct[]>("GET", `/stores/${storeId}/products`), enabled: !!storeId });
+
+export const createStore = (d: StoreInput) => api<Store>("POST", "/stores", d);
+export const updateStore = (id: number | string, d: StoreInput) => api<Store>("PUT", `/stores/${id}`, d);
+export const deleteStore = (id: number | string) => api<void>("DELETE", `/stores/${id}`);
+export const createAisle = (storeId: number | string, name: string) => api<Aisle>("POST", `/stores/${storeId}/aisles`, { name });
+export const renameAisle = (id: number, name: string) => api<Aisle>("PUT", `/aisles/${id}`, { name });
+export const deleteAisle = (id: number) => api<void>("DELETE", `/aisles/${id}`);
+export const orderAisles = (storeId: number | string, ids: number[]) => api<Aisle[]>("PUT", `/stores/${storeId}/aisles/order`, { ids });
+export const assignAisle = (storeId: number | string, productId: number, aisleId: number | null) =>
+  api<{ product_id: number; aisle_id: number | null }>("PUT", `/stores/${storeId}/products/${productId}/aisle`, { aisle_id: aisleId });
 
 export type OnlineItem = {
   barcode: string; name: string; brand: string; quantity: number | null; unit: Unit | null; nutri_score: Product["nutri_score"];

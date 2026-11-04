@@ -1,6 +1,6 @@
 ---
 id: '042'
-status: backlog
+status: done
 priority: haute
 estimate: ''
 order: 28
@@ -26,3 +26,5 @@ Magasins (adresse, coordonnées, horaires, favori), rayons ordonnés par magasin
 
 ## Commentaires
 
+**Assistant IA** — 2026-11-05 03:00
+Backend magasins et rayons livré (tests inclus). Reste : attribution d'un produit à un rayon depuis l'interface (route prête), à brancher avec les listes (carte 043).

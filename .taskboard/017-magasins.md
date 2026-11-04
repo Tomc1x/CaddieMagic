@@ -1,6 +1,6 @@
 ---
 id: '017'
-status: backlog
+status: done
 priority: haute
 estimate: ''
 order: 170
@@ -40,3 +40,5 @@ Liste et carte des magasins, distance, ajout par géolocalisation ou saisie manu
 
 ## Commentaires
 
+**Assistant IA** — 2026-11-05 03:00
+Liste des magasins branchée : création (saisie ou position GPS), tri par distance, favori, états. 20 tests ; tri vérifié dans Chrome (position simulée).
