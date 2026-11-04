@@ -2,6 +2,7 @@ from ninja import NinjaAPI
 from ninja.security import django_auth
 
 from apps.accounts.api import router as accounts_router
+from apps.accounts.services import ServiceError
 
 # Authentification par session (cookie) + contrôle CSRF : l'interface PWA est servie
 # sur la même origine que l'API (proxy), donc pas de jetons à stocker côté navigateur.
@@ -12,6 +13,12 @@ api = NinjaAPI(
     auth=django_auth,
     urls_namespace="api",
 )
+
+
+@api.exception_handler(ServiceError)
+def service_error(request, exc: ServiceError):
+    """`detail` : phrase fixe (traduite par le frontend) ; `errors` : détails localisés (Accept-Language)."""
+    return api.create_response(request, {"detail": exc.message, "errors": exc.errors}, status=exc.status)
 
 
 @api.get("/health", auth=None, tags=["system"])

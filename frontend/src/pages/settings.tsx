@@ -1,11 +1,9 @@
 import { useState } from "react";
-import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { Sparkle, CaretRight, Clock, WarningCircle, TrendDown, ShoppingCart, DownloadSimple, Trash, UserPlus, Plugs } from "@phosphor-icons/react";
-import { Button, Card, Chip, EmptyState, Field, IconButton, LinkButton, PageHeader, Row, SectionTitle, Segmented, Select, Sheet, Switch, useToast } from "@/components/ui";
-import { alerts, members, nextTrip, stores } from "@/data/mock";
+import { Sparkle, Clock, WarningCircle, TrendDown, ShoppingCart, Plugs } from "@phosphor-icons/react";
+import { Button, Card, Chip, EmptyState, Field, LinkButton, PageHeader, Row, SectionTitle, Sheet, Switch, useToast } from "@/components/ui";
+import { alerts, nextTrip, stores } from "@/data/mock";
 import { longDate } from "@/lib/format";
-import { setLang } from "@/i18n";
 
 /* ───────── Prochaines courses suggérées ───────── */
 export function NextTrip() {
@@ -47,52 +45,6 @@ export function Notifications() {
           <Row key={k}><span className="flex-1 font-semibold">{{ expiry: t("Expiring products"), low: t("Low stock"), price: t("Price changes"), trip: t("Next trip reminders") }[k]}</span><Switch label={k} checked={prefs[k]} onChange={(v) => setPrefs({ ...prefs, [k]: v })} /></Row>
         ))}
       </Sheet>
-    </div>
-  );
-}
-
-/* ───────── Foyer et membres ───────── */
-export function Household() {
-  const { t } = useTranslation();
-  const toast = useToast();
-  const [open, setOpen] = useState(false);
-  return (
-    <div className="mx-auto max-w-2xl">
-      <PageHeader back="/settings" title={t("Household")} subtitle="The Martins" actions={<Button onClick={() => setOpen(true)}><UserPlus size={18} />{t("Invite")}</Button>} />
-      <Card className="py-1">{members.map((m) => (
-        <Row key={m.id}><span aria-hidden className="grid size-11 place-items-center rounded-galet bg-sage-soft font-heading text-lg font-semibold">{m.name[0]}</span>
-          <div className="min-w-0 flex-1"><p className="font-semibold">{m.name} {m.you && <Chip className="ml-1 text-xs">{t("You")}</Chip>}</p><p className="truncate text-sm text-ink-2">{m.email}</p></div>
-          {m.you ? <Chip tone="sage">{t("Admin")}</Chip> : <Select label="" aria-label={t("Role")} defaultValue={m.role}><option value="member">{t("Member")}</option><option value="admin">{t("Admin")}</option></Select>}
-          {!m.you && <IconButton label={t("Remove member")} onClick={() => toast(t("Member removed"))}><Trash size={20} /></IconButton>}</Row>))}</Card>
-      <SectionTitle>{t("Household details")}</SectionTitle>
-      <Card className="grid gap-4"><Field label={t("Household name")} defaultValue="The Martins" /><Field label={t("People at the table")} inputMode="numeric" defaultValue="3" /><Button className="w-fit" onClick={() => toast(t("Saved"))}>{t("Save")}</Button></Card>
-      <Sheet open={open} onClose={() => setOpen(false)} title={t("Invite a member")}>
-        <form className="grid gap-4" onSubmit={(e) => { e.preventDefault(); setOpen(false); toast(t("Invitation sent")); }}><Field label={t("Email")} type="email" /><Button type="submit">{t("Send invitation")}</Button></form>
-      </Sheet>
-    </div>
-  );
-}
-
-/* ───────── Paramètres ───────── */
-export function Settings() {
-  const { t, i18n } = useTranslation();
-  const toast = useToast();
-  const [theme, setTheme] = useState<"system" | "light" | "dark">((localStorage.getItem("theme") as "light" | "dark" | null) ?? "system");
-  const applyTheme = (v: "system" | "light" | "dark") => { setTheme(v); if (v === "system") { delete document.documentElement.dataset.theme; localStorage.removeItem("theme"); } else { document.documentElement.dataset.theme = v; localStorage.setItem("theme", v); } };
-  return (
-    <div className="mx-auto max-w-2xl">
-      <PageHeader title={t("Settings")} />
-      <Card className="grid gap-5">
-        <div className="grid gap-2"><span className="font-semibold">{t("Language")}</span><Segmented label={t("Language")} value={i18n.language.startsWith("fr") ? "fr" : "en"} onChange={setLang} options={[{ value: "en", label: "English" }, { value: "fr", label: "Français" }]} /></div>
-        <div className="grid gap-2"><span className="font-semibold">{t("Theme")}</span><Segmented label={t("Theme")} value={theme} onChange={applyTheme} options={[{ value: "system", label: t("System") }, { value: "light", label: t("Light") }, { value: "dark", label: t("Dark") }]} /></div>
-        <div className="grid grid-cols-2 gap-3"><Select label={t("Currency")}><option>EUR €</option><option>GBP £</option><option>USD $</option></Select><Select label={t("Units")}><option>{t("Metric")}</option><option>{t("Imperial")}</option></Select></div>
-        <Select label={t("Preferred route app")}><option>{t("Ask the system")}</option><option>Waze</option><option>Google Maps</option><option>Apple Plans</option></Select>
-      </Card>
-      <SectionTitle>{t("Your household")}</SectionTitle>
-      <Card className="py-1">
-        {[["/settings/household", t("Household and members")], ["/settings/utensils", t("Utensils")], ["/settings/habits", t("Household habits")], ["/settings/integrations", t("Integrations")], ["/notifications", t("Alerts")]].map(([to, label]) => <Row key={to} to={to}><span className="flex-1 font-semibold">{label}</span><CaretRight size={18} className="text-ink-2" /></Row>)}
-      </Card>
-      <div className="mt-5 flex flex-wrap gap-3"><Button variant="secondary" onClick={() => toast(t("Export started"))}><DownloadSimple size={18} />{t("Export my data")}</Button><Link to="/login" className="inline-flex min-h-12 items-center px-4 font-semibold text-up underline">{t("Sign out")}</Link></div>
     </div>
   );
 }

@@ -1,6 +1,6 @@
 ---
 id: '036'
-status: backlog
+status: doing
 priority: moyenne
 estimate: ''
 order: 360
@@ -25,18 +25,15 @@ Profil, langue, thème, unités, devise, notifications, service de navigation pr
 - Préférences utilisateur, export
 
 ## Checklist
-### Interface (étape 1)
-- [ ] Wireframe mobile
-- [ ] Maquette mobile
-- [ ] Maquette ordinateur
-- [ ] États : vide, chargement, erreur, hors-ligne
-- [ ] Accessibilité (contrastes, focus, lecteur d'écran)
-- [ ] Textes en anglais et français (i18n)
-- [ ] Intégration de la page avec données factices
 ### Branchement (étape 2)
-- [ ] Brancher les fonctionnalités listées ci-dessus
-- [ ] Tests
-- [ ] Validation
+- [x] Profil : nom modifiable, e-mail en lecture seule
+- [x] Langue enregistrée sur le serveur (suit l'utilisateur d'un appareil à l'autre)
+- [x] Thème et application d'itinéraire préférée (mémorisés sur l'appareil)
+- [x] Changement de mot de passe, déconnexion
+- [ ] Export des données (retiré : pas de backend)
+- [ ] Devise et unités (retirées : à rouvrir avec le modèle de prix, carte 041)
 
 ## Commentaires
 
+**Assistant IA** — 2026-11-04 21:00
+Partie « compte » branchée. L'export, la devise et les unités ont été retirés de l'écran pour ne pas afficher des réglages sans effet.

@@ -47,6 +47,7 @@ class UserOut(Schema):
     role: str
     language: str
     household_id: int | None
+    household_onboarded: bool | None = None
 
 
 class ProfileIn(Schema):
@@ -63,6 +64,13 @@ class HouseholdOut(Schema):
     id: int
     name: str
     people_count: int
+    onboarded: bool
+
+
+class InvitationInfo(Schema):
+    email: str
+    role: str
+    household_name: str
 
 
 class HouseholdIn(Schema):
@@ -101,15 +109,25 @@ class InviteCreated(InviteOut):
 
 class Detail(Schema):
     detail: str
+    errors: list[str] = []
 
 
 # ───────── Aides ─────────
 def _fail(e: ServiceError):
-    raise HttpError(e.status, e.message if not e.errors else f"{e.message} {' '.join(e.errors)}")
+    """Relance l'erreur métier : un gestionnaire (config/api.py) la renvoie en `{detail, errors}`."""
+    raise e
 
 
 def _user_out(u: User) -> UserOut:
-    return UserOut(id=u.id, email=u.email, name=u.name, role=u.role, language=u.language, household_id=u.household_id)
+    return UserOut(
+        id=u.id,
+        email=u.email,
+        name=u.name,
+        role=u.role,
+        language=u.language,
+        household_id=u.household_id,
+        household_onboarded=u.household.onboarded if u.household_id else None,
+    )
 
 
 def _household(request) -> Household:
@@ -144,6 +162,15 @@ def instance_status(request):
     from django.conf import settings
 
     return {"initialized": Household.objects.exists(), "open_signup": settings.ALLOW_OPEN_SIGNUP}
+
+
+@router.get("/auth/invitation", auth=None, response={200: InvitationInfo, 404: Detail})
+def invitation_info(request, token: str):
+    """Permet à la page d'inscription de pré-remplir l'e-mail d'une invitation valide."""
+    inv = Invitation.find_valid(token)
+    if inv is None:
+        raise HttpError(404, "This invitation is invalid or has expired.")
+    return {"email": inv.email, "role": inv.role, "household_name": inv.household.name}
 
 
 @router.post("/auth/signup", auth=CsrfCheck(), response={201: UserOut, 403: Detail, 409: Detail, 422: Detail})
@@ -220,6 +247,14 @@ def update_household(request, data: HouseholdIn):
         raise HttpError(422, "A name is required.")
     h.name, h.people_count = data.name.strip(), max(1, data.people_count)
     h.save(update_fields=["name", "people_count"])
+    return h
+
+
+@router.post("/household/onboarded", response=HouseholdOut)
+def complete_onboarding(request):
+    h = _require_admin(request)
+    h.onboarded = True
+    h.save(update_fields=["onboarded"])
     return h
 
 

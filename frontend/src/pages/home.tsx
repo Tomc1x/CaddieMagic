@@ -4,10 +4,12 @@ import { Barcode, CaretRight, Sparkle, WarningCircle, Clock } from "@phosphor-ic
 import { Card, Chip, LinkButton, ProductPic, SectionTitle, Trend, Row } from "@/components/ui";
 import { lists, stock, productById, trendFor, recipes, plan, nextTrip, stores } from "@/data/mock";
 import { moreLinks } from "@/layout/Shell";
+import { useUser } from "@/lib/auth";
 import { longDate } from "@/lib/format";
 
 export function Home() {
   const { t } = useTranslation();
+  const user = useUser();
   const list = lists[0];
   const done = list.items.filter((i) => i.checked).length;
   const expiring = stock.filter((s) => s.expires && s.expires <= "2026-11-08");
@@ -19,7 +21,7 @@ export function Home() {
     <div className="grid gap-6">
       <header>
         <p className="text-ink-2">{longDate("2026-11-04")}</p>
-        <h1 className="text-4xl md:text-5xl">{t("Hello, Alex")} <span aria-hidden>👋</span></h1>
+        <h1 className="text-4xl md:text-5xl">{t("Hello, {{name}}", { name: (user.name || user.email.split("@")[0]).trim().split(/\s+/)[0] })} <span aria-hidden>👋</span></h1>
       </header>
 
       <div className="grid gap-4 md:grid-cols-2">

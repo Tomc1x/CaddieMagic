@@ -31,7 +31,12 @@ if not SECRET_KEY:
         raise RuntimeError("DJANGO_SECRET_KEY est obligatoire quand DJANGO_DEBUG est désactivé.")
     SECRET_KEY = "dev-only-insecure-key-do-not-use-in-production"
 
-ALLOWED_HOSTS = env_list("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1" if DEBUG else "")
+# Développement : tout hôte accepté (le téléphone ouvre l'app par l'IP du PC sur le réseau local).
+# Production : liste explicite obligatoire (DJANGO_ALLOWED_HOSTS).
+ALLOWED_HOSTS = env_list("DJANGO_ALLOWED_HOSTS", "*" if DEBUG else "")
+# Derrière un proxy de confiance (Vite en dev, Traefik/Dokploy en prod), l'hôte réel est dans X-Forwarded-Host :
+# sans cela, la vérification d'origine CSRF compare l'Origin du navigateur à l'hôte interne et refuse tout.
+USE_X_FORWARDED_HOST = env_bool("DJANGO_USE_X_FORWARDED_HOST", DEBUG)
 CSRF_TRUSTED_ORIGINS = env_list("DJANGO_CSRF_TRUSTED_ORIGINS")
 
 INSTALLED_APPS = [

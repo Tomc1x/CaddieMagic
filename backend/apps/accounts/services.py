@@ -12,6 +12,7 @@ from django.utils import timezone
 from .models import Household, Invitation, Role, User
 
 MAX_FAILED_LOGINS = 5
+DEFAULT_HOUSEHOLD_NAMES = {"en": "My household", "fr": "Mon foyer"}
 LOCKOUT_SECONDS = 15 * 60
 
 
@@ -57,7 +58,7 @@ def signup(*, name: str, email: str, password: str, language: str = "en", invite
     household = Household.get_solo()
     if household is None:  # amorçage de l'instance
         _check_password(password)
-        household = Household.objects.create()
+        household = Household.objects.create(name=DEFAULT_HOUSEHOLD_NAMES.get(lang, DEFAULT_HOUSEHOLD_NAMES["en"]))
         return User.objects.create_user(email, password, name=name.strip(), household=household, role=Role.ADMIN, language=lang)
 
     role = Role.MEMBER

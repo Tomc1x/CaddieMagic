@@ -261,3 +261,143 @@ def test_csrf_token_is_really_verified_on_login(admin):
     # Une écriture authentifiée est aussi protégée
     nope = c.put("/api/household", data=json.dumps({"name": "X"}), content_type="application/json")
     assert nope.status_code == 403
+
+
+# ───────── Onboarding du foyer ─────────
+@pytest.mark.django_db
+def test_household_starts_not_onboarded_and_admin_can_complete(client, admin):
+    assert api(client, "get", "/household").json()["onboarded"] is False
+    assert api(client, "get", "/me").json()["household_onboarded"] is False
+    r = api(client, "post", "/household/onboarded")
+    assert r.status_code == 200 and r.json()["onboarded"] is True
+    assert api(client, "get", "/me").json()["household_onboarded"] is True
+
+
+@pytest.mark.django_db
+def test_member_cannot_complete_onboarding(admin):
+    make_member()
+    sam = login_as("sam@example.com")
+    assert api(sam, "post", "/household/onboarded").status_code == 403
+    assert Household.get_solo().onboarded is False
+
+
+# ───────── Lecture publique d'une invitation ─────────
+@pytest.mark.django_db
+def test_invitation_lookup_returns_prefill_data(client, admin):
+    api(client, "put", "/household", {"name": "The Martins", "people_count": 3})
+    token = api(client, "post", "/household/invitations", {"email": "Sam@Example.com", "role": "member"}).json()["token"]
+    anon = Client()
+    r = anon.get("/api/auth/invitation", {"token": token})
+    assert r.status_code == 200
+    assert r.json() == {"email": "sam@example.com", "role": "member", "household_name": "The Martins"}
+
+
+@pytest.mark.django_db
+def test_invitation_lookup_rejects_unknown_used_and_expired(client, admin):
+    from datetime import timedelta
+
+    from django.utils import timezone
+
+    anon = Client()
+    assert anon.get("/api/auth/invitation", {"token": "nope"}).status_code == 404
+    assert anon.get("/api/auth/invitation").status_code == 422  # jeton obligatoire
+    token = api(client, "post", "/household/invitations", {"email": "sam@example.com"}).json()["token"]
+    Invitation.objects.update(expires_at=timezone.now() - timedelta(minutes=1))
+    assert anon.get("/api/auth/invitation", {"token": token}).status_code == 404
+    Invitation.objects.update(expires_at=timezone.now() + timedelta(days=1), accepted_at=timezone.now())
+    assert anon.get("/api/auth/invitation", {"token": token}).status_code == 404
+
+
+# ───────── CSRF derrière le proxy de développement (Origin ≠ hôte interne) ─────────
+def _login_post(c: Client, origin: str, forwarded_host: str | None):
+    c.get("/api/auth/csrf")
+    token = c.cookies["csrftoken"].value
+    extra = {"HTTP_ORIGIN": origin, "HTTP_X_CSRFTOKEN": token}
+    if forwarded_host:
+        extra["HTTP_X_FORWARDED_HOST"] = forwarded_host
+    body = json.dumps({"email": "alex@example.com", "password": PWD})
+    return c.post("/api/auth/login", data=body, content_type="application/json", **extra)
+
+
+@pytest.mark.django_db
+def test_login_works_through_dev_proxy_with_matching_origin(admin, settings):
+    """Le navigateur envoie Origin=http://localhost:5173 ; le proxy relaie l'hôte d'origine dans X-Forwarded-Host."""
+    settings.USE_X_FORWARDED_HOST = True
+    settings.ALLOWED_HOSTS = ["*"]
+    r = _login_post(Client(enforce_csrf_checks=True), "http://localhost:5173", "localhost:5173")
+    assert r.status_code == 200, r.content
+
+
+@pytest.mark.django_db
+def test_foreign_origin_is_still_refused_behind_proxy(admin, settings):
+    settings.USE_X_FORWARDED_HOST = True
+    settings.ALLOWED_HOSTS = ["*"]
+    r = _login_post(Client(enforce_csrf_checks=True), "http://evil.example", "localhost:5173")
+    assert r.status_code == 403
+
+
+def test_settings_defaults_by_environment():
+    """Développement : proxy de confiance et hôtes ouverts (téléphone sur le réseau local).
+    Production : rien de tout ça sans configuration explicite."""
+    import os
+    import subprocess
+    import sys
+    from pathlib import Path
+
+    code = "import config.settings as s; print(s.USE_X_FORWARDED_HOST, s.ALLOWED_HOSTS)"
+    root = Path(__file__).resolve().parents[3]
+
+    def run(**env):
+        full = {**os.environ, "DATABASE_URL": "sqlite:///:memory:", **env}
+        for k in ("DJANGO_DEBUG", "DJANGO_ALLOWED_HOSTS", "DJANGO_USE_X_FORWARDED_HOST", "DJANGO_SECRET_KEY"):
+            if k not in env:
+                full.pop(k, None)
+        return subprocess.run([sys.executable, "-c", code], cwd=root, env=full, capture_output=True, text=True)
+
+    dev = run(DJANGO_DEBUG="true")
+    assert dev.stdout.strip() == "True ['*']", dev.stderr
+    prod = run(DJANGO_DEBUG="false", DJANGO_SECRET_KEY="x" * 50)
+    assert prod.stdout.strip() == "False []", prod.stderr
+    behind_traefik = run(
+        DJANGO_DEBUG="false", DJANGO_SECRET_KEY="x" * 50, DJANGO_USE_X_FORWARDED_HOST="true", DJANGO_ALLOWED_HOSTS="caddie.example.com"
+    )
+    assert behind_traefik.stdout.strip() == "True ['caddie.example.com']", behind_traefik.stderr
+
+
+# ───────── Erreurs structurées et langue ─────────
+@pytest.mark.django_db
+def test_weak_password_error_is_structured(client):
+    r = api(client, "post", "/auth/signup", {"name": "A", "email": "a@example.com", "password": "password123"})
+    assert r.status_code == 422
+    body = r.json()
+    assert body["detail"] == "This password is not strong enough."
+    assert body["errors"] and all(isinstance(e, str) for e in body["errors"])
+    assert any("common" in e.lower() for e in body["errors"])
+
+
+@pytest.mark.django_db
+def test_validator_details_follow_accept_language(client):
+    body = json.dumps({"name": "A", "email": "a@example.com", "password": "password123"})
+    fr = client.post("/api/auth/signup", data=body, content_type="application/json", HTTP_ACCEPT_LANGUAGE="fr")
+    assert fr.json()["detail"] == "This password is not strong enough."  # phrase fixe, traduite par le frontend
+    assert any("courant" in e for e in fr.json()["errors"])
+    en = client.post("/api/auth/signup", data=body, content_type="application/json", HTTP_ACCEPT_LANGUAGE="en")
+    assert any("common" in e.lower() for e in en.json()["errors"])
+
+
+@pytest.mark.django_db
+def test_errors_without_details_have_empty_list(client, admin):
+    r = api(Client(), "post", "/auth/login", {"email": "alex@example.com", "password": "x"})
+    c = Client()
+    c.cookies["csrftoken"] = "test"
+    r = api(c, "post", "/auth/login", {"email": "alex@example.com", "password": "x"})
+    assert r.status_code == 401 and r.json()["detail"] == "Incorrect email or password."
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(("lang", "expected"), [("en", "My household"), ("fr", "Mon foyer"), ("de", "My household")])
+def test_default_household_name_follows_signup_language(lang, expected):
+    c = Client()
+    c.cookies["csrftoken"] = "test"
+    assert api(c, "post", "/auth/signup", {"name": "A", "email": "a@example.com", "password": PWD, "language": lang}).status_code == 201
+    assert Household.get_solo().name == expected

@@ -30,7 +30,7 @@ export const fr: Record<string, string> = {
   "Invite your household": "Invitez votre foyer", "They'll share lists, stock and planning with you.": "Ils partageront listes, stock et planning avec vous.",
 
   // Accueil
-  "Hello, Alex": "Bonjour, Alex", "{{done}} of {{total}} items in the basket": "{{done}} article(s) sur {{total}} dans le panier", "Shared": "Partagée",
+  "Hello, {{name}}": "Bonjour, {{name}}", "Loading": "Chargement", "Can't reach the server": "Serveur injoignable", "Check your connection and try again.": "Vérifiez votre connexion et réessayez.", "{{done}} of {{total}} items in the basket": "{{done}} article(s) sur {{total}} dans le panier", "Shared": "Partagée",
   "Suggested next trip": "Prochaines courses suggérées", "Save about {{amount}} at {{store}}": "Économisez environ {{amount}} chez {{store}}", "See why": "Voir pourquoi",
   "Needs your attention": "À surveiller", "Expires {{date}}": "Expire {{date}}", "Low stock": "Stock bas", "Low": "Bas", "Price drops": "Baisses de prix",
   "All prices": "Tous les prix", "Tonight": "Ce soir", "{{n}} people · {{min}} min": "{{n}} pers. · {{min}} min",
@@ -149,4 +149,41 @@ export const fr: Record<string, string> = {
   "Dice the apple.": "Coupez la pomme en dés.", "Layer with yogurt.": "Alternez avec le yaourt.",
   "Large pot": "Grande casserole", "Pan": "Poêle", "Oven": "Four", "Blender": "Mixeur", "Pressure cooker": "Autocuiseur", "Rice cooker": "Cuiseur à riz", "Air fryer": "Friteuse à air",
   "Stand mixer": "Robot pâtissier", "Wok": "Wok", "Steamer": "Cuiseur vapeur",
+
+  // Authentification (câblage API)
+  "Signing in…": "Connexion…", "Creating…": "Création…", "Create household": "Créer le foyer", "Create account": "Créer le compte", "Join": "Rejoindre",
+  "Enter your name": "Saisissez votre nom", "Set up your household": "Configurez votre foyer", "You'll be the admin. You can invite the others right after.": "Vous serez l'admin. Vous pourrez inviter les autres juste après.",
+  "Set up your account in a minute.": "Créez votre compte en une minute.", "Join your household": "Rejoignez votre foyer", "Join {{name}}": "Rejoindre {{name}}",
+  "Checking your invitation…": "Vérification de l'invitation…", "We couldn't use this invitation.": "Cette invitation n'est pas utilisable.",
+  "Ask your household admin for a new invitation link.": "Demandez un nouveau lien d'invitation à l'admin de votre foyer.",
+  "Sign-up is by invitation only. Ask your household admin for an invitation link.": "L'inscription se fait uniquement sur invitation. Demandez un lien à l'admin de votre foyer.",
+  "Open the link your admin sent you to create your account.": "Ouvrez le lien envoyé par votre admin pour créer votre compte.",
+  "Something went wrong. Please try again.": "Une erreur est survenue. Veuillez réessayer.", "Network error. Check your connection.": "Erreur réseau. Vérifiez votre connexion.",
+  // Messages du serveur
+  "Incorrect email or password.": "E-mail ou mot de passe incorrect.", "Too many attempts. Try again in a few minutes.": "Trop de tentatives. Réessayez dans quelques minutes.",
+  "This invitation is invalid or has expired.": "Cette invitation est invalide ou a expiré.", "An account already exists for this email.": "Un compte existe déjà pour cet e-mail.",
+  "Sign-up is by invitation only. Ask your household admin.": "L'inscription se fait uniquement sur invitation. Demandez à l'admin de votre foyer.",
+  "This password is not strong enough.": "Ce mot de passe n'est pas assez solide.", "Enter a valid email address.": "Saisissez une adresse e-mail valide.",
+
+  // Onboarding / invitations
+  "Skip for now": "Passer pour l'instant", "Invitation link": "Lien d'invitation", "Copy link": "Copier le lien", "Link copied": "Lien copié",
+  "Couldn't copy automatically — select the link and copy it.": "Copie automatique impossible — sélectionnez le lien et copiez-le.",
+  "They'll share lists, stock and planning with you. You'll get a link to send them.": "Ils partageront listes, stock et planning avec vous. Vous obtiendrez un lien à leur envoyer.",
+  "Send them this link — it's shown only once.": "Envoyez-leur ce lien — il n'est affiché qu'une seule fois.",
+  "This person already has an account.": "Cette personne a déjà un compte.", "Server error": "Erreur du serveur",
+
+  // Page Foyer
+  "We couldn't load your household": "Impossible de charger votre foyer", "Role of {{name}}": "Rôle de {{name}}", "Remove {{name}}": "Retirer {{name}}", "Remove {{name}}?": "Retirer {{name}} ?",
+  "They'll lose access to your household's lists, stock and planning.": "Cette personne perdra l'accès aux listes, au stock et au planning de votre foyer.",
+  "Pending invitations": "Invitations en attente", "Revoke invitation for {{email}}": "Révoquer l'invitation de {{email}}", "Create invitation": "Créer l'invitation", "Done": "Terminé",
+  "Enter a number between 1 and 20": "Saisissez un nombre entre 1 et 20", "The household needs at least one admin.": "Le foyer doit garder au moins un admin.",
+  "You can't remove yourself.": "Vous ne pouvez pas vous retirer vous-même.", "Admins only.": "Réservé aux admins.", "Member not found.": "Membre introuvable.",
+  "Invitation not found.": "Invitation introuvable.", "Unknown role.": "Rôle inconnu.", "A name is required.": "Un nom est requis.", "No household.": "Aucun foyer.",
+
+  // Réglages / compte
+  "Profile": "Profil", "Save profile": "Enregistrer le profil", "Profile saved": "Profil enregistré", "Appearance & preferences": "Apparence et préférences",
+  "Theme and route app are saved on this device only.": "Le thème et l'application d'itinéraire sont enregistrés sur cet appareil uniquement.",
+  "Current password": "Mot de passe actuel", "New password": "Nouveau mot de passe", "Confirm new password": "Confirmer le nouveau mot de passe", "Change password": "Changer le mot de passe",
+  "Password updated": "Mot de passe mis à jour", "The passwords don't match": "Les mots de passe ne correspondent pas", "Enter your current password": "Saisissez votre mot de passe actuel",
+  "Current password is incorrect.": "Le mot de passe actuel est incorrect.", "Unsupported language.": "Langue non prise en charge.",
 };

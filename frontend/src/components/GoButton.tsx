@@ -3,9 +3,18 @@ import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui";
 import type { Store } from "@/data/mock";
 
-/** Pas d'interface de choix : on délègue au système (Android propose ses applis via `geo:`, iOS ouvre Plans). */
+export type RoutePref = "system" | "waze" | "google" | "apple";
+export const getRoutePref = (): RoutePref => (localStorage.getItem("pref.route") as RoutePref | null) ?? "system";
+
+/** Par défaut, on délègue au système (Android propose ses applis via `geo:`, iOS ouvre Plans).
+ *  Si l'utilisateur a choisi une application, on ouvre directement son lien web (sans clé d'API). */
 export function routeUrl(store: Store) {
   const q = encodeURIComponent(store.address);
+  switch (getRoutePref()) {
+    case "waze": return `https://waze.com/ul?q=${q}&navigate=yes`;
+    case "google": return `https://www.google.com/maps/dir/?api=1&destination=${q}`;
+    case "apple": return `https://maps.apple.com/?daddr=${q}`;
+  }
   const ua = navigator.userAgent;
   if (/Android/i.test(ua)) return `geo:0,0?q=${q}`;
   if (/iPhone|iPad|iPod/i.test(ua)) return `maps://?daddr=${q}`;
