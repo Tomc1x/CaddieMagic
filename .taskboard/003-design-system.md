@@ -1,6 +1,6 @@
 ---
 id: '003'
-status: backlog
+status: in-progress
 priority: haute
 estimate: ''
 order: 30
@@ -26,9 +26,14 @@ Palette chaleureuse/organique, typographie, espacements, rayons, ombres, icônes
 
 ## Checklist
 ### Interface (étape 1)
-- [ ] Wireframe mobile
-- [ ] Maquette mobile
-- [ ] Maquette ordinateur
+- [x] Direction visuelle validée (chaleureux/organique)
+- [x] Tokens couleurs, typo, formes, ombres, mouvement (`design/tokens.css`)
+- [x] Thèmes clair et sombre
+- [x] Contrastes validés (`design/check-contrast.py`)
+- [x] Guide de style visuel (`design/styleguide.html`)
+- [ ] Jeu d'icônes
+- [ ] Composants restants (tableaux, onglets, menus, date, graphique complet, états vides)
+- [ ] Contraste du texte sur Nutri-Score
 - [ ] États : vide, chargement, erreur, hors-ligne
 - [ ] Accessibilité (contrastes, focus, lecteur d'écran)
 - [ ] Textes en anglais et français (i18n)
