@@ -1,6 +1,6 @@
 ---
 id: '043'
-status: backlog
+status: doing
 priority: haute
 estimate: ''
 order: 29
@@ -19,11 +19,16 @@ validated_at: null
 ## Description
 Listes partagées du foyer, articles (quantité, rayon, coché), archivage/duplication. Total estimé par magasin avec prix manquants estimés d'après les autres magasins (même règle que l'interface), classement des magasins par coût final. Mise à jour en temps réel par Server-Sent Events.
 ## Checklist
-- [ ] Modèles ShoppingList, ListItem
-- [ ] API listes et articles
-- [ ] Calcul du total par magasin (prix relevés / estimés / inconnus)
-- [ ] Flux SSE
-- [ ] Tests
+- [x] Modèles ShoppingList, ListItem (produit connu ou texte libre, quantité de conditionnements, coché)
+- [x] API listes : créer, renommer, associer un magasin, archiver, dupliquer (articles décochés), supprimer
+- [x] API articles : ajout (même produit = quantité augmentée), coche, quantité, suppression
+- [x] Détail : articles dans l'ordre du parcours du magasin choisi (rayons), total estimé
+- [x] Comparatif des magasins : prix manquants estimés d'après les autres magasins, tri par coût, économie, distance
+- [x] Tests backend (28)
+- [ ] Interface : listes, détail, mode courses, choix du magasin (branchement)
+- [ ] Temps réel entre membres : décision à prendre (rafraîchissement automatique toutes les quelques secondes vs flux temps réel SSE)
 
 ## Commentaires
 
+**Assistant IA** — 2026-11-05 10:00
+Backend des listes livré et testé (même règle d'estimation que la maquette). L'interface est encore sur données factices. Les serveurs de développement ne tournent pas (arrêt mémoire) : à relancer pour tester dans le navigateur.
