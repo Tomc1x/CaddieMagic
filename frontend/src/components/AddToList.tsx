@@ -54,7 +54,7 @@ export function AddToListSheet({ productId, open, onClose }: { productId: number
         {lists.isPending ? <Skeleton className="h-12" /> : (
           <ul className="grid gap-2">
             {lists.data?.map((l) => (
-              <li key={l.id}><Button variant="secondary" className="w-full justify-between" disabled={pending} onClick={() => void add(l.id, l.name)}>{l.name}<span className="text-sm font-normal text-ink-2">{t("{{n}} items", { n: l.item_count })}</span></Button></li>
+              <li key={l.id}><Button variant="secondary" className="w-full justify-between" disabled={pending} onClick={() => void add(l.id, l.name)}>{l.name}<span className="text-sm font-normal text-ink-2">{l.item_count === 1 ? t("1 item") : t("{{n}} items", { n: l.item_count })}</span></Button></li>
             ))}
           </ul>
         )}

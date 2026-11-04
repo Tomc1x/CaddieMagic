@@ -349,4 +349,7 @@ export const fr: Record<string, string> = {
   "Added to {{name}}": "Ajouté à {{name}}",
   "New list name": "Nom de la nouvelle liste",
   "Create and add": "Créer et ajouter",
+
+  // Pluriel
+  "1 item": "1 article",
 };
