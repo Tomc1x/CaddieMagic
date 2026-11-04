@@ -30,7 +30,8 @@ Stack : Vite 7 + React 19 + TypeScript + Tailwind v4 (tokens de `design/tokens.c
 - [x] Bouton « Y aller » natif (liens `geo:` / `maps://` / Google Maps), sans interface dédiée
 - [x] Comparatif de magasins : prix manquants estimés d'après les autres magasins, nombre de lignes estimées affiché
 - [x] Compilation `tsc` + `vite build` sans erreur ; les 38 routes se chargent sans erreur d'exécution
-- [ ] Vérification visuelle page par page sur mobile et ordinateur (3 pages contrôlées : accueil, fiche produit, choix du magasin)
+- [x] Adaptation mobile : audit automatique des 35 routes à 320, 360 et 390 px (0 débordement, zones tactiles ≥ 44 px), pas de régression à 1280 px
+- [ ] Vérification visuelle page par page sur mobile et ordinateur (accueil, fiche produit, choix du magasin, scanner, liste, planning contrôlés)
 - [ ] Audit d'accessibilité (clavier, lecteur d'écran) et Lighthouse
 - [ ] Mode hors-ligne réel (service worker / PWA) : seul l'indicateur est en place
 
@@ -43,3 +44,7 @@ Points à savoir :
 - Bundle principal ≈ 190 Ko gzip : pages déjà chargées à la demande, à optimiser encore (icônes, motion) pendant le branchement.
 - Scanner : caméra simulée (pas de `BarcodeDetector` branché), carte des magasins en aperçu statique, ticket : lecture simulée.
 - Piège corrigé : comparer des totaux de listes incomplets donnait un classement faux ; les prix absents sont désormais estimés et signalés.
+
+**Assistant IA** — 2026-11-04 20:00
+Adaptation mobile faite. L'audit (`frontend/scripts/mobile-audit.js`) avait trouvé 7 pages qui débordaient à 360 px, des cases à cocher et interrupteurs trop petits, et un planning en tableau de 7 colonnes. Corrigé à la racine : colonne de grille unique par défaut, champs `min-w-0`, zones tactiles de 44 px, planning en cartes par jour sur téléphone, actions d'en-tête sous le titre, total de la liste remonté en haut.
+Limite : testé en émulation Chrome, pas sur un vrai téléphone. La caméra du scanner exigera HTTPS (le navigateur la refuse en HTTP hors localhost).

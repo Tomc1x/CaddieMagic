@@ -35,9 +35,9 @@ export function Stock() {
                       <div className="min-w-0 flex-1 text-left"><p className="truncate font-semibold">{t(p.name)}</p>
                         <div className="mt-0.5 flex flex-wrap gap-1.5">{exp && <Chip tone="up" className="text-xs"><Clock size={12} />{shortDate(s.expires!)}</Chip>}{low && <Chip tone="clay" className="text-xs"><WarningCircle size={12} />{t("Low")}</Chip>}</div></div></LinkRow>
                     <div className="flex items-center gap-1">
-                      <IconButton label={t("Use one")} className="size-10 border border-line" onClick={() => adjust(s.id, -1)}><Minus size={16} /></IconButton>
+                      <IconButton label={t("Use one")} className="size-11 border border-line" onClick={() => adjust(s.id, -1)}><Minus size={16} /></IconButton>
                       <span className="tnum min-w-16 text-center font-semibold">{s.qty} {s.unit}</span>
-                      <IconButton label={t("Add one")} className="size-10 border border-line" onClick={() => adjust(s.id, 1)}><Plus size={16} /></IconButton>
+                      <IconButton label={t("Add one")} className="size-11 border border-line" onClick={() => adjust(s.id, 1)}><Plus size={16} /></IconButton>
                     </div>
                   </Row>
                 );

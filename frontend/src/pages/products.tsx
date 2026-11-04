@@ -94,12 +94,12 @@ export function ProductPage() {
         <div className="grid content-start gap-5">
           <Card>
             <div className="flex items-baseline justify-between"><h2 className="text-xl">{t("Prices by store")}</h2>
-              <Link to={`/products/${p.id}/prices`} className="inline-flex items-center gap-1 text-sm font-semibold text-clay"><ChartLine size={16} />{t("Price history")}</Link></div>
+              <Link to={`/products/${p.id}/prices`} className="tap gap-1 text-sm font-semibold text-clay"><ChartLine size={16} />{t("Price history")}</Link></div>
             {rows.map(({ s, price, tr }) => { const u = unitPrice(price!, p.qty, p.unit); return (
               <Row key={s.id} className={cx(price === best && "rounded-field bg-sage-soft px-3")}>
-                <div className="flex-1"><p className="font-semibold">{s.name}</p><p className="text-sm text-ink-2">{u.value.toFixed(2)} €{u.label}</p></div>
+                <div className="min-w-0 flex-1"><p className="font-semibold">{s.name}</p><p className="text-sm text-ink-2">{u.value.toFixed(2)} €{u.label}</p>
+                  {price === best && <Chip tone="sage" className="mt-1 text-xs">{t("Cheapest")}</Chip>}</div>
                 <Trend dir={tr.dir} pct={tr.pct} /><Money value={price!} className="font-heading text-xl font-semibold" />
-                {price === best && <Chip tone="sage">{t("Cheapest")}</Chip>}
               </Row>); })}
           </Card>
           <Card>

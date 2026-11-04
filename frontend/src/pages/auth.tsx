@@ -33,7 +33,7 @@ export function Login() {
         <Field label={t("Email")} name="email" type="email" autoComplete="email" error={err} />
         <Field label={t("Password")} name="password" type="password" autoComplete="current-password" />
         <Button type="submit">{t("Sign in")}</Button>
-        <Link to="/login" className="text-center text-sm font-semibold text-clay underline">{t("Forgot your password?")}</Link>
+        <Link to="/login" className="tap justify-center text-sm font-semibold text-clay underline">{t("Forgot your password?")}</Link>
       </form>
     </AuthFrame>
   );

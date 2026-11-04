@@ -52,7 +52,7 @@ export function Home() {
 
       <div className="grid gap-4 md:grid-cols-2">
         <section>
-          <SectionTitle action={<Link to="/products/pasta/prices" className="text-sm font-semibold text-clay">{t("All prices")}</Link>}>{t("Price drops")}</SectionTitle>
+          <SectionTitle action={<Link to="/products/pasta/prices" className="tap text-sm font-semibold text-clay">{t("All prices")}</Link>}>{t("Price drops")}</SectionTitle>
           <Card className="py-1">
             {drops.map((d) => (
               <Row key={d.p.id} to={`/products/${d.p.id}`}><ProductPic emoji={d.p.emoji} size={44} />
@@ -61,7 +61,7 @@ export function Home() {
           </Card>
         </section>
         <section>
-          <SectionTitle action={<Link to="/planner" className="text-sm font-semibold text-clay">{t("Planner")}</Link>}>{t("Tonight")}</SectionTitle>
+          <SectionTitle action={<Link to="/planner" className="tap text-sm font-semibold text-clay">{t("Planner")}</Link>}>{t("Tonight")}</SectionTitle>
           {recipe && (
             <Link to={`/recipes/${recipe.id}`}><Card className="flex items-center gap-4 transition hover:shadow-lift"><ProductPic emoji={recipe.emoji} size={64} />
               <div><h3 className="text-lg">{t(recipe.name)}</h3><p className="text-ink-2">{t("{{n}} people · {{min}} min", { n: meal!.people, min: recipe.minutes })}</p></div></Card></Link>

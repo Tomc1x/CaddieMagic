@@ -29,7 +29,7 @@ export function LinkButton({ variant = "primary", className, ...p }: ComponentPr
 export function IconButton({ label, className, children, ...p }: ComponentProps<"button"> & { label: string }) {
   return (
     <button type="button" aria-label={label} title={label}
-      className={cx("grid size-12 place-items-center rounded-full text-ink transition hover:bg-surface-2 active:scale-90", className)} {...p}>
+      className={cx("grid size-12 shrink-0 place-items-center rounded-full text-ink transition hover:bg-surface-2 active:scale-90", className)} {...p}>
       {children}
     </button>
   );
@@ -61,7 +61,7 @@ export function Field({ label, hint, error, className, ...p }: ComponentProps<"i
     <div className="grid gap-1">
       <label htmlFor={id} className="text-sm font-semibold">{label}</label>
       <input id={id} aria-invalid={!!error} aria-describedby={hint || error ? id + "-h" : undefined}
-        className={cx("min-h-12 rounded-field border-2 bg-surface-2 px-4 transition hover:border-line focus-visible:border-focus focus-visible:bg-surface focus-visible:outline-none", error ? "border-up" : "border-transparent", className)} {...p} />
+        className={cx("min-h-12 w-full min-w-0 rounded-field border-2 bg-surface-2 px-4 transition hover:border-line focus-visible:border-focus focus-visible:bg-surface focus-visible:outline-none", error ? "border-up" : "border-transparent", className)} {...p} />
       {(hint || error) && <span id={id + "-h"} className={cx("text-xs", error ? "font-semibold text-up" : "text-ink-2")}>{error ?? hint}</span>}
     </div>
   );
@@ -71,24 +71,26 @@ export function Select({ label, children, ...p }: ComponentProps<"select"> & { l
   return (
     <div className="grid gap-1">
       <label htmlFor={id} className="text-sm font-semibold">{label}</label>
-      <select id={id} className="min-h-12 rounded-field border-2 border-transparent bg-surface-2 px-3 focus-visible:border-focus focus-visible:outline-none" {...p}>{children}</select>
+      <select id={id} className="min-h-12 w-full min-w-0 rounded-field border-2 border-transparent bg-surface-2 px-3 focus-visible:border-focus focus-visible:outline-none" {...p}>{children}</select>
     </div>
   );
 }
 export function Switch({ checked, onChange, label }: { checked: boolean; onChange: (v: boolean) => void; label: string }) {
   return (
     <button type="button" role="switch" aria-checked={checked} aria-label={label} onClick={() => onChange(!checked)}
-      className={cx("relative h-8 w-14 shrink-0 rounded-full transition", checked ? "bg-sage" : "bg-line")}>
-      <span className={cx("absolute top-1 size-6 rounded-full bg-paper shadow-soft transition-all", checked ? "left-7" : "left-1")} />
+      className="grid h-11 w-14 shrink-0 place-items-center">
+      <span className={cx("relative h-8 w-14 rounded-full transition", checked ? "bg-sage" : "bg-line")}>
+        <span className={cx("absolute top-1 size-6 rounded-full bg-paper shadow-soft transition-all", checked ? "left-7" : "left-1")} />
+      </span>
     </button>
   );
 }
 export function Segmented<T extends string>({ value, onChange, options, label }: { value: T; onChange: (v: T) => void; options: { value: T; label: string }[]; label: string }) {
   return (
-    <div role="radiogroup" aria-label={label} className="inline-flex rounded-full bg-surface-2 p-1">
+    <div role="radiogroup" aria-label={label} className="inline-flex max-w-full overflow-x-auto rounded-full bg-surface-2 p-1 [scrollbar-width:none]">
       {options.map((o) => (
         <button key={o.value} type="button" role="radio" aria-checked={value === o.value} onClick={() => onChange(o.value)}
-          className={cx("min-h-10 rounded-full px-4 text-sm font-semibold transition", value === o.value ? "bg-surface text-ink shadow-soft" : "text-ink-2")}>
+          className={cx("min-h-11 shrink-0 whitespace-nowrap rounded-full px-4 text-sm font-semibold transition", value === o.value ? "bg-surface text-ink shadow-soft" : "text-ink-2")}>
           {o.label}
         </button>
       ))}
@@ -98,8 +100,10 @@ export function Segmented<T extends string>({ value, onChange, options, label }:
 export function Checkbox({ checked, onChange, label }: { checked: boolean; onChange: (v: boolean) => void; label: string }) {
   return (
     <button type="button" role="checkbox" aria-checked={checked} aria-label={label} onClick={() => onChange(!checked)}
-      className={cx("grid size-8 shrink-0 place-items-center rounded-full border-2 transition active:scale-90", checked ? "scale-110 border-sage bg-sage text-paper" : "border-ink-2")}>
-      {checked && <Check size={18} weight="bold" />}
+      className="grid size-11 shrink-0 place-items-center">
+      <span className={cx("grid size-8 place-items-center rounded-full border-2 transition", checked ? "scale-110 border-sage bg-sage text-paper" : "border-ink-2")}>
+        {checked && <Check size={18} weight="bold" />}
+      </span>
     </button>
   );
 }
@@ -195,13 +199,13 @@ export function PageHeader({ title, subtitle, back, actions }: { title: string; 
   const nav = useNavigate();
   const { t } = useTranslation();
   return (
-    <header className="mb-5 flex items-start gap-2">
+    <header className="mb-5 flex flex-wrap items-start gap-x-2 gap-y-3">
       {back && <IconButton label={t("Back")} onClick={() => (typeof back === "string" ? nav(back) : nav(-1))} className="-ml-3 mt-[-0.25rem]"><ArrowLeft size={24} /></IconButton>}
-      <div className="min-w-0 flex-1">
+      <div className="min-w-0 flex-1 basis-40">
         <h1 className="text-3xl md:text-4xl">{title}</h1>
         {subtitle && <p className="mt-1 text-ink-2">{subtitle}</p>}
       </div>
-      {actions && <div className="flex shrink-0 items-center gap-2">{actions}</div>}
+      {actions && <div className="flex flex-wrap items-center gap-2 max-sm:w-full">{actions}</div>}
     </header>
   );
 }

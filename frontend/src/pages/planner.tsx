@@ -17,7 +17,30 @@ export function Planner() {
   return (
     <div>
       <PageHeader title={t("Meal planner")} subtitle={t("2 – 8 November")} actions={<Button onClick={() => toast(t("9 ingredients added to Saturday shop"))}><ShoppingCartSimple size={18} />{t("Generate shopping list")}</Button>} />
-      <div className="overflow-x-auto pb-2">
+      {/* Téléphone : une carte par jour, repas empilés (pas de tableau à faire défiler) */}
+      <div className="grid gap-3 md:hidden">
+        {planDays.map((d) => (
+          <section key={d} aria-label={weekday(d)} className={cx("rounded-card border bg-surface p-3 shadow-soft", d === "2026-11-04" ? "border-clay" : "border-line")}>
+            <h2 className="mb-1 flex items-center gap-2 font-heading text-lg">{weekday(d)}{d === "2026-11-04" && <Chip tone="clay" className="text-xs">{t("Today")}</Chip>}</h2>
+            {meals.map((m) => {
+              const meal = plan[d]?.[m]; const r = recipes.find((x) => x.id === meal?.recipeId);
+              return (
+                <Link key={m} to={`/planner/${d}/${m}`} className="flex min-h-14 items-center gap-3 border-t border-dashed border-line py-2">
+                  <span className="w-14 shrink-0 text-xs font-semibold uppercase tracking-wide text-ink-2">{t(mealLabel[m])}</span>
+                  {meal ? (
+                    <>
+                      <span aria-hidden className="text-2xl">{r?.emoji ?? "🍽️"}</span>
+                      <span className="min-w-0 flex-1"><span className="block truncate font-semibold">{r ? t(r.name) : t(meal.label ?? "")}</span>
+                        <span className="flex items-center gap-1 text-xs text-ink-2">{t("{{n}} people", { n: meal.people })}{meal.leftovers ? <><Recycle size={12} aria-hidden /> {meal.leftovers}</> : null}</span></span>
+                    </>
+                  ) : <span className="flex flex-1 items-center gap-1 text-ink-2"><Plus size={16} aria-hidden />{t("Add a meal")}</span>}
+                </Link>
+              );
+            })}
+          </section>
+        ))}
+      </div>
+      <div className="hidden overflow-x-auto pb-2 md:block">
         <table className="w-full min-w-[44rem] border-separate border-spacing-2 text-left">
           <caption className="sr-only">{t("Weekly meal plan")}</caption>
           <thead><tr><th className="w-20" />{planDays.map((d) => <th key={d} scope="col" className={cx("rounded-field py-2 text-center font-heading text-base", d === "2026-11-04" && "bg-clay-soft")}>{weekday(d)}</th>)}</tr></thead>

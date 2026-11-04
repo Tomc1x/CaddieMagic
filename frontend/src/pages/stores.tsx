@@ -101,9 +101,9 @@ export function Aisles() {
       <Card className="py-1">
         {order.map((a, i) => (
           <Row key={a}><DotsSixVertical size={22} className="text-ink-2" aria-hidden /><span className="tnum w-6 text-ink-2">{i + 1}</span><span className="flex-1 font-semibold">{t(a)}</span>
-            <IconButton label={t("Move up")} className="size-10" onClick={() => move(i, -1)} disabled={i === 0}><ArrowUp size={18} /></IconButton>
-            <IconButton label={t("Move down")} className={cx("size-10")} onClick={() => move(i, 1)} disabled={i === order.length - 1}><ArrowDown size={18} /></IconButton>
-            <IconButton label={t("Delete")} className="size-10" onClick={() => setOrder(order.filter((x) => x !== a))}><Trash size={18} /></IconButton></Row>
+            <IconButton label={t("Move up")} className="size-11" onClick={() => move(i, -1)} disabled={i === 0}><ArrowUp size={18} /></IconButton>
+            <IconButton label={t("Move down")} className="size-11" onClick={() => move(i, 1)} disabled={i === order.length - 1}><ArrowDown size={18} /></IconButton>
+            <IconButton label={t("Delete")} className="size-11" onClick={() => setOrder(order.filter((x) => x !== a))}><Trash size={18} /></IconButton></Row>
         ))}
       </Card>
       <form className="mt-4 flex items-end gap-2" onSubmit={(e) => { e.preventDefault(); if (draft.trim()) { setOrder([...order, draft]); setDraft(""); } }}>

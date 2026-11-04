@@ -47,13 +47,13 @@ export function ReceiptReview() {
         {lines.map((l) => {
           const p = l.productId ? productById(l.productId) : undefined; const low = l.confidence < 0.8;
           return (
-            <Row key={l.id} className={cx(low && "rounded-field bg-clay-soft/50 px-2")}>
+            <Row key={l.id} className={cx("flex-wrap", low && "rounded-field bg-clay-soft/50 px-2")}>
               {p ? <ProductPic emoji={p.emoji} size={44} /> : <div aria-hidden className="grid size-11 place-items-center rounded-galet bg-surface-2">?</div>}
-              <div className="min-w-0 flex-1"><p className="truncate font-mono text-xs text-ink-2">{l.raw}</p>
+              <div className="min-w-[9rem] flex-1"><p className="truncate font-mono text-xs text-ink-2">{l.raw}</p>
                 <Select label="" aria-label={t("Matched product")} value={l.productId ?? ""} onChange={(e) => setLines(lines.map((x) => (x.id === l.id ? { ...x, productId: e.target.value || undefined, confidence: 1 } : x)))}>
                   <option value="">{t("— Ignore this line —")}</option>{products.map((pp) => <option key={pp.id} value={pp.id}>{t(pp.name)}</option>)}</Select></div>
               <div className="text-right"><span className="tnum block text-sm text-ink-2">× {l.qty}</span><Money value={l.price * l.qty} className="font-semibold" />{low && <Chip tone="clay" className="mt-1 text-xs">{Math.round(l.confidence * 100)}%</Chip>}</div>
-              <IconButton label={t("Remove line")} className="size-10" onClick={() => setLines(lines.filter((x) => x.id !== l.id))}><Trash size={18} /></IconButton>
+              <IconButton label={t("Remove line")} className="size-11" onClick={() => setLines(lines.filter((x) => x.id !== l.id))}><Trash size={18} /></IconButton>
             </Row>
           );
         })}

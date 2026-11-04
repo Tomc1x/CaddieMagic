@@ -33,8 +33,8 @@ export function Lists() {
                 {est && <p className="font-semibold">≈ <Money value={est.total} /> <span className="font-normal text-ink-2">· {stores.find((s) => s.id === l.storeId)?.name}</span></p>}
               </Link>
               <div className="flex gap-2">
-                <Button variant="secondary" className="min-h-10 px-4 text-sm" onClick={() => toast(t("List duplicated"))}><Copy size={16} />{t("Duplicate")}</Button>
-                <Button variant="ghost" className="min-h-10 px-4 text-sm" onClick={() => toast(l.archived ? t("List restored") : t("List archived"))}><Archive size={16} />{l.archived ? t("Restore") : t("Archive")}</Button>
+                <Button variant="secondary" className="min-h-11 px-4 text-sm" onClick={() => toast(t("List duplicated"))}><Copy size={16} />{t("Duplicate")}</Button>
+                <Button variant="ghost" className="min-h-11 px-4 text-sm" onClick={() => toast(l.archived ? t("List restored") : t("List archived"))}><Archive size={16} />{l.archived ? t("Restore") : t("Archive")}</Button>
               </div>
             </Card>
           );
@@ -81,10 +81,10 @@ export function ListDetail() {
                 return (
                   <div key={it.id} className="flex min-h-14 items-center gap-3 border-b border-dashed border-line py-2">
                     <Checkbox checked={it.checked} onChange={(v) => toggle(it.id, v)} label={it.label} />
-                    <Link to={it.productId ? `/products/${it.productId}` : "#"} className={cx("flex-1 font-medium", it.checked && "text-ink-2 line-through")}>{t(it.label)}</Link>
-                    {store && !it.checked && (price !== undefined ? <Money value={price} className="text-sm text-ink-2" /> : <Chip className="text-xs">{t("No price")}</Chip>)}
-                    <span className="tnum min-w-14 text-right text-ink-2">{it.qty}</span>
-                    <IconButton label={t("Remove")} className="size-10" onClick={() => setItems(items.filter((x) => x.id !== it.id))}><X size={18} /></IconButton>
+                    <Link to={it.productId ? `/products/${it.productId}` : "#"} className={cx("tap flex-1 font-medium", it.checked && "text-ink-2 line-through")}>{t(it.label)}</Link>
+                    {store && !it.checked && <span className="max-[359px]:hidden">{price !== undefined ? <Money value={price} className="text-sm text-ink-2" /> : <Chip className="text-xs">{t("No price")}</Chip>}</span>}
+                    <span className="tnum shrink-0 text-right text-ink-2">{it.qty}</span>
+                    <IconButton label={t("Remove")} className="size-11" onClick={() => setItems(items.filter((x) => x.id !== it.id))}><X size={18} /></IconButton>
                   </div>
                 );
               })}
@@ -92,7 +92,7 @@ export function ListDetail() {
           ))}
           {items.length === 0 && <EmptyState emoji="🛒" title={t("This list is empty")} text={t("Add items by name, or scan products as you go.")} />}
         </div>
-        <aside className="grid content-start gap-3">
+        <aside className="order-first grid content-start gap-3 md:order-none">
           <Card>
             <p className="text-sm text-ink-2">{t("Estimated total")}</p>
             <p className="font-heading text-4xl font-semibold">{est ? <>≈ <Money value={est.total} /></> : "—"}</p>

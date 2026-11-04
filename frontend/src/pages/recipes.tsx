@@ -61,7 +61,7 @@ export function RecipeDetail() {
       <div className="mb-4 flex flex-wrap items-center gap-4">
         <ProductPic emoji={r.emoji} size={88} />
         <div className="flex items-center gap-3"><span className="font-semibold">{t("Servings")}</span>
-          <IconButton label={t("Fewer")} className="size-10 border border-line" onClick={() => setServings(Math.max(1, servings - 1))}>−</IconButton><span className="tnum w-6 text-center font-heading text-2xl">{servings}</span><IconButton label={t("More")} className="size-10 border border-line" onClick={() => setServings(servings + 1)}>+</IconButton></div>
+          <IconButton label={t("Fewer")} className="size-11 border border-line" onClick={() => setServings(Math.max(1, servings - 1))}>−</IconButton><span className="tnum w-6 text-center font-heading text-2xl">{servings}</span><IconButton label={t("More")} className="size-11 border border-line" onClick={() => setServings(servings + 1)}>+</IconButton></div>
         {r.utensils.map((u) => <Chip key={u}><CookingPot size={14} />{t(u)}</Chip>)}
       </div>
       <Card className="py-1">
@@ -95,8 +95,8 @@ export function RecipeForm() {
         <Field label={t("Recipe name")} /><div className="grid grid-cols-2 gap-3"><Field label={t("Servings")} inputMode="numeric" defaultValue="4" /><Field label={t("Time (min)")} inputMode="numeric" /></div>
         <SectionTitle>{t("Ingredients")}</SectionTitle>
         {ing.map((x, i) => (
-          <div key={i} className="flex items-end gap-2"><div className="flex-1"><Field label={t("Ingredient")} value={x.n} onChange={(e) => setIng(ing.map((y, j) => (j === i ? { ...y, n: e.target.value } : y)))} /></div>
-            <div className="w-28"><Field label={t("Quantity")} value={x.q} onChange={(e) => setIng(ing.map((y, j) => (j === i ? { ...y, q: e.target.value } : y)))} /></div>
+          <div key={i} className="grid grid-cols-[1fr_6rem_auto] items-end gap-2"><div className="min-w-0"><Field label={t("Ingredient")} value={x.n} onChange={(e) => setIng(ing.map((y, j) => (j === i ? { ...y, n: e.target.value } : y)))} /></div>
+            <div className="min-w-0"><Field label={t("Quantity")} value={x.q} onChange={(e) => setIng(ing.map((y, j) => (j === i ? { ...y, q: e.target.value } : y)))} /></div>
             <IconButton label={t("Remove")} onClick={() => setIng(ing.filter((_, j) => j !== i))}><Trash size={20} /></IconButton></div>
         ))}
         <Button variant="secondary" onClick={() => setIng([...ing, { n: "", q: "" }])}><Plus size={18} />{t("Add an ingredient")}</Button>

@@ -52,5 +52,9 @@
   button, a { -webkit-touch-callout: none; }
   input, select, textarea { font: inherit; color: inherit; }
   .tnum { font-variant-numeric: tabular-nums; }
+  /* Colonne unique par défaut : évite qu'un champ ou un texte long élargisse toute la page sur mobile. */
+  .grid { grid-template-columns: minmax(0, 1fr); }
+  /* Lien de texte avec une vraie zone tactile (44 px) */
+  .tap { display: inline-flex; min-height: 2.75rem; align-items: center; }
   .pb-safe { padding-bottom: max(env(safe-area-inset-bottom), 0.5rem); }
 }

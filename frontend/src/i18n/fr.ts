@@ -107,7 +107,7 @@ export const fr: Record<string, string> = {
   "Add an ingredient": "Ajouter un ingrédient", "Step {{n}}": "Étape {{n}}", "Add a step": "Ajouter une étape", "Save recipe": "Enregistrer la recette", "Utensils saved": "Ustensiles enregistrés",
   "Recipes are filtered to what you can cook.": "Les recettes sont filtrées selon ce que vous pouvez cuisiner.",
   "2 – 8 November": "2 – 8 novembre", "Generate shopping list": "Générer la liste de courses", "9 ingredients added to Saturday shop": "9 ingrédients ajoutés à « Courses du samedi »",
-  "Morning": "Matin", "Noon": "Midi", "Evening": "Soir", "Meal": "Repas", "Add a meal": "Ajouter un repas", "From a recipe": "Depuis une recette", "Free text": "Texte libre",
+  "Morning": "Matin", "Noon": "Midi", "Evening": "Soir", "Meal": "Repas", "Add a meal": "Ajouter un repas", "{{n}} people": "{{n}} pers.", "From a recipe": "Depuis une recette", "Free text": "Texte libre",
   "Plan for leftovers": "Prévoir des restes", "Extra portions appear in another meal.": "Les portions en plus apparaissent dans un autre repas.", "Repeat every week": "Répéter chaque semaine",
   "1 portion for tomorrow's lunch": "1 portion pour le déjeuner de demain", "Save meal": "Enregistrer le repas", "Meal saved": "Repas enregistré", "Leftover carbonara": "Restes de carbonara",
   "Household habits": "Habitudes du foyer", "The planner and the next-trip suggestion learn from these.": "Le planning et la suggestion de courses s'en inspirent.", "Meals eaten at home": "Repas pris à la maison",
