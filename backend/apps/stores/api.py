@@ -1,10 +1,13 @@
+from django.db import IntegrityError
+from django.db.models import Count, Max
 from ninja import Field, Router, Schema, Status
 from ninja.errors import HttpError
 
 from apps.core.auth import require_admin
 
+from . import aisles as aisle_rules
 from .geo import distance_km
-from .models import Store
+from .models import Aisle, ProductAisle, Store
 
 router = Router(tags=["stores"])
 
@@ -16,6 +19,7 @@ class StoreIn(Schema):
     longitude: float | None = Field(None, ge=-180, le=180)
     opening_hours: str = Field("", max_length=120)
     favorite: bool = False
+    default_aisles: bool = True  # crée les rayons habituels (modifiables) à la création du magasin
 
 
 class StoreOut(Schema):
@@ -78,7 +82,10 @@ def list_stores(request, lat: float | None = None, lng: float | None = None):
 
 @router.post("/stores", response={201: StoreOut})
 def create_store(request, data: StoreIn):
-    return Status(201, _out(Store.objects.create(**_clean(data))))
+    store = Store.objects.create(**_clean(data))
+    if data.default_aisles:
+        aisle_rules.seed_default_aisles(store, request.user.language)
+    return Status(201, _out(store))
 
 
 @router.put("/stores/{store_id}", response=StoreOut)
@@ -99,3 +106,150 @@ def delete_store(request, store_id: int):
     if not deleted:
         raise HttpError(404, "Store not found.")
     return Status(204, None)
+
+
+# ───────── Rayons ─────────
+class AisleIn(Schema):
+    name: str = Field(max_length=60)
+
+
+class AisleOut(Schema):
+    id: int
+    name: str
+    position: int
+    product_count: int = 0
+
+
+class OrderIn(Schema):
+    ids: list[int]
+
+
+class AssignIn(Schema):
+    aisle_id: int | None = None
+
+
+class AssignOut(Schema):
+    product_id: int
+    aisle_id: int | None
+
+
+class TrackedProduct(Schema):
+    product_id: int
+    name: str
+    brand: str
+    quantity: float
+    unit: str
+    price: float | None
+    observed_on: str | None
+    aisle_id: int | None
+
+
+def _store(store_id: int) -> Store:
+    store = Store.objects.filter(id=store_id).first()
+    if store is None:
+        raise HttpError(404, "Store not found.")
+    return store
+
+
+def _aisle_out(a: Aisle, count: int = 0) -> AisleOut:
+    return AisleOut(id=a.id, name=a.name, position=a.position, product_count=count)
+
+
+def _list_aisles(store: Store) -> list[AisleOut]:
+    rows = store.aisles.annotate(n=Count("product_links")).order_by("position", "id")
+    return [_aisle_out(a, a.n) for a in rows]
+
+
+def _clean_name(name: str) -> str:
+    name = name.strip()
+    if not name:
+        raise HttpError(422, "A name is required.")
+    return name
+
+
+@router.get("/stores/{store_id}/aisles", response=list[AisleOut])
+def list_aisles(request, store_id: int):
+    return _list_aisles(_store(store_id))
+
+
+@router.post("/stores/{store_id}/aisles", response={201: AisleOut})
+def create_aisle(request, store_id: int, data: AisleIn):
+    store = _store(store_id)
+    name = _clean_name(data.name)
+    if store.aisles.filter(name__iexact=name).exists():
+        raise HttpError(409, "This aisle already exists.")
+    position = (store.aisles.aggregate(m=Max("position"))["m"] or 0) + 1
+    try:
+        return Status(201, _aisle_out(Aisle.objects.create(store=store, name=name, position=position)))
+    except IntegrityError as e:
+        raise HttpError(409, "This aisle already exists.") from e
+
+
+@router.put("/stores/{store_id}/aisles/order", response=list[AisleOut])
+def order_aisles(request, store_id: int, data: OrderIn):
+    store = _store(store_id)
+    if not aisle_rules.reorder(store, data.ids):
+        raise HttpError(422, "The list must contain every aisle of this store exactly once.")
+    return _list_aisles(store)
+
+
+@router.put("/aisles/{aisle_id}", response=AisleOut)
+def rename_aisle(request, aisle_id: int, data: AisleIn):
+    a = Aisle.objects.filter(id=aisle_id).first()
+    if a is None:
+        raise HttpError(404, "Aisle not found.")
+    name = _clean_name(data.name)
+    if a.store.aisles.filter(name__iexact=name).exclude(id=a.id).exists():
+        raise HttpError(409, "This aisle already exists.")
+    a.name = name
+    a.save(update_fields=["name"])
+    return _aisle_out(a, a.product_links.count())
+
+
+@router.delete("/aisles/{aisle_id}", response={204: None})
+def delete_aisle(request, aisle_id: int):
+    deleted, _ = Aisle.objects.filter(id=aisle_id).delete()  # les produits restent, simplement sans rayon
+    if not deleted:
+        raise HttpError(404, "Aisle not found.")
+    return Status(204, None)
+
+
+@router.put("/stores/{store_id}/products/{product_id}/aisle", response=AssignOut)
+def assign_aisle(request, store_id: int, product_id: int, data: AssignIn):
+    from apps.catalog.models import Product
+
+    store = _store(store_id)
+    product = Product.objects.filter(id=product_id).first()
+    if product is None:
+        raise HttpError(404, "Product not found.")
+    if data.aisle_id is None:
+        ProductAisle.objects.filter(store=store, product=product).delete()
+        return AssignOut(product_id=product.id, aisle_id=None)
+    aisle = store.aisles.filter(id=data.aisle_id).first()
+    if aisle is None:
+        raise HttpError(422, "This aisle does not belong to this store.")
+    ProductAisle.objects.update_or_create(store=store, product=product, defaults={"aisle": aisle})
+    return AssignOut(product_id=product.id, aisle_id=aisle.id)
+
+
+@router.get("/stores/{store_id}/products", response=list[TrackedProduct])
+def tracked_products(request, store_id: int):
+    """Produits suivis dans ce magasin : ceux qui ont un prix relevé ici ou un rayon attribué ici."""
+    from apps.catalog.models import PriceReading, Product
+
+    store = _store(store_id)
+    aisle_of = dict(store.product_aisles.values_list("product_id", "aisle_id"))
+    latest: dict[int, PriceReading] = {}
+    for r in PriceReading.objects.filter(store=store).order_by("observed_on", "id"):
+        latest[r.product_id] = r
+    ids = set(aisle_of) | set(latest)
+    out = []
+    for p in Product.objects.filter(id__in=ids).order_by("name"):
+        r = latest.get(p.id)
+        out.append(
+            TrackedProduct(
+                product_id=p.id, name=p.name, brand=p.brand, quantity=float(p.quantity), unit=p.unit,
+                price=float(r.price) if r else None, observed_on=r.observed_on.isoformat() if r else None, aisle_id=aisle_of.get(p.id),
+            )
+        )  # fmt: skip
+    return out
