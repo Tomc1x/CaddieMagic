@@ -1,4 +1,5 @@
-import { screen, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { product, signedInServer, storePrice } from "@/test/server";
 import { renderApp } from "@/test/render";
@@ -91,5 +92,47 @@ describe("Fiche produit", () => {
     signedInServer({ "GET /api/products/1": () => new Promise(() => {}) as never });
     renderApp("/products/1");
     expect(await screen.findByRole("status", { name: "Loading" })).toBeInTheDocument();
+  });
+
+  describe("Ajouter à une liste", () => {
+    const lists = [
+      { id: 1, name: "Saturday shop", store_id: null, archived: false, item_count: 3, checked_count: 0, updated_at: "2026-11-04T10:00:00Z" },
+      { id: 2, name: "Barbecue", store_id: null, archived: false, item_count: 0, checked_count: 0, updated_at: "2026-11-03T10:00:00Z" },
+    ];
+    const setup = (extra: Parameters<typeof signedInServer>[0] = {}) =>
+      signedInServer({ "GET /api/products/1": { body: product() }, "GET /api/lists": { body: lists }, ...extra });
+
+    it("propose les listes actives et ajoute le produit à celle qu'on choisit", async () => {
+      const s = setup({ "POST /api/lists/2/items": { status: 201, body: { id: 5 } } });
+      renderApp("/products/1");
+      await userEvent.click(await screen.findByRole("button", { name: "Add to list" }));
+      const d = await screen.findByRole("dialog", { name: "Add to a list" });
+      await userEvent.click(within(d).getByRole("button", { name: /^Barbecue/ }));
+      await waitFor(() => expect(s.called("POST /api/lists/2/items")[0].body).toEqual({ product_id: 1, quantity: 1 }));
+      expect(await screen.findByText("Added to Barbecue")).toBeInTheDocument();
+    });
+
+    it("crée une liste sur place quand il n'y en a aucune", async () => {
+      const s = setup({
+        "GET /api/lists": { body: [] },
+        "POST /api/lists": { status: 201, body: { ...lists[0], id: 7, name: "Week 45" } },
+        "POST /api/lists/7/items": { status: 201, body: { id: 1 } },
+      });
+      renderApp("/products/1");
+      await userEvent.click(await screen.findByRole("button", { name: "Add to list" }));
+      const d = await screen.findByRole("dialog", { name: "Add to a list" });
+      await userEvent.type(await within(d).findByLabelText("New list name"), "Week 45");
+      await userEvent.click(within(d).getByRole("button", { name: "Create and add" }));
+      await waitFor(() => expect(s.called("POST /api/lists/7/items")).toHaveLength(1));
+    });
+
+    it("affiche l'erreur du serveur sans fermer la feuille", async () => {
+      setup({ "POST /api/lists/1/items": { status: 404, body: { detail: "Product not found." } } });
+      renderApp("/products/1");
+      await userEvent.click(await screen.findByRole("button", { name: "Add to list" }));
+      const d = await screen.findByRole("dialog", { name: "Add to a list" });
+      await userEvent.click(await within(d).findByRole("button", { name: /^Saturday shop/ }));
+      expect(await within(d).findByRole("alert")).toHaveTextContent("Product not found.");
+    });
   });
 });

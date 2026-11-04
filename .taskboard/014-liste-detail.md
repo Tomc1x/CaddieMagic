@@ -1,6 +1,6 @@
 ---
 id: '014'
-status: backlog
+status: done
 priority: haute
 estimate: ''
 order: 140
@@ -40,3 +40,5 @@ Articles groupés par rayon, quantités, prix estimé par ligne et total, ajout 
 
 ## Commentaires
 
+**Assistant IA** — 2026-11-05 11:00
+Détail branché : articles par rayon dans l'ordre du parcours, coche, quantité, ajout libre, suppression, total estimé, articles sans prix signalés, actualisation automatique toutes les 5 s (partage entre membres). Ajout d'un produit depuis sa fiche (« Ajouter à la liste »). 12 tests.

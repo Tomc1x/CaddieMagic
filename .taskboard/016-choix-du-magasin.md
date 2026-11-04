@@ -1,6 +1,6 @@
 ---
 id: '016'
-status: backlog
+status: done
 priority: haute
 estimate: ''
 order: 160
@@ -40,3 +40,5 @@ Classement des magasins selon le **coût total de la liste**, couverture des pri
 
 ## Commentaires
 
+**Assistant IA** — 2026-11-05 11:00
+Choix du magasin branché : classement par coût avec prix estimés signalés, écart au moins cher, tri « prix + distance » (1,60 € par km), position facultative, « Utiliser ce magasin », bouton « Y aller ». 4 tests.

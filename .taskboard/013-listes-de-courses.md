@@ -1,6 +1,6 @@
 ---
 id: '013'
-status: backlog
+status: done
 priority: haute
 estimate: ''
 order: 130
@@ -40,3 +40,5 @@ Liste des listes (actives, archivées), total estimé, magasin associé, créer,
 
 ## Commentaires
 
+**Assistant IA** — 2026-11-05 11:00
+Mes listes branchée : actives/archivées, compteurs, magasin, création, duplication, archivage, états. 7 tests.

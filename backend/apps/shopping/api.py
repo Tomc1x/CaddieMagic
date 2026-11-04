@@ -53,6 +53,8 @@ class ItemOut(Schema):
     checked: bool
     aisle: str | None = None
     aisle_position: int | None = None
+    unit_price_here: float | None = None  # prix relevé du conditionnement dans le magasin de la liste
+    line_total: float | None = None
 
 
 class Estimate(Schema):
@@ -107,19 +109,23 @@ def _list_out(lst: ShoppingList) -> ListOut:
     )  # fmt: skip
 
 
-def _item_out(it: ListItem, aisles: dict[int, tuple[str, int]] | None = None) -> ItemOut:
+def _item_out(it: ListItem, aisles: dict[int, tuple[str, int]] | None = None, here: dict[int, Decimal] | None = None) -> ItemOut:
     p = it.product
     aisle = (aisles or {}).get(it.product_id) if it.product_id else None
+    unit_price = (here or {}).get(it.product_id) if it.product_id else None
     return ItemOut(
         id=it.id, product_id=it.product_id, name=it.name, brand=p.brand if p else "", quantity=float(it.quantity),
         unit=p.unit if p else None, pack_quantity=float(p.quantity) if p else None, checked=it.checked,
         aisle=aisle[0] if aisle else None, aisle_position=aisle[1] if aisle else None,
+        unit_price_here=float(unit_price) if unit_price is not None else None,
+        line_total=float(unit_price * it.quantity) if unit_price is not None else None,
     )  # fmt: skip
 
 
 def _detail(lst: ShoppingList) -> ListDetail:
     items = list(lst.items.select_related("product"))
     aisles: dict[int, tuple[str, int]] = {}
+    here: dict[int, Decimal] = {}
     estimate = None
     if lst.store_id:
         links = ProductAisle.objects.filter(
@@ -128,7 +134,8 @@ def _detail(lst: ShoppingList) -> ListDetail:
         aisles = {link.product_id: (link.aisle.name, link.aisle.position) for link in links}
         prices = totals.latest_prices({i.product_id for i in items if i.product_id})
         estimate = totals.estimate(items, lst.store_id, prices)
-    out = sorted((_item_out(i, aisles) for i in items), key=lambda i: (i.aisle_position is None, i.aisle_position or 0, i.id))
+        here = {pid: p for (pid, sid), p in prices.items() if sid == lst.store_id}
+    out = sorted((_item_out(i, aisles, here) for i in items), key=lambda i: (i.aisle_position is None, i.aisle_position or 0, i.id))
     base = _list_out(lst)
     return ListDetail(**base.dict(), items=out, estimate=estimate)
 

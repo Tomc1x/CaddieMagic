@@ -320,4 +320,33 @@ export const fr: Record<string, string> = {
   "Meat & fish": "Viandes et poissons",
   "Frozen": "Surgelés",
   "Drinks": "Boissons",
+
+  // Listes de courses (API)
+  "We couldn't load your lists": "Impossible de charger vos listes",
+  "{{done}} of {{total}} checked": "{{done}} sur {{total}} coché(s)",
+  "Duplicate {{name}}": "Dupliquer {{name}}",
+  "List not found": "Liste introuvable",
+  "It may have been deleted.": "Elle a peut-être été supprimée.",
+  "Back to lists": "Retour aux listes",
+  "We couldn't load this list": "Impossible de charger cette liste",
+  "Shared with your household · updates automatically": "Partagée avec votre foyer · mise à jour automatique",
+  "Other items": "Autres articles",
+  "Remove one {{name}}": "Retirer un {{name}}",
+  "Add one {{name}}": "Ajouter un {{name}}",
+  "We couldn't compare the stores": "Impossible de comparer les magasins",
+  "Add items to compare stores": "Ajoutez des articles pour comparer les magasins",
+  "Once your list has items, we'll rank your stores by total cost.": "Dès que votre liste contient des articles, nous classons vos magasins par coût total.",
+  "We couldn't get your position.": "Impossible d'obtenir votre position.",
+  "Enter a price greater than 0, with at most 2 decimals": "Saisissez un prix supérieur à 0, avec 2 décimales au plus",
+  "Choose a store first to record prices.": "Choisissez d'abord un magasin pour enregistrer des prix.",
+  "Only products from your catalog have prices.": "Seuls les produits de votre catalogue ont des prix.",
+  "List not found.": "Liste introuvable.",
+  "Item not found.": "Article introuvable.",
+  "Provide either a product or a label.": "Indiquez soit un produit, soit un libellé.",
+
+  // Ajouter à une liste
+  "Add to a list": "Ajouter à une liste",
+  "Added to {{name}}": "Ajouté à {{name}}",
+  "New list name": "Nom de la nouvelle liste",
+  "Create and add": "Créer et ajouter",
 };

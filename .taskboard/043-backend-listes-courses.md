@@ -32,3 +32,6 @@ Listes partagées du foyer, articles (quantité, rayon, coché), archivage/dupli
 
 **Assistant IA** — 2026-11-05 10:00
 Backend des listes livré et testé (même règle d'estimation que la maquette). L'interface est encore sur données factices. Les serveurs de développement ne tournent pas (arrêt mémoire) : à relancer pour tester dans le navigateur.
+
+**Assistant IA** — 2026-11-05 11:00
+Interface des listes branchée (cartes 013 à 016). Temps réel : choix retenu en l'absence de réponse = actualisation toutes les 5 s ; un flux SSE reste possible si tu le préfères. Reste : « Ajouter à la liste » depuis le résultat du scan, et vérification dans le navigateur avec les serveurs relancés.

@@ -1,6 +1,6 @@
 ---
 id: '015'
-status: backlog
+status: done
 priority: haute
 estimate: ''
 order: 150
@@ -40,3 +40,5 @@ Vue simplifiée gros boutons : parcours par rayon dans l'ordre du magasin, coche
 
 ## Commentaires
 
+**Assistant IA** — 2026-11-05 11:00
+Mode courses branché : progression, total du panier, cases en grand, mise à jour du prix en rayon (enregistre un relevé dans le magasin de la liste). 4 tests. Fonctionne en ligne ; le mode hors-ligne n'existe pas encore (PWA).

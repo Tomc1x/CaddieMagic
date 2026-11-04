@@ -162,6 +162,18 @@ class TestDetail:
         est = member.get_json(f"/lists/{shop.id}").json()["estimate"]
         assert est == {"total": 2.3, "priced": 1, "estimated": 0, "unknown": 1, "count": 2}
 
+    def test_each_line_carries_its_total_at_the_chosen_store_when_a_price_is_known(self, member, shop):
+        s = Store.objects.create(name="Centre")
+        milk = product()
+        price(milk, s, "1.15")
+        ListItem.objects.create(list=shop, product=milk, quantity=2)
+        ListItem.objects.create(list=shop, label="Sponges", quantity=1)
+        shop.store = s
+        shop.save()
+        by = {i["name"]: i for i in member.get_json(f"/lists/{shop.id}").json()["items"]}
+        assert by["Semi-skimmed milk"]["unit_price_here"] == 1.15 and by["Semi-skimmed milk"]["line_total"] == 2.3
+        assert by["Sponges"]["line_total"] is None and by["Sponges"]["unit_price_here"] is None
+
     def test_no_store_no_estimate(self, member, shop):
         assert member.get_json(f"/lists/{shop.id}").json()["estimate"] is None
 

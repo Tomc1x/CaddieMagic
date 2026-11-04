@@ -21,7 +21,7 @@ const ProductPage = page(() => import("@/pages/product-page"), "ProductPage");
 const Scanner = page(() => import("@/pages/scanner"), "Scanner");
 const SearchPage = page(() => import("@/pages/product-search"), "SearchPage");
 const ChooseStore = page(() => import("@/pages/lists"), "ChooseStore");
-const ListDetail = page(() => import("@/pages/lists"), "ListDetail");
+const ListDetail = page(() => import("@/pages/lists"), "ListDetailPage");
 const Lists = page(() => import("@/pages/lists"), "Lists");
 const ShopMode = page(() => import("@/pages/lists"), "ShopMode");
 const Aisles = page(() => import("@/pages/stores"), "Aisles");
