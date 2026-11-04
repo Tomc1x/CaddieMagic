@@ -1,0 +1,21 @@
+import i18n from "@/i18n";
+
+const loc = () => (i18n.language === "fr" ? "fr-FR" : "en-GB");
+export const money = (n: number) => new Intl.NumberFormat(loc(), { style: "currency", currency: "EUR" }).format(n);
+export const shortDate = (iso: string) => new Intl.DateTimeFormat(loc(), { day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(iso));
+export const longDate = (iso: string) => new Intl.DateTimeFormat(loc(), { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" }).format(new Date(iso));
+
+export type Unit = "g" | "kg" | "ml" | "L" | "pc";
+/** Prix au kg / au L / à la pièce, pour comparer des conditionnements différents. */
+export function unitPrice(price: number, qty: number, unit: Unit): { value: number; label: string } {
+  if (unit === "g") return { value: (price / qty) * 1000, label: "/kg" };
+  if (unit === "kg") return { value: price / qty, label: "/kg" };
+  if (unit === "ml") return { value: (price / qty) * 1000, label: "/L" };
+  if (unit === "L") return { value: price / qty, label: "/L" };
+  return { value: price / qty, label: "/pc" };
+}
+export const qtyLabel = (qty: number, unit: Unit) => {
+  if (unit === "ml" && qty >= 1000) return `${qty / 1000} L`;
+  if (unit === "g" && qty >= 1000) return `${qty / 1000} kg`;
+  return `${qty} ${unit}`;
+};
