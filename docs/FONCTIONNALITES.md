@@ -36,7 +36,7 @@ Phases : **MVP** → **V1** → **V2**. Détail technique dans `CONCEPTION.md`.
 - Création de magasins par **géolocalisation** (identification rapide du lieu) ou saisie manuelle de l'adresse
 - Modification manuelle possible à tout moment
 - Rayons ordonnés selon le parcours du magasin, association produit ↔ rayon mémorisée
-- **Bouton « Y aller »** : ouvre au choix Waze, Google Maps, Apple Plans, ou un service de transport (ex. Île-de-France Mobilités / Citymapper à Paris)
+- **Bouton « Y aller »** : délègue au téléphone (lien natif `geo:` / `maps://`), qui propose ses propres applications d'itinéraire et de transport. Aucune interface de choix à concevoir
 - Distance et horaires d'ouverture si disponibles
 
 ## 6. Stock (MVP)

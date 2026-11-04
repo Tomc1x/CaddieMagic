@@ -76,12 +76,13 @@
   .chip.sage { background: var(--sage-soft); color: var(--sage); border-color: transparent; }
   .chip.spark { background: var(--saffron); color: var(--on-saffron); border-color: transparent; }
 
-  /* Nutri-Score */
-  .nutri { display: inline-flex; border-radius: var(--radius-pill); overflow: hidden; border: 1px solid var(--line); background: var(--surface); }
-  .nutri span { width: 28px; height: 28px; display: grid; place-items: center; font: 700 0.8rem var(--font-ui); color: oklch(18% 0.02 50); opacity: .55; }
-  .nutri span.on { opacity: 1; width: 36px; height: 36px; font-size: 1rem; margin: -4px 0; border-radius: 50%; box-shadow: var(--shadow-1); }
-  .nutri .a { background: var(--nutri-a); color: #fff; } .nutri .b { background: var(--nutri-b); }
-  .nutri .c { background: var(--nutri-c); } .nutri .d { background: var(--nutri-d); } .nutri .e { background: var(--nutri-e); color: #fff; }
+  /* Nutri-Score : segments francs, l'actif grandit et dépasse du cadre */
+  .nutri { display: inline-flex; align-items: center; border-radius: 6px; border: 1px solid var(--line); background: var(--surface); padding: 2px; height: 30px; }
+  .nutri span { width: 28px; height: 26px; display: grid; place-items: center; font: 700 0.8rem var(--font-ui); color: oklch(18% 0.02 50); opacity: .6; }
+  .nutri span:first-child { border-radius: 4px 0 0 4px; } .nutri span:last-child { border-radius: 0 4px 4px 0; }
+  .nutri span.on { opacity: 1; width: 46px; height: 42px; font: 800 1.35rem var(--font-display); border-radius: 4px; position: relative; z-index: 1; box-shadow: var(--shadow-2), 0 0 0 2px var(--surface); }
+  .nutri .a { background: var(--nutri-a); color: oklch(99% 0 0); } .nutri .b { background: var(--nutri-b); }
+  .nutri .c { background: var(--nutri-c); } .nutri .d { background: var(--nutri-d); } .nutri .e { background: var(--nutri-e); color: oklch(99% 0 0); }
 
   /* Carte produit */
   .card { background: var(--surface); border-radius: var(--radius-lg); padding: var(--space-4); box-shadow: var(--shadow-1); border: 1px solid var(--line); }
@@ -120,12 +121,6 @@
   .tab .ico { font-size: 1.3rem; line-height: 1; }
   .tab.scan { transform: translateY(-18px); }
   .tab.scan .ico { width: 56px; height: 56px; display: grid; place-items: center; background: var(--saffron); color: var(--on-saffron); border-radius: var(--radius-blob); box-shadow: var(--shadow-2); }
-
-  /* Feuille « Y aller » */
-  .sheet { background: var(--surface); border-radius: var(--radius-lg) var(--radius-lg) 0 0; padding: var(--space-4); box-shadow: var(--shadow-3); border: 1px solid var(--line); }
-  .sheet .grab { width: 40px; height: 4px; background: var(--line); border-radius: 4px; margin: 0 auto var(--space-4); }
-  .nav-opt { display: flex; align-items: center; gap: var(--space-3); width: 100%; min-height: var(--touch); padding: var(--space-2) var(--space-3); background: var(--surface-2); border: 0; border-radius: var(--radius-md); font: 600 var(--text-base) var(--font-ui); color: var(--ink); margin-top: var(--space-2); cursor: pointer; text-align: left; }
-  .nav-opt:hover { background: var(--clay-soft); }
 
   /* Toast + squelette */
   .toast { display: flex; gap: var(--space-3); align-items: center; background: var(--ink); color: var(--paper); padding: var(--space-3) var(--space-4); border-radius: var(--radius-md); box-shadow: var(--shadow-3); }
@@ -247,15 +242,6 @@
         <div class="store"><div><span style="font-weight:600">Bio&nbsp;&amp;&nbsp;Co</span><br><small>0,6 km · 9/15 chiffrés</small></div><b>44,90 €</b></div>
         <button class="btn btn-primary" type="button" style="width:100%; margin-top: var(--space-4)">Y aller</button>
       </article>
-
-      <div class="sheet" role="dialog" aria-label="Choisir un itinéraire">
-        <div class="grab"></div>
-        <h3 style="font-size: var(--text-lg)">Y aller en…</h3>
-        <button class="nav-opt" type="button"><span aria-hidden="true">🚗</span> Waze</button>
-        <button class="nav-opt" type="button"><span aria-hidden="true">🗺️</span> Google Maps</button>
-        <button class="nav-opt" type="button"><span aria-hidden="true">🧭</span> Plans (Apple)</button>
-        <button class="nav-opt" type="button"><span aria-hidden="true">🚇</span> Transports en commun</button>
-      </div>
 
     </div>
   </section>
