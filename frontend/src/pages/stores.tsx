@@ -5,7 +5,7 @@ import { useTranslation } from "react-i18next";
 import { ArrowDown, ArrowUp, Crosshair, MapPin, PencilSimple, Plus, SortAscending, Star, Trash } from "@phosphor-icons/react";
 import { Button, Card, Chip, EmptyState, Field, IconButton, LinkButton, Money, PageHeader, Row, SectionTitle, Sheet, Skeleton } from "@/components/ui";
 import { GoButton } from "@/components/GoButton";
-import { createAisle, createStore, deleteAisle, deleteStore, orderAisles, renameAisle, updateStore, useAisles, useStores, useTrackedProducts, type Store, type StoreInput } from "@/lib/catalog";
+import { assignAisle, createAisle, createStore, deleteAisle, deleteStore, orderAisles, renameAisle, updateStore, useAisles, useStores, useTrackedProducts, type Store, type StoreInput } from "@/lib/catalog";
 import { useUser } from "@/lib/auth";
 import { useErrorText } from "@/lib/errors";
 import { getPosition, type GeoFailure, type Position } from "@/lib/geo";
@@ -168,6 +168,16 @@ export function StoreDetail() {
   if (!s) return <EmptyState emoji="🏪" title={t("Store not found")} text={t("It may have been removed.")} action={<LinkButton to="/stores">{t("Back to stores")}</LinkButton>} />;
   const aisleName = new Map((aisles.data ?? []).map((a) => [a.id, a.name]));
 
+  async function setAisle(productId: number, aisleId: number | null) {
+    setError("");
+    try {
+      await assignAisle(s!.id, productId, aisleId);
+      await Promise.all([qc.invalidateQueries({ queryKey: ["store-products", String(id)] }), qc.invalidateQueries({ queryKey: ["aisles", String(id)] }), qc.invalidateQueries({ queryKey: ["list"] })]);
+    } catch (e) {
+      setError(errorText(e));
+    }
+  }
+
   async function remove() {
     try {
       await deleteStore(s!.id);
@@ -204,10 +214,15 @@ export function StoreDetail() {
             <ul>
               {tracked.data.map((p) => (
                 <li key={p.product_id}>
-                  <Row to={`/products/${p.product_id}`}>
-                    <div className="min-w-0 flex-1"><p className="truncate font-semibold">{p.name}</p><p className="text-sm text-ink-2">{[p.brand, qtyLabel(p.quantity, p.unit)].filter(Boolean).join(" · ")}</p></div>
-                    <Chip>{p.aisle_id ? aisleName.get(p.aisle_id) ?? "—" : t("No aisle")}</Chip>
+                  <Row>
+                    <Link to={`/products/${p.product_id}`} className="min-w-0 flex-1"><p className="truncate font-semibold">{p.name}</p><p className="text-sm text-ink-2">{[p.brand, qtyLabel(p.quantity, p.unit)].filter(Boolean).join(" · ")}</p></Link>
                     {p.price !== null && <Money value={p.price} className="font-semibold" />}
+                    <label className="sr-only" htmlFor={`aisle-${p.product_id}`}>{t("Aisle of {{name}}", { name: p.name })}</label>
+                    <select id={`aisle-${p.product_id}`} value={p.aisle_id ?? ""} onChange={(e) => void setAisle(p.product_id, e.target.value === "" ? null : Number(e.target.value))}
+                      className="min-h-11 max-w-[9rem] rounded-field border-2 border-transparent bg-surface-2 px-2 text-sm focus-visible:border-focus focus-visible:outline-none">
+                      <option value="">{t("No aisle")}</option>
+                      {(aisles.data ?? []).map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
+                    </select>
                   </Row>
                 </li>
               ))}

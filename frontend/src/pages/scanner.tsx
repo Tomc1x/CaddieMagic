@@ -2,7 +2,8 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import { Flashlight, Keyboard, X } from "@phosphor-icons/react";
+import { Flashlight, Keyboard, Plus, X } from "@phosphor-icons/react";
+import { AddToListSheet } from "@/components/AddToList";
 import { Button, Field, IconButton, LinkButton, NutriScore, ProductPic, Sheet, cx } from "@/components/ui";
 import { ApiError } from "@/lib/api";
 import { LOW_CONFIDENCE, lookupBarcode, productKey, type Product } from "@/lib/catalog";
@@ -32,6 +33,7 @@ export function Scanner() {
   const [manualOpen, setManualOpen] = useState(false);
   const [code, setCode] = useState("");
   const [manualError, setManualError] = useState("");
+  const [addingTo, setAddingTo] = useState<number | null>(null);
   const busyRef = useRef(false);
 
   async function lookup(raw: string, fromManual = false) {
@@ -132,13 +134,16 @@ export function Scanner() {
             </div>
             {result.product.confidence < LOW_CONFIDENCE && <p className="rounded-field bg-clay-soft p-3 text-sm">{t("This product came from a less reliable source — check its details.")}</p>}
             <div className="flex flex-wrap gap-2">
-              <LinkButton to={`/products/${result.product.id}`}>{t("View details")}</LinkButton>
-              <LinkButton to={`/products/${result.product.id}/prices`} variant="secondary">{t("Add a price")}</LinkButton>
+              <Button onClick={() => setAddingTo(result.product.id)}><Plus size={18} aria-hidden />{t("Add to list")}</Button>
+              <LinkButton to={`/products/${result.product.id}`} variant="secondary">{t("View details")}</LinkButton>
+              <LinkButton to={`/products/${result.product.id}/prices`} variant="ghost">{t("Add a price")}</LinkButton>
               <Button variant="ghost" onClick={() => setResult(null)}>{t("Scan another")}</Button>
             </div>
           </div>
         )}
       </Sheet>
+
+      <AddToListSheet productId={addingTo ?? 0} open={addingTo !== null} onClose={() => setAddingTo(null)} />
 
       <Sheet open={result?.kind === "missing"} onClose={() => setResult(null)} title={t("We couldn't find it")}>
         {result?.kind === "missing" && (

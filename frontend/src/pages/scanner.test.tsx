@@ -106,6 +106,25 @@ describe("Scanner — saisie manuelle", () => {
   });
 });
 
+describe("Scanner — ajout à une liste", () => {
+  it("propose d'ajouter le produit trouvé à une liste", async () => {
+    const lists = [{ id: 3, name: "Saturday shop", store_id: null, archived: false, item_count: 1, checked_count: 0, updated_at: "2026-11-04T10:00:00Z" }];
+    const s = signedInServer({
+      "GET /api/products/lookup": { body: product({ id: 5 }) },
+      "GET /api/lists": { body: lists },
+      "POST /api/lists/3/items": { status: 201, body: { id: 1 } },
+    });
+    renderApp("/scan");
+    await typeCode(await openManual(), CODE);
+    const found = await screen.findByRole("dialog", { name: "Product found" });
+    await userEvent.click(within(found).getByRole("button", { name: "Add to list" }));
+    const picker = await screen.findByRole("dialog", { name: "Add to a list" });
+    await userEvent.click(await within(picker).findByRole("button", { name: /^Saturday shop/ }));
+    await waitFor(() => expect(s.called("POST /api/lists/3/items")[0].body).toEqual({ product_id: 5, quantity: 1 }));
+    expect(await screen.findByText("Added to Saturday shop")).toBeInTheDocument(); // retour visible même sans barre de navigation
+  });
+});
+
 describe("Scanner — caméra", () => {
   it("lit un code-barres avec la caméra et ne le cherche qu'une fois", async () => {
     stubCamera({ code: CODE });

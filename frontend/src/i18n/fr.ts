@@ -352,4 +352,13 @@ export const fr: Record<string, string> = {
 
   // Pluriel
   "1 item": "1 article",
+
+  // Rayon d'un produit
+  "Aisle of {{name}}": "Rayon de {{name}}",
+
+  // Suppression d'un relevé
+  "Delete the price of {{date}}": "Supprimer le prix du {{date}}",
+  "Delete this price?": "Supprimer ce prix ?",
+  "The reading of {{date}} will be removed from the history.": "Le relevé du {{date}} sera retiré de l'historique.",
+  "Actions": "Actions",
 };

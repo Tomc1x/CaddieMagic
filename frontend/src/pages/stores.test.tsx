@@ -154,6 +154,17 @@ describe("Détail d'un magasin", () => {
     expect(within(screen.getByText("Eggs").closest("li")!).getByText("No aisle")).toBeInTheDocument();
   });
 
+  it("permet de choisir le rayon d'un produit dans ce magasin", async () => {
+    const s = base({ "GET /api/stores/1/aisles": { body: [aisle(11, "Dairy", 1, 1), aisle(12, "Bakery", 2)] }, "PUT /api/stores/1/products/5/aisle": ({ body }) => ({ body: { product_id: 5, aisle_id: body.aisle_id } }) });
+    renderApp("/stores/1");
+    const select = await screen.findByLabelText("Aisle of Eggs");
+    expect(select).toHaveValue("");
+    await userEvent.selectOptions(select, "12");
+    await waitFor(() => expect(s.called("PUT /api/stores/1/products/5/aisle")[0].body).toEqual({ aisle_id: 12 }));
+    await userEvent.selectOptions(screen.getByLabelText("Aisle of Semi-skimmed milk"), "");
+    await waitFor(() => expect(s.called("PUT /api/stores/1/products/4/aisle")[0].body).toEqual({ aisle_id: null }));
+  });
+
   it("indique quand le magasin n'existe pas", async () => {
     base({ "GET /api/stores": { body: [] } });
     renderApp("/stores/99");

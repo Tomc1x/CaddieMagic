@@ -37,7 +37,7 @@ export type Product = {
 export type ProductListItem = Pick<Product, "id" | "barcode" | "name" | "brand" | "quantity" | "unit" | "nutri_score" | "image_url" | "source">;
 export type ProductPage = { items: ProductListItem[]; total: number };
 
-export type PriceReading = { id: number; store_id: number; price: number; observed_on: string; source: string; unit_price: number; unit_label: string };
+export type PriceReading = { id: number; store_id: number; price: number; observed_on: string; source: string; unit_price: number; unit_label: string; can_delete: boolean };
 export type Store = { id: number; name: string; address: string; latitude: number | null; longitude: number | null; opening_hours: string; favorite: boolean; distance_km: number | null };
 
 /** Corps accepté par `POST /products` et `PUT /products/{id}`. */
@@ -117,5 +117,6 @@ export const MIN_ONLINE_QUERY = 2;
 export const lookupBarcode = (barcode: string) => api<Product>("GET", "/products/lookup", undefined, { barcode });
 export const createProduct = (data: ProductInput) => api<Product>("POST", "/products", data);
 export const updateProduct = (id: number | string, data: ProductInput) => api<Product>("PUT", `/products/${id}`, data);
+export const deletePrice = (productId: number | string, priceId: number) => api<void>("DELETE", `/products/${productId}/prices/${priceId}`);
 export const addPrice = (productId: number | string, data: { store_id: number; price: number; observed_on?: string }) =>
   api<PriceReading>("POST", `/products/${productId}/prices`, data);

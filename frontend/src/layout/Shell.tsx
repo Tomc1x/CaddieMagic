@@ -95,5 +95,5 @@ export function Shell() {
 
 /** Mise en page sans barre de navigation (connexion, scan, courses en magasin…). */
 export function Bare() {
-  return <main id="main" className="mx-auto min-h-dvh max-w-5xl px-4 py-6 md:px-8"><Outlet /></main>;
+  return <ToastProvider><main id="main" className="mx-auto min-h-dvh max-w-5xl px-4 py-6 md:px-8"><Outlet /></main></ToastProvider>;
 }

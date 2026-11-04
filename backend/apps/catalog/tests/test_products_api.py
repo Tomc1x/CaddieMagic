@@ -230,6 +230,16 @@ class TestPrices:
         r = member.get_json(f"/products/{p.id}/prices").json()[0]
         assert (r["unit_price"], r["unit_label"]) == (2.98, "/kg")
 
+    def test_history_tells_who_may_delete_each_reading(self, member, admin, member_user, stores):
+        p = product()
+        mine = PriceReading.objects.create(
+            product=p, store=stores[0], price=Decimal("1"), observed_on=date(2026, 10, 1), created_by=member_user
+        )
+        theirs = price(p, stores[0], "2", date(2026, 10, 2))
+        by_member = {x["id"]: x["can_delete"] for x in member.get_json(f"/products/{p.id}/prices").json()}
+        assert by_member == {mine.id: True, theirs.id: False}
+        assert all(x["can_delete"] for x in admin.get_json(f"/products/{p.id}/prices").json())
+
     def test_delete_own_reading_or_any_as_admin(self, member, admin, member_user, stores):
         p = product()
         mine = PriceReading.objects.create(

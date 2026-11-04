@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { product, signedInServer, store } from "@/test/server";
 import { renderApp } from "@/test/render";
 
-const reading = (id: number, store_id: number, price: number, observed_on: string, unit_price = price) => ({ id, store_id, price, observed_on, source: "manual", unit_price, unit_label: "/L" });
+const reading = (id: number, store_id: number, price: number, observed_on: string, unit_price = price, can_delete = true) => ({ id, store_id, price, observed_on, source: "manual", unit_price, unit_label: "/L", can_delete });
 const stores = [store({ id: 1, name: "Marché du Centre" }), store({ id: 2, name: "Supermarché Nord" })];
 const readings = [reading(1, 1, 1.05, "2026-07-01"), reading(2, 2, 1.02, "2026-08-01"), reading(3, 1, 1.15, "2026-10-30")];
 
@@ -114,5 +114,37 @@ describe("Historique des prix", () => {
     renderApp("/products/1/prices");
     expect(await screen.findByRole("alert")).toHaveTextContent("We couldn't load the price history");
     expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
+  });
+
+  describe("Suppression d'un relevé", () => {
+    it("demande confirmation puis supprime, et actualise la liste", async () => {
+      let list = [...readings];
+      const s = setup({
+        "GET /api/products/1/prices": () => ({ body: list }),
+        "DELETE /api/products/1/prices/3": () => { list = list.filter((r) => r.id !== 3); return { status: 204 }; },
+      });
+      renderApp("/products/1/prices");
+      await userEvent.click(await screen.findByRole("button", { name: "Delete the price of 30 Oct" }));
+      const d = await screen.findByRole("dialog", { name: "Delete this price?" });
+      expect(s.called("DELETE /api/products/1/prices/3")).toHaveLength(0);
+      await userEvent.click(within(d).getByRole("button", { name: "Delete" }));
+      await waitFor(() => expect(screen.queryByText("€1.15")).not.toBeInTheDocument());
+      expect(s.called("DELETE /api/products/1/prices/3")).toHaveLength(1);
+    });
+
+    it("ne propose pas la suppression des relevés d'un autre membre", async () => {
+      setup({ "GET /api/products/1/prices": { body: [reading(1, 1, 1.05, "2026-07-01", 1.05, false), reading(3, 1, 1.15, "2026-10-30", 1.15, true)] } });
+      renderApp("/products/1/prices");
+      await screen.findByText("€1.05");
+      expect(screen.getAllByRole("button", { name: /^Delete the price of/ })).toHaveLength(1);
+    });
+
+    it("affiche l'erreur du serveur", async () => {
+      setup({ "DELETE /api/products/1/prices/3": { status: 403, body: { detail: "Admins only." } } });
+      renderApp("/products/1/prices");
+      await userEvent.click(await screen.findByRole("button", { name: "Delete the price of 30 Oct" }));
+      await userEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Delete" }));
+      expect(await screen.findByRole("alert")).toHaveTextContent("Admins only.");
+    });
   });
 });

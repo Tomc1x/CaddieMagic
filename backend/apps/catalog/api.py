@@ -109,6 +109,7 @@ class PriceOut(Schema):
     source: str
     unit_price: float
     unit_label: str
+    can_delete: bool = False  # l'auteur du relevé ou un admin
 
 
 # ───────── Aides ─────────
@@ -251,11 +252,12 @@ def delete(request, product_id: int):
 
 
 # ───────── Prix ─────────
-def _price_out(p: Product, r: PriceReading) -> PriceOut:
+def _price_out(p: Product, r: PriceReading, user=None) -> PriceOut:
     value, label = p.unit_price(r.price)
     return PriceOut(
         id=r.id, store_id=r.store_id, price=float(r.price), observed_on=r.observed_on.isoformat(), source=r.source,
         unit_price=float(value), unit_label=label,
+        can_delete=bool(user and (r.created_by_id == user.id or getattr(user, "is_household_admin", False))),
     )  # fmt: skip
 
 
@@ -265,7 +267,7 @@ def price_history(request, product_id: int, store_id: int | None = None):
     qs = p.prices.order_by("observed_on", "id")
     if store_id is not None:
         qs = qs.filter(store_id=store_id)
-    return [_price_out(p, r) for r in qs]
+    return [_price_out(p, r, request.user) for r in qs]
 
 
 @router.post("/products/{product_id}/prices", response={201: PriceOut})
@@ -281,7 +283,7 @@ def add_price(request, product_id: int, data: PriceIn):
     if on > date.today():
         raise HttpError(422, "The date cannot be in the future.")
     r = PriceReading.objects.create(product=p, store=store, price=amount, observed_on=on, created_by=request.user)
-    return Status(201, _price_out(p, r))
+    return Status(201, _price_out(p, r, request.user))
 
 
 @router.delete("/products/{product_id}/prices/{price_id}", response={204: None})

@@ -2,9 +2,9 @@ import { useMemo, useState, type FormEvent } from "react";
 import { Link, useParams } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import { Plus } from "@phosphor-icons/react";
-import { Button, Card, Chip, EmptyState, Field, PageHeader, PriceChart, SectionTitle, Segmented, Select, Sheet, Skeleton, Trend, useToast } from "@/components/ui";
-import { addPrice, pricesKey, productKey, usePriceHistory, useProduct, useStores, type Store } from "@/lib/catalog";
+import { Plus, Trash } from "@phosphor-icons/react";
+import { Button, Card, Chip, EmptyState, Field, IconButton, PageHeader, PriceChart, SectionTitle, Segmented, Select, Sheet, Skeleton, Trend, useToast } from "@/components/ui";
+import { addPrice, deletePrice, pricesKey, productKey, usePriceHistory, useProduct, useStores, type Store } from "@/lib/catalog";
 import { useErrorText } from "@/lib/errors";
 import { money, qtyLabel, shortDate, unitPriceText } from "@/lib/format";
 
@@ -15,6 +15,10 @@ export function PriceHistoryPage() {
   const { id } = useParams();
   const [storeId, setStoreId] = useState<number | undefined>();
   const [open, setOpen] = useState(false);
+  const [toDelete, setToDelete] = useState<{ id: number; date: string } | null>(null);
+  const [deleteError, setDeleteError] = useState("");
+  const qc = useQueryClient();
+  const errorText = useErrorText();
   const product = useProduct(id);
   const stores = useStores();
   const history = usePriceHistory(id, storeId);
@@ -63,7 +67,7 @@ export function PriceHistoryPage() {
           <Card className="overflow-x-auto py-1">
             <table className="w-full text-left">
               <caption className="sr-only">{t("Price readings")}</caption>
-              <thead className="text-sm text-ink-2"><tr><th className="py-2 font-semibold">{t("Date")}</th><th className="font-semibold">{t("Store")}</th><th className="text-right font-semibold">{t("Price")}</th><th className="text-right font-semibold">{t("Unit price")}</th></tr></thead>
+              <thead className="text-sm text-ink-2"><tr><th className="py-2 font-semibold">{t("Date")}</th><th className="font-semibold">{t("Store")}</th><th className="text-right font-semibold">{t("Price")}</th><th className="text-right font-semibold">{t("Unit price")}</th><th><span className="sr-only">{t("Actions")}</span></th></tr></thead>
               <tbody>
                 {newestFirst.map((r) => (
                   <tr key={r.id} className="border-t border-dashed border-line">
@@ -71,6 +75,7 @@ export function PriceHistoryPage() {
                     <td>{names[String(r.store_id)] ?? "—"}</td>
                     <td className="tnum text-right font-semibold">{money(r.price)}</td>
                     <td className="tnum text-right text-ink-2">{unitPriceText(r.unit_price, r.unit_label)}</td>
+                    <td className="w-12 text-right">{r.can_delete && <IconButton label={t("Delete the price of {{date}}", { date: shortDate(r.observed_on) })} className="size-11" onClick={() => { setDeleteError(""); setToDelete({ id: r.id, date: shortDate(r.observed_on) }); }}><Trash size={18} /></IconButton>}</td>
                   </tr>
                 ))}
               </tbody>
@@ -78,6 +83,13 @@ export function PriceHistoryPage() {
           </Card>
         </>
       )}
+
+      {deleteError && !toDelete && <p role="alert" className="mt-3 rounded-field bg-clay-soft p-3 text-sm font-semibold text-up">{deleteError}</p>}
+      <Sheet open={!!toDelete} onClose={() => setToDelete(null)} title={t("Delete this price?")}>
+        <p className="mb-4 text-ink-2">{t("The reading of {{date}} will be removed from the history.", { date: toDelete?.date ?? "" })}</p>
+        {deleteError && <p role="alert" className="mb-3 rounded-field bg-clay-soft p-3 text-sm font-semibold text-up">{deleteError}</p>}
+        <div className="flex justify-end gap-3"><Button variant="ghost" onClick={() => setToDelete(null)}>{t("Cancel")}</Button><Button variant="danger" onClick={async () => { try { await deletePrice(id!, toDelete!.id); await Promise.all([qc.invalidateQueries({ queryKey: productKey(id!) }), qc.invalidateQueries({ queryKey: pricesKey(id!) })]); setToDelete(null); } catch (e) { setDeleteError(errorText(e)); } }}>{t("Delete")}</Button></div>
+      </Sheet>
 
       <AddPriceSheet open={open} onClose={() => setOpen(false)} productId={id!} stores={stores.data ?? []} defaultStore={storeId} />
     </div>
