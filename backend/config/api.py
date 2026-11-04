@@ -1,0 +1,22 @@
+from ninja import NinjaAPI
+from ninja.security import django_auth
+
+from apps.accounts.api import router as accounts_router
+
+# Authentification par session (cookie) + contrôle CSRF : l'interface PWA est servie
+# sur la même origine que l'API (proxy), donc pas de jetons à stocker côté navigateur.
+api = NinjaAPI(
+    title="CaddieMagic API",
+    version="0.1.0",
+    description="API d'un foyer CaddieMagic (une instance = un foyer).",
+    auth=django_auth,
+    urls_namespace="api",
+)
+
+
+@api.get("/health", auth=None, tags=["system"])
+def health(request):
+    return {"status": "ok"}
+
+
+api.add_router("", accounts_router)

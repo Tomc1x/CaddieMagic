@@ -1,0 +1,6 @@
+Django==5.2.19
+django-ninja==1.7.3
+gunicorn==26.2.0
+psycopg==3.3.8
+psycopg-binary==3.3.8
+whitenoise==6.12.0

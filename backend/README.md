@@ -1,0 +1,44 @@
+# CaddieMagic — backend
+
+Django 5.2 + Django Ninja. Une instance = un foyer.
+
+## Démarrer
+
+```bash
+cd backend
+python -m venv .venv
+.venv/Scripts/pip install -r requirements.txt -r requirements-dev.txt   # Windows ; .venv/bin/pip sous Linux/macOS
+cp .env.example .env            # puis exporter les variables, ou les définir dans l'environnement
+DJANGO_DEBUG=true python manage.py migrate
+DJANGO_DEBUG=true python manage.py runserver
+```
+
+- API : http://127.0.0.1:8000/api/ · documentation interactive : `/api/docs` · administration : `/admin/`
+- Frontend : `cd frontend && npm run dev` (le proxy Vite envoie `/api` vers Django, donc cookies et CSRF fonctionnent sans CORS).
+
+## Tests et qualité
+
+```bash
+python -m pytest        # 21 tests (comptes, foyer, invitations, CSRF réel)
+python -m ruff check .
+```
+
+## Règles de l'instance
+
+- **Le premier compte** créé devient admin et crée le foyer.
+- Ensuite, on n'entre que par **invitation** (jeton à usage unique, valable 7 jours, lié à l'e-mail, stocké haché).
+  `ALLOW_OPEN_SIGNUP=true` ouvre l'inscription à tous (désactivé par défaut).
+- Le foyer doit toujours avoir au moins un admin.
+- Connexion : 5 échecs par e-mail → blocage de 15 minutes.
+
+## Authentification
+
+Session par cookie + CSRF (l'interface est servie sur la même origine que l'API).
+Le client appelle `GET /api/auth/csrf` (pose le cookie `csrftoken`), puis envoie sa valeur dans l'en-tête `X-CSRFToken`
+pour toute requête d'écriture, y compris la connexion et l'inscription.
+
+## Points d'attention
+
+- Le verrouillage de connexion utilise le cache par défaut (mémoire locale) : avec plusieurs workers gunicorn, le compteur est
+  par processus. Pour un foyer c'est acceptable ; à passer sur un cache partagé si besoin.
+- Production : `DJANGO_SECRET_KEY` est obligatoire, les cookies passent en `Secure`, HSTS activé.
