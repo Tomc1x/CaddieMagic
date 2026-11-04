@@ -165,6 +165,34 @@ def lookup(request, barcode: str):
         raise HttpError(503, str(e)) from e
 
 
+class OnlineItem(Schema):
+    barcode: str
+    name: str
+    brand: str
+    quantity: float | None  # None : la source ne la donne pas
+    unit: str | None
+    nutri_score: str
+    image_url: str
+    source: str
+    known: bool
+    product_id: int | None = None
+
+
+class OnlineResults(Schema):
+    items: list[OnlineItem]
+
+
+@router.get("/products/search-online", response=OnlineResults)
+def search_online(request, q: str):
+    """Recherche par nom dans les bases ouvertes. Rien n'est enregistré avant que l'utilisateur choisisse un résultat."""
+    try:
+        return {"items": services.search_online(q)}
+    except ValueError as e:
+        raise HttpError(422, str(e)) from e
+    except services.SourcesUnavailable as e:
+        raise HttpError(503, str(e)) from e
+
+
 @router.get("/products", response=ProductPage)
 def search(request, params: Query[SearchParams]):
     qs = Product.objects.all()

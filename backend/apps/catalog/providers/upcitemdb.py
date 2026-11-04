@@ -37,4 +37,5 @@ class UpcItemDbProvider:
         return ProductData(
             barcode=barcode, name=it["title"].strip(), brand=(it.get("brand") or "").strip(), quantity=quantity, unit=unit,
             image_url=(it.get("images") or [""])[0], source=self.name, confidence=0.6 if parsed else 0.5,
+            quantity_known=bool(parsed),
         )  # fmt: skip

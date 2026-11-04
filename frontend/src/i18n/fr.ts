@@ -268,4 +268,16 @@ export const fr: Record<string, string> = {
   "Create reset link": "Créer le lien de réinitialisation",
   "Send this link to {{name}}. It's valid for 24 hours and shown only once. Creating a new one cancels this one.": "Envoyez ce lien à {{name}}. Il est valable 24 heures et n'est affiché qu'une fois. Un nouveau lien annule celui-ci.",
   "This creates a link that lets {{name}} choose a new password. Their current password keeps working until they use it.": "Cela crée un lien qui permet à {{name}} de choisir un nouveau mot de passe. Son mot de passe actuel reste valable tant qu'il n'utilise pas le lien.",
+
+  // Recherche en ligne
+  "Search online": "Chercher en ligne",
+  "Not here? Search online": "Pas ici ? Chercher en ligne",
+  "Online results": "Résultats en ligne",
+  "Searching online…": "Recherche en ligne…",
+  "Nothing found online": "Rien trouvé en ligne",
+  "In your household": "Dans votre foyer",
+  "Type at least 2 characters.": "Saisissez au moins 2 caractères.",
+
+  // Recherche en ligne (suite)
+  "Quantity unknown": "Quantité inconnue",
 };

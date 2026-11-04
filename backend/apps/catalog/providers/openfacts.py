@@ -45,6 +45,33 @@ class OpenFactsProvider:
         product = body.get("product") if body.get("status") == 1 else None
         return self._map(barcode, product) if product else None
 
+    def search(self, query: str, limit: int = 10) -> list[ProductData]:
+        """Recherche par nom. Les résultats sans code-barres ou sans nom sont écartés."""
+        url = f"https://{self.host}/cgi/search.pl"
+        params = {
+            "search_terms": query, "search_simple": 1, "action": "process", "json": 1, "page_size": limit,
+            "fields": "code," + FIELDS + ",image_front_small_url",
+        }  # fmt: skip
+        try:
+            res = self.client.get(url, params=params, headers={"User-Agent": USER_AGENT})
+        except httpx.HTTPError as e:
+            raise ProviderError(f"{self.name}: {e}") from e
+        if res.status_code != 200:
+            raise ProviderError(f"{self.name}: HTTP {res.status_code}")
+        try:
+            products = res.json().get("products") or []
+        except ValueError as e:
+            raise ProviderError(f"{self.name}: invalid response") from e
+        out = []
+        for p in products:
+            code = str(p.get("code") or "").strip()
+            if not code.isdigit():
+                continue
+            data = self._map(code, p)
+            if data:
+                out.append(data)
+        return out
+
     def _map(self, barcode: str, p: dict) -> ProductData | None:
         name = (p.get("product_name") or p.get("generic_name") or "").strip()
         if not name:
@@ -58,10 +85,12 @@ class OpenFactsProvider:
             parsed = (q, unit) if q and q > 0 else None
         completeness = float(p.get("completeness") or 0)
         confidence = round(min(0.99, 0.5 + 0.49 * completeness), 2)
+        known = parsed is not None
         if parsed is None:
             parsed, confidence = (Decimal(1), "pc"), min(confidence, 0.6)  # quantité à vérifier
 
         n = p.get("nutriments") or {}
+        image = p.get("image_front_url") or p.get("image_front_small_url") or ""
         grade = str(p.get("nutriscore_grade") or "").upper()
         allergens = [a.split(":", 1)[-1].replace("-", " ").title() for a in p.get("allergens_tags") or []]
         return ProductData(
@@ -69,5 +98,5 @@ class OpenFactsProvider:
             kcal=_dec(n.get("energy-kcal_100g")), fat=_dec(n.get("fat_100g")), sugars=_dec(n.get("sugars_100g")),
             protein=_dec(n.get("proteins_100g")), salt=_dec(n.get("salt_100g")),
             nutri_score=grade if grade in "ABCDE" and len(grade) == 1 else "",
-            allergens=allergens, image_url=p.get("image_front_url") or "", source=self.name, confidence=confidence,
+            allergens=allergens, image_url=image, source=self.name, confidence=confidence, quantity_known=known,
         )  # fmt: skip

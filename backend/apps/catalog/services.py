@@ -1,5 +1,6 @@
 """Recherche d'un produit par code-barres : base locale d'abord, puis cascade de sources externes."""
 
+import hashlib
 import logging
 
 from django.core.cache import cache
@@ -44,6 +45,46 @@ def _save(data: ProductData, user) -> Product:
         },
     )  # fmt: skip
     return product
+
+
+SEARCH_TTL_SECONDS = 600
+MIN_QUERY_LENGTH = 2
+
+
+def search_online(query: str, *, providers=None, limit: int = 10) -> list[dict]:
+    """Cherche des produits par nom auprès des sources qui savent le faire (rien n'est enregistré).
+
+    Chaque résultat indique si le foyer connaît déjà le produit (`known`, `product_id`) ; l'enregistrement se fait
+    ensuite par `lookup_barcode` quand l'utilisateur choisit un résultat.
+    """
+    q = " ".join((query or "").split())
+    if len(q) < MIN_QUERY_LENGTH:
+        raise ValueError("Type at least 2 characters.")
+
+    key = "catalog:search:" + hashlib.sha1(q.lower().encode()).hexdigest()  # pas d'espaces dans une clé de cache
+    found = cache.get(key)
+    if found is None:
+        sources = [s for s in (get_providers() if providers is None else providers) if hasattr(s, "search")]
+        for source in sources:
+            try:
+                found = source.search(q, limit=limit)
+                break
+            except ProviderError as e:
+                logger.warning("Product search failed: %s", e)
+        if found is None:
+            raise SourcesUnavailable("Product sources are unreachable right now.")
+        cache.set(key, found, SEARCH_TTL_SECONDS)
+
+    local = dict(Product.objects.filter(barcode__in=[d.barcode for d in found]).values_list("barcode", "id"))
+    return [
+        {
+            "barcode": d.barcode, "name": d.name, "brand": d.brand,
+            "quantity": float(d.quantity) if d.quantity_known else None, "unit": d.unit if d.quantity_known else None,
+            "nutri_score": d.nutri_score, "image_url": d.image_url, "source": d.source,
+            "known": d.barcode in local, "product_id": local.get(d.barcode),
+        }
+        for d in found
+    ]  # fmt: skip
 
 
 def lookup_barcode(barcode: str, *, providers=None, user=None) -> Product:

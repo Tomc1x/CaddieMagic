@@ -82,6 +82,13 @@ export const usePriceHistory = (id: string | undefined, storeId?: number) =>
 
 export const useStores = () => useQuery({ queryKey: storesKey, queryFn: () => api<Store[]>("GET", "/stores") });
 
+export type OnlineItem = {
+  barcode: string; name: string; brand: string; quantity: number | null; unit: Unit | null; nutri_score: Product["nutri_score"];
+  image_url: string; source: string; known: boolean; product_id: number | null;
+};
+export const searchOnline = (q: string) => api<{ items: OnlineItem[] }>("GET", "/products/search-online", undefined, { q });
+export const MIN_ONLINE_QUERY = 2;
+
 export const lookupBarcode = (barcode: string) => api<Product>("GET", "/products/lookup", undefined, { barcode });
 export const createProduct = (data: ProductInput) => api<Product>("POST", "/products", data);
 export const updateProduct = (id: number | string, data: ProductInput) => api<Product>("PUT", `/products/${id}`, data);

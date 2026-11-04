@@ -30,9 +30,13 @@ Recherche par nom ou code, résultats multi-sources avec badge de provenance, fi
 - [x] Aucun résultat : création préremplie, ou recherche en ligne si la saisie ressemble à un code-barres
 - [x] États : chargement, erreur avec « Réessayer »
 - [x] 7 tests
-- [ ] Recherche en ligne par texte (pour l'instant : produits déjà connus du foyer + recherche par code-barres)
+- [x] Recherche en ligne par nom (Open Food Facts) : bouton « Chercher en ligne », résultats avec photo et taille de chaque format, choix = enregistrement dans la base du foyer
+- [x] Quantité inconnue affichée comme telle (jamais une valeur inventée) ; produit sans quantité signalé « à vérifier » sur sa fiche
 
 ## Commentaires
 
 **Assistant IA** — 2026-11-04 23:00
 Recherche branchée sur les produits du foyer. Les produits entrent dans la base du foyer par scan ou création.
+
+**Assistant IA** — 2026-11-05 01:30
+Recherche en ligne livrée suite à ta décision. Résultats mis en cache 10 minutes côté serveur. 17 tests backend + 9 tests interface ; vérifié dans Chrome avec la vraie base.
