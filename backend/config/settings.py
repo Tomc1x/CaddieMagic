@@ -48,6 +48,8 @@ INSTALLED_APPS = [
     "whitenoise.runserver_nostatic",
     "django.contrib.staticfiles",
     "apps.accounts",
+    "apps.stores",
+    "apps.catalog",
 ]
 
 MIDDLEWARE = [
@@ -146,6 +148,9 @@ if not DEBUG:
 # on n'entre que par invitation, sauf si l'admin ouvre explicitement l'inscription.
 ALLOW_OPEN_SIGNUP = env_bool("ALLOW_OPEN_SIGNUP", False)
 INVITATION_TTL_DAYS = int(env("INVITATION_TTL_DAYS", "7") or 7)
+
+# Sources de produits interrogées dans cet ordre (toutes gratuites, aucune clé requise).
+PRODUCT_PROVIDERS = env_list("PRODUCT_PROVIDERS", "openfoodfacts,openproductsfacts,upcitemdb")
 
 EMAIL_BACKEND = env("EMAIL_BACKEND", "django.core.mail.backends.console.EmailBackend")
 

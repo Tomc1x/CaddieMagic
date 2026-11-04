@@ -3,6 +3,8 @@ from ninja.security import django_auth
 
 from apps.accounts.api import router as accounts_router
 from apps.accounts.services import ServiceError
+from apps.catalog.api import router as catalog_router
+from apps.stores.api import router as stores_router
 
 # Authentification par session (cookie) + contrôle CSRF : l'interface PWA est servie
 # sur la même origine que l'API (proxy), donc pas de jetons à stocker côté navigateur.
@@ -27,3 +29,5 @@ def health(request):
 
 
 api.add_router("", accounts_router)
+api.add_router("", stores_router)
+api.add_router("", catalog_router)
