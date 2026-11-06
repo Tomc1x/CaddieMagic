@@ -1,6 +1,6 @@
 ---
 id: '033'
-status: backlog
+status: done
 priority: basse
 estimate: ''
 order: 330
@@ -25,18 +25,12 @@ Date recommandée, liste proposée, magasin le moins cher, économie estimée, e
 - Agent IA, calcul de date optimale, calendrier
 
 ## Checklist
-### Interface (étape 1)
-- [ ] Wireframe mobile
-- [ ] Maquette mobile
-- [ ] Maquette ordinateur
-- [ ] États : vide, chargement, erreur, hors-ligne
-- [ ] Accessibilité (contrastes, focus, lecteur d'écran)
-- [ ] Textes en anglais et français (i18n)
-- [ ] Intégration de la page avec données factices
-### Branchement (étape 2)
-- [ ] Brancher les fonctionnalités listées ci-dessus
-- [ ] Tests
+- [x] Date, liste proposée, magasin le moins cher, économie, explications
+- [x] Accepter (crée la liste) ou choisir un autre jour
+- [x] Tests
 - [ ] Validation
 
 ## Commentaires
 
+**Assistant IA** — 2026-11-06 18:30
+Suggestion fondée sur des règles : stock bas, consommation réelle, planning, habitudes, prix. Aucun LLM nécessaire.

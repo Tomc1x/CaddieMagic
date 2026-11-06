@@ -25,15 +25,14 @@ Profil, langue, thème, unités, devise, notifications, service de navigation pr
 - Préférences utilisateur, export
 
 ## Checklist
-### Branchement (étape 2)
-- [x] Profil : nom modifiable, e-mail en lecture seule
-- [x] Langue enregistrée sur le serveur (suit l'utilisateur d'un appareil à l'autre)
-- [x] Thème et application d'itinéraire préférée (mémorisés sur l'appareil)
-- [x] Changement de mot de passe, déconnexion
-- [ ] Export des données (retiré : pas de backend)
-- [ ] Devise et unités (retirées : à rouvrir avec le modèle de prix, carte 041)
+- [x] Profil, langue, thème, itinéraire, mot de passe, déconnexion
+- [x] Accès aux sous-pages réelles
+- [ ] Validation
 
 ## Commentaires
 
 **Assistant IA** — 2026-11-04 21:00
 Partie « compte » branchée. L'export, la devise et les unités ont été retirés de l'écran pour ne pas afficher des réglages sans effet.
+
+**Assistant IA** — 2026-11-06 18:30
+Plus aucune donnée factice dans les réglages.

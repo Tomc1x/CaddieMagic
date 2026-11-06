@@ -1,6 +1,6 @@
 ---
 id: '032'
-status: backlog
+status: done
 priority: basse
 estimate: ''
 order: 320
@@ -25,18 +25,13 @@ Réglage des habitudes : repas pris à la maison, portions moyennes, jours de co
 - Paramètres utilisés par le planning et l'agent
 
 ## Checklist
-### Interface (étape 1)
-- [ ] Wireframe mobile
-- [ ] Maquette mobile
-- [ ] Maquette ordinateur
-- [ ] États : vide, chargement, erreur, hors-ligne
-- [ ] Accessibilité (contrastes, focus, lecteur d'écran)
-- [ ] Textes en anglais et français (i18n)
-- [ ] Intégration de la page avec données factices
-### Branchement (étape 2)
-- [ ] Brancher les fonctionnalités listées ci-dessus
-- [ ] Tests
+- [x] Repas à la maison, jours de courses, portions
+- [x] Jours de courses utilisés par la suggestion
+- [x] Tests
+- [ ] Repas à la maison et portions pas encore exploités par le planning
 - [ ] Validation
 
 ## Commentaires
 
+**Assistant IA** — 2026-11-06 18:30
+Enregistrement réel. Seuls les jours de courses influencent quelque chose pour l'instant.

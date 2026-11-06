@@ -2,7 +2,7 @@
 // Signale : débordement horizontal, éléments hors écran, zones tactiles < 44 px. Résultat attendu : issues = []
 // Adapter `routes` aux identifiants présents dans la base de développement (magasin 4, produit 1…).
 async () => {
-  const routes = ["/","/more","/search?q=nutella","/scan","/products/new","/products/1","/products/1/edit","/products/1/prices","/lists","/stores","/stores/1","/stores/4/aisles","/stock","/receipts/scan","/spending","/recipes","/planner","/next-trip","/notifications","/settings","/settings/household","/settings/utensils","/settings/habits","/settings/integrations","/forgot-password","/reset-password?token=x"];
+  const routes = ["/","/more","/search?q=nutella","/scan","/products/new","/products/1","/products/1/edit","/products/1/prices","/lists","/stores","/stores/1","/stores/4/aisles","/stock","/stock/1","/lists/1","/lists/1/shop","/lists/1/receipt","/receipts/2","/spending","/recipes","/recipes/1","/recipes/new","/planner","/planner/2026-11-06/noon","/next-trip","/notifications","/settings","/settings/household","/settings/utensils","/settings/habits","/settings/integrations","/forgot-password","/reset-password?token=x"];
   const W = innerWidth, out = [];
   for (const r of routes) {
     history.pushState({}, '', r); dispatchEvent(new PopStateEvent('popstate'));

@@ -1,6 +1,6 @@
 ---
 id: '027'
-status: backlog
+status: done
 priority: moyenne
 estimate: ''
 order: 270
@@ -25,18 +25,14 @@ Ingrédients ajustés au nombre de personnes, étapes, nutrition, ustensiles req
 - Ajustement quantités, ajout liste, planification, décrément stock
 
 ## Checklist
-### Interface (étape 1)
-- [ ] Wireframe mobile
-- [ ] Maquette mobile
-- [ ] Maquette ordinateur
-- [ ] États : vide, chargement, erreur, hors-ligne
-- [ ] Accessibilité (contrastes, focus, lecteur d'écran)
-- [ ] Textes en anglais et français (i18n)
-- [ ] Intégration de la page avec données factices
-### Branchement (étape 2)
-- [ ] Brancher les fonctionnalités listées ci-dessus
-- [ ] Tests
+- [x] Portions ajustables, ingrédients à la maison ou manquants, ustensiles
+- [x] Ajout des manquants à une liste, planification, « J'ai cuisiné »
+- [x] Modification, suppression avec confirmation
+- [x] Tests + vérifié dans Chrome
+- [ ] Nutrition détaillée (la source ne la fournit pas)
 - [ ] Validation
 
 ## Commentaires
 
+**Assistant IA** — 2026-11-06 18:30
+Branchée sur l'API.

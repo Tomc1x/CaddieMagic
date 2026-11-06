@@ -25,21 +25,16 @@ Vue d'ensemble : liste en cours, alertes (péremption, stock bas), baisses de pr
 - Agrégation des données : listes, stock, prix, planning
 
 ## Checklist
-### Interface (étape 1)
-- [x] Page mobile d'abord
-- [x] États : vide, chargement, erreur partielle avec réessai
-- [x] Textes en anglais et français (i18n)
 ### Branchement (étape 2)
-- [x] Date du jour réelle (fuseau de l'appareil)
-- [x] Liste modifiée le plus récemment, avec progression
-- [x] Alertes : péremption et stock bas, sans doublon
-- [x] Tests + vérifié dans Chrome à 320 et 360 px
-- [ ] Prochain repas (carte 046)
-- [ ] Baisses de prix récentes
-- [ ] Prochaines courses suggérées
+- [x] Date réelle, liste la plus récente, alertes
+- [x] Prochaines courses suggérées, repas du soir, baisses de prix
+- [x] Tests + vérifié dans Chrome
 - [ ] Validation
 
 ## Commentaires
 
 **Assistant IA** — 2026-11-06 13:55
 Les blocs factices (prochaines courses, baisses de prix, repas du soir) sont retirés de l'accueil : ils reviendront avec de vraies données. La carte reste en cours pour cette raison.
+
+**Assistant IA** — 2026-11-06 18:30
+Les blocs retirés sont revenus avec de vraies données. Tout est branché : la carte peut passer en validation.

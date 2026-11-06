@@ -3,6 +3,7 @@ from ninja.security import django_auth
 
 from apps.accounts.api import router as accounts_router
 from apps.accounts.services import ServiceError
+from apps.assistant.api import router as assistant_router
 from apps.catalog.api import router as catalog_router
 from apps.inventory.api import router as inventory_router
 from apps.receipts.api import router as receipts_router
@@ -39,3 +40,4 @@ api.add_router("", shopping_router)
 api.add_router("", inventory_router)
 api.add_router("", receipts_router)
 api.add_router("", recipes_router)
+api.add_router("", assistant_router)

@@ -13,7 +13,7 @@ from apps.shopping.models import ListItem, ShoppingList
 
 from . import providers
 from .models import Meal, MealSlot, Recipe, RecipeIngredient, Utensil
-from .services import Availability, availability, load_stock
+from .services import Availability, availability, load_stock, pieces, week_needs
 
 router = Router(tags=["recipes"])
 QUICK_MINUTES = 20
@@ -288,15 +288,6 @@ def _add_to_list(lst: ShoppingList, name: str, product_id: int | None, quantity:
     return True
 
 
-def _pieces(ingredient: RecipeIngredient, ratio: Decimal) -> Decimal:
-    """Combien mettre sur la liste : des pièces quand la recette en compte, sinon un conditionnement."""
-    return (
-        (ingredient.quantity * ratio).quantize(Decimal("0.001"))
-        if ingredient.quantity is not None and not ingredient.unit
-        else Decimal("1")
-    )
-
-
 def _list_or_404(list_id: int) -> ShoppingList:
     lst = ShoppingList.objects.filter(id=list_id).first()
     if lst is None:
@@ -401,7 +392,7 @@ def to_list(request, recipe_id: int, data: ToListIn):
     lst = _list_or_404(data.list_id)
     ratio = _ratio(r, data.people)
     added = sum(
-        _add_to_list(lst, i.name, i.product_id, _pieces(i, ratio), request.user) for i, a in _checks(r, ratio, load_stock()) if not a.have
+        _add_to_list(lst, i.name, i.product_id, pieces(i, ratio), request.user) for i, a in _checks(r, ratio, load_stock()) if not a.have
     )
     lst.save(update_fields=["updated_at"])
     return ToListOut(added=added, list_name=lst.name)
@@ -513,11 +504,6 @@ def leftovers(request, params: Query[LeftoverQuery]):
     return out
 
 
-class GenerateTotal:
-    def __init__(self, name: str, product_id: int | None):
-        self.name, self.product_id, self.quantity = name, product_id, Decimal("0")
-
-
 @router.post("/planner/shopping-list", response={201: GenerateOut})
 @transaction.atomic
 def generate(request, data: GenerateIn):
@@ -527,18 +513,7 @@ def generate(request, data: GenerateIn):
         if data.list_id
         else ShoppingList.objects.create(name=data.name.strip() or "Meal plan", created_by=request.user)
     )
-    stock = load_stock()
-    needs: dict[str, GenerateTotal] = {}
-    for slot in _week(data.start):
-        if not slot.recipe_id or slot.from_leftovers:
-            continue
-        r = _get(slot.recipe_id)
-        ratio = _ratio(r, slot.people + slot.leftovers)
-        for ingredient, a in _checks(r, ratio, stock):
-            if not a.have:
-                key = f"p{ingredient.product_id}" if ingredient.product_id else ingredient.name.lower()
-                needs.setdefault(key, GenerateTotal(ingredient.name, ingredient.product_id)).quantity += _pieces(ingredient, ratio)
-    added = sum(_add_to_list(lst, n.name, n.product_id, n.quantity, request.user) for n in needs.values())
+    added = sum(_add_to_list(lst, n.name, n.product_id, n.quantity, request.user) for n in week_needs(data.start))
     lst.save(update_fields=["updated_at"])
     return Status(201, GenerateOut(list_id=lst.id, name=lst.name, added=added))
 

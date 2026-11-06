@@ -42,3 +42,17 @@ pour toute requête d'écriture, y compris la connexion et l'inscription.
 - Le verrouillage de connexion utilise le cache par défaut (mémoire locale) : avec plusieurs workers gunicorn, le compteur est
   par processus. Pour un foyer c'est acceptable ; à passer sur un cache partagé si besoin.
 - Production : `DJANGO_SECRET_KEY` est obligatoire, les cookies passent en `Secure`, HSTS activé.
+
+## Lecture des tickets
+
+La lecture des photos utilise Tesseract, à installer sur la machine avec les langues `fra` et `eng`.
+Sous Windows : `winget install UB-Mannheim.TesseractOCR`, puis ajouter la langue française et renseigner
+`TESSERACT_CMD` si l'exécutable n'est pas dans le `PATH`. Sans Tesseract, l'application reste utilisable :
+elle l'explique et propose de saisir le ticket à la main.
+
+## Accès externes
+
+- **MCP** : `POST /api/mcp`, avec `Authorization: Bearer <jeton>`, à activer dans Réglages › Intégrations.
+- **n8n entrant** : `POST /api/hooks/list-items` avec le même jeton, corps `{"label": "Pain"}`.
+- **n8n sortant** : événements `low_stock` et `trip_planned`, envoyés à l'adresse du webhook.
+- **Calendrier** : adresse privée `/api/calendar.ics?token=…`, affichée une fois le flux activé.
