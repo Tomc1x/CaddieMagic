@@ -5,7 +5,7 @@ import { Barcode } from "@phosphor-icons/react";
 import { Button, Field, LinkButton, ProductThumb, Row, Sheet, Skeleton, useToast } from "@/components/ui";
 import { useProductSearch, type ProductListItem } from "@/lib/catalog";
 import { useErrorText } from "@/lib/errors";
-import { qtyLabel } from "@/lib/format";
+import { amount, qtyLabel } from "@/lib/format";
 import { addToStock, parseQuantity, stockKey, useStock } from "@/lib/stock";
 import { useDebounced } from "@/lib/useDebounced";
 
@@ -13,13 +13,13 @@ type Target = Pick<ProductListItem, "id" | "name" | "brand" | "quantity" | "unit
 const packText = (p: Target) => [p.brand, p.quantity ? qtyLabel(p.quantity, p.unit) : ""].filter(Boolean).join(" · ");
 
 /** Feuille « Ajouter au stock » : pour un produit donné, ou après l'avoir cherché dans le catalogue. */
-export function AddToStockSheet({ product, open, onClose }: { product?: Target | null; open: boolean; onClose: () => void }) {
+export function AddToStockSheet({ product, quantity = 1, open, onClose }: { product?: Target | null; quantity?: number; open: boolean; onClose: () => void }) {
   const { t } = useTranslation();
   // Le contenu n'existe que feuille ouverte : chaque ouverture repart d'un formulaire vierge.
-  return <Sheet open={open} onClose={onClose} title={t("Add to stock")}><Content preset={product ?? null} onClose={onClose} /></Sheet>;
+  return <Sheet open={open} onClose={onClose} title={t("Add to stock")}><Content preset={product ?? null} initial={quantity} onClose={onClose} /></Sheet>;
 }
 
-function Content({ preset, onClose }: { preset: Target | null; onClose: () => void }) {
+function Content({ preset, initial, onClose }: { preset: Target | null; initial: number; onClose: () => void }) {
   const { t } = useTranslation();
   const qc = useQueryClient();
   const toast = useToast();
@@ -27,7 +27,7 @@ function Content({ preset, onClose }: { preset: Target | null; onClose: () => vo
   const placesId = useId();
   const stock = useStock();
   const [picked, setPicked] = useState<Target | null>(preset);
-  const [quantity, setQuantity] = useState("1");
+  const [quantity, setQuantity] = useState(amount(initial));
   const [place, setPlace] = useState("");
   const [expires, setExpires] = useState("");
   const [quantityError, setQuantityError] = useState("");

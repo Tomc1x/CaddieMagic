@@ -574,4 +574,10 @@ export const fr: Record<string, string> = {
   "No language model is configured.": "Aucun modèle de langage n'est configuré.",
   "The language model is unreachable.": "Le modèle de langage est injoignable.",
   "Enter the address of your n8n webhook.": "Saisissez l'adresse de votre webhook n8n.",
+
+  // Produit trouvé
+  "Cheapest at {{store}}": "Le moins cher chez {{store}}",
+  "At {{store}}": "Chez {{store}}",
+  "Community price (Open Prices)": "Prix de la communauté (Open Prices)",
+  "{{total}} for {{n}}": "{{total}} pour {{n}}",
 };

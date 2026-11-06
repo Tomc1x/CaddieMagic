@@ -2,13 +2,13 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import { Flashlight, Keyboard, Plus, X } from "@phosphor-icons/react";
+import { Flashlight, Keyboard, X } from "@phosphor-icons/react";
 import { AddToListSheet } from "@/components/AddToList";
 import { AddToStockSheet } from "@/components/AddToStock";
-import { Button, Field, IconButton, LinkButton, NutriScore, ProductPic, Sheet, cx } from "@/components/ui";
+import { FoundProduct } from "@/components/FoundProduct";
+import { Button, Field, IconButton, LinkButton, Sheet, cx } from "@/components/ui";
 import { ApiError } from "@/lib/api";
-import { LOW_CONFIDENCE, lookupBarcode, productKey, type Product } from "@/lib/catalog";
-import { qtyLabel } from "@/lib/format";
+import { lookupBarcode, productKey, type Product } from "@/lib/catalog";
 import { receiptKey, updateLine, useReceipt } from "@/lib/receipts";
 import { useCameraScanner, type CameraStatus } from "@/lib/useCameraScanner";
 
@@ -37,6 +37,7 @@ export function Scanner() {
   const [manualError, setManualError] = useState("");
   const [addingTo, setAddingTo] = useState<number | null>(null);
   const [stocking, setStocking] = useState(false);
+  const [picked, setPicked] = useState(1);
   const busyRef = useRef(false);
 
   // Adresse /scan?receipt=… : on identifie un par un les produits d'un ticket que la liste ne connaît pas.
@@ -58,6 +59,7 @@ export function Scanner() {
       const product = await lookupBarcode(raw);
       qc.setQueryData(productKey(product.id), product);
       setManualOpen(false);
+      setCode("");
       if (target) {
         await updateLine(receiptId!, target.id, { product_id: product.id });
         linked.current = raw;
@@ -156,29 +158,14 @@ export function Scanner() {
 
       <Sheet open={result?.kind === "found"} onClose={() => setResult(null)} title={t("Product found")}>
         {result?.kind === "found" && (
-          <div className="grid gap-4">
-            <div className="flex items-center gap-4">
-              <ProductPic emoji="🛒" />
-              <div className="min-w-0">
-                <h3 className="text-lg">{result.product.name}</h3>
-                <p className="text-ink-2">{[result.product.brand, qtyLabel(result.product.quantity, result.product.unit)].filter(Boolean).join(" · ")}</p>
-                {result.product.nutri_score && <div className="mt-1"><NutriScore grade={result.product.nutri_score} /></div>}
-              </div>
-            </div>
-            {result.product.confidence < LOW_CONFIDENCE && <p className="rounded-field bg-clay-soft p-3 text-sm">{t("This product came from a less reliable source — check its details.")}</p>}
-            <div className="flex flex-wrap gap-2">
-              <Button onClick={() => setAddingTo(result.product.id)}><Plus size={18} aria-hidden />{t("Add to list")}</Button>
-              <Button variant="secondary" onClick={() => setStocking(true)}>{t("Add to stock")}</Button>
-              <LinkButton to={`/products/${result.product.id}`} variant="secondary">{t("View details")}</LinkButton>
-              <LinkButton to={`/products/${result.product.id}/prices`} variant="ghost">{t("Add a price")}</LinkButton>
-              <Button variant="ghost" onClick={() => setResult(null)}>{t("Scan another")}</Button>
-            </div>
-          </div>
+          <FoundProduct product={result.product} onClose={() => setResult(null)}
+            onList={(q) => { setPicked(q); setAddingTo(result.product.id); }}
+            onStock={(q) => { setPicked(q); setStocking(true); }} />
         )}
       </Sheet>
 
-      <AddToListSheet productId={addingTo ?? 0} open={addingTo !== null} onClose={() => setAddingTo(null)} />
-      <AddToStockSheet product={result?.kind === "found" ? result.product : null} open={stocking} onClose={() => setStocking(false)} />
+      <AddToListSheet productId={addingTo ?? 0} quantity={picked} open={addingTo !== null} onClose={() => setAddingTo(null)} />
+      <AddToStockSheet product={result?.kind === "found" ? result.product : null} quantity={picked} open={stocking} onClose={() => setStocking(false)} />
 
       <Sheet open={result?.kind === "missing"} onClose={() => setResult(null)} title={t("We couldn't find it")}>
         {result?.kind === "missing" && (
