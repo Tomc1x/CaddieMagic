@@ -2,14 +2,15 @@ import { useMemo, useState, type FormEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import { Archive, ArrowCounterClockwise, Barcode, Copy, MapPin, Minus, Plus, ShoppingBag, Storefront, Trophy, Warning, X } from "@phosphor-icons/react";
-import { Button, Card, Checkbox, Chip, EmptyState, Field, IconButton, LinkButton, Money, PageHeader, Segmented, Sheet, Skeleton, cx } from "@/components/ui";
+import { Archive, ArrowCounterClockwise, Barcode, Copy, MapPin, Minus, Package, Plus, ShoppingBag, Storefront, Trophy, Warning, X } from "@phosphor-icons/react";
+import { Button, Card, Checkbox, Chip, EmptyState, Field, IconButton, LinkButton, Money, PageHeader, Segmented, Sheet, Skeleton, cx, useToast } from "@/components/ui";
 import { GoButton } from "@/components/GoButton";
 import { addPrice, useStores } from "@/lib/catalog";
 import { ApiError } from "@/lib/api";
 import { useErrorText } from "@/lib/errors";
 import { getPosition, type Position } from "@/lib/geo";
 import { money, qtyLabel } from "@/lib/format";
+import { checkedToStock, stockKey } from "@/lib/stock";
 import { addItem, createList, duplicateList, listKey, listsKey, patchItem, removeItem, updateList, useList, useLists, useStoreRanking, type ListDetail, type ListItem } from "@/lib/shopping";
 
 const retry = (q: { refetch: () => unknown }) => () => void q.refetch();
@@ -115,6 +116,7 @@ export function ListDetailPage() {
   const errorText = useErrorText();
   const list = useList(id);
   const stores = useStores();
+  const toast = useToast();
   const [draft, setDraft] = useState("");
   const [error, setError] = useState("");
   const refresh = () => Promise.all([qc.invalidateQueries({ queryKey: listKey(id!) }), qc.invalidateQueries({ queryKey: listsKey })]);
@@ -136,6 +138,12 @@ export function ListDetailPage() {
   const l = list.data;
   const store = stores.data?.find((s) => s.id === l.store_id);
   const groups = groupByAisle(l.items, t("Other items"));
+  const canStock = l.items.some((i) => i.checked && i.product_id);
+  const moveToStock = () => act(async () => {
+    const { moved } = await checkedToStock(l.id);
+    await qc.invalidateQueries({ queryKey: stockKey });
+    toast(moved === 1 ? t("1 product added to stock") : t("{{n}} products added to stock", { n: moved }));
+  });
 
   return (
     <div>
@@ -169,6 +177,7 @@ export function ListDetailPage() {
               </ul>
             </section>
           ))}
+          {canStock && <Button variant="secondary" className="mt-3 w-full" onClick={() => void moveToStock()}><Package size={18} aria-hidden />{t("Put checked items in stock")}</Button>}
         </div>
         <aside className="order-first grid content-start gap-3 md:order-none">
           <Card>
@@ -285,6 +294,8 @@ export function ShopMode() {
   const [price, setPrice] = useState("");
   const [priceError, setPriceError] = useState("");
   const [error, setError] = useState("");
+  const [finishing, setFinishing] = useState(false);
+  const toast = useToast();
 
   if (list.isPending) return <Loading />;
   if (list.isError) return <div role="alert" className="rounded-card bg-clay-soft p-4 font-semibold">{t("We couldn't load this list")}</div>;
@@ -300,6 +311,20 @@ export function ShopMode() {
       await qc.invalidateQueries({ queryKey: listKey(l.id) });
     } catch (e) {
       setError(errorText(e));
+    }
+  }
+  /** Fin des courses : ce qui est dans le panier rejoint le stock, puis retour à la liste (il reste ce qui n'a pas été pris). */
+  async function finish() {
+    setError("");
+    setFinishing(true);
+    try {
+      const { moved } = await checkedToStock(l.id);
+      await Promise.all([qc.invalidateQueries({ queryKey: listKey(l.id) }), qc.invalidateQueries({ queryKey: listsKey }), qc.invalidateQueries({ queryKey: stockKey })]);
+      if (moved) toast(moved === 1 ? t("1 product added to stock") : t("{{n}} products added to stock", { n: moved }));
+      nav(`/lists/${l.id}`);
+    } catch (e) {
+      setError(errorText(e));
+      setFinishing(false);
     }
   }
   async function savePrice(e: FormEvent) {
@@ -346,7 +371,7 @@ export function ShopMode() {
         </section>
       ))}
       <div className="pb-safe fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface/95 p-3 backdrop-blur">
-        <div className="mx-auto flex max-w-5xl gap-3"><LinkButton variant="spark" to="/scan" className="flex-1"><Barcode size={20} aria-hidden />{t("Scan")}</LinkButton><LinkButton className="flex-1" to="/receipts/scan">{t("Finish & scan receipt")}</LinkButton></div>
+        <div className="mx-auto flex max-w-5xl gap-3"><LinkButton variant="spark" to="/scan" className="flex-1"><Barcode size={20} aria-hidden />{t("Scan")}</LinkButton><Button className="flex-1" disabled={finishing} onClick={() => void finish()}>{t("Finish shopping")}</Button></div>
       </div>
 
       <Sheet open={!!editing} onClose={() => setEditing(null)} title={t("Update the price")}>

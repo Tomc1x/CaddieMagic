@@ -41,6 +41,7 @@ class StockOut(Schema):
     brand: str
     unit: str
     pack_quantity: float
+    image_url: str
     quantity: float
     place: str
     expires_on: str | None
@@ -85,7 +86,8 @@ def _out(it: StockItem) -> StockOut:
     p = it.product
     expired, soon, low = _flags(it)
     return StockOut(
-        id=it.id, product_id=p.id, name=p.name, brand=p.brand, unit=p.unit, pack_quantity=float(p.quantity), quantity=float(it.quantity),
+        id=it.id, product_id=p.id, name=p.name, brand=p.brand, unit=p.unit, pack_quantity=float(p.quantity), image_url=p.image_url,
+        quantity=float(it.quantity),
         place=it.place, expires_on=it.expires_on.isoformat() if it.expires_on else None, min_quantity=float(it.min_quantity),
         low=low, expired=expired, expiring_soon=soon,
     )  # fmt: skip

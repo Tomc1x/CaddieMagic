@@ -130,6 +130,21 @@ describe("Détail d'une liste", () => {
     expect(await screen.findByText("2 from Open Prices")).toBeInTheDocument();
   });
 
+  it("met les produits cochés en stock", async () => {
+    const s = base({ "GET /api/lists/1": { body: detail({ items: [item({ checked: true }), item({ id: 3, product_id: null, name: "Sponges", checked: true })] }) }, "POST /api/lists/1/checked-to-stock": { body: { moved: 1, kept_free_items: 1 } } });
+    renderApp("/lists/1");
+    await userEvent.click(await screen.findByRole("button", { name: "Put checked items in stock" }));
+    await waitFor(() => expect(s.called("POST /api/lists/1/checked-to-stock")).toHaveLength(1));
+    expect(await screen.findByText("1 product added to stock")).toBeInTheDocument();
+  });
+
+  it("ne propose pas le transfert sans produit coché", async () => {
+    base({ "GET /api/lists/1": { body: detail({ items: [item({ id: 3, product_id: null, name: "Sponges", checked: true })] }) } });
+    renderApp("/lists/1");
+    await screen.findByText("Sponges");
+    expect(screen.queryByRole("button", { name: "Put checked items in stock" })).not.toBeInTheDocument();
+  });
+
   it("signale les articles sans prix", async () => {
     base();
     renderApp("/lists/1");
@@ -224,6 +239,23 @@ describe("Mode courses en magasin", () => {
     await userEvent.type(within(d).getByLabelText("Shelf price (€)"), "3,49");
     await userEvent.click(within(d).getByRole("button", { name: "Save" }));
     await waitFor(() => expect(s.called("POST /api/products/5/prices")[0].body).toMatchObject({ store_id: 1, price: 3.49 }));
+  });
+
+  it("termine les courses : les produits cochés passent au stock, retour à la liste", async () => {
+    const s = base({ "POST /api/lists/1/checked-to-stock": { body: { moved: 2, kept_free_items: 0 } } });
+    renderApp("/lists/1/shop");
+    await userEvent.click(await screen.findByRole("button", { name: "Finish shopping" }));
+    await waitFor(() => expect(s.called("POST /api/lists/1/checked-to-stock")).toHaveLength(1));
+    await waitFor(() => expect(screen.getByTestId("location")).toHaveTextContent(/^\/lists\/1$/));
+    expect(await screen.findByText("2 products added to stock")).toBeInTheDocument();
+  });
+
+  it("reste en mode courses si le transfert échoue", async () => {
+    base({ "POST /api/lists/1/checked-to-stock": { status: 404, body: { detail: "List not found." } } });
+    renderApp("/lists/1/shop");
+    await userEvent.click(await screen.findByRole("button", { name: "Finish shopping" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("List not found.");
+    expect(screen.getByTestId("location")).toHaveTextContent("/lists/1/shop");
   });
 
   it("explique qu'il faut choisir un magasin pour mettre à jour un prix", async () => {

@@ -1,6 +1,6 @@
 ---
 id: '044'
-status: backlog
+status: done
 priority: haute
 estimate: ''
 order: 30
@@ -19,10 +19,14 @@ validated_at: null
 ## Description
 Stock (quantité, unité, emplacement, péremption, seuil), mouvements (ajout, consommation), alertes péremption et stock bas, ajout depuis la liste cochée ou le scan.
 ## Checklist
-- [ ] Modèles StockItem, StockMovement
-- [ ] API stock et mouvements
-- [ ] Alertes (péremption, seuil bas)
-- [ ] Tests
+- [x] Modèles StockItem, StockMovement
+- [x] API stock et mouvements (liste filtrée, résumé, ajout avec fusion, édition, ajustement, suppression, historique)
+- [x] Indicateurs péremption et seuil bas dans l'API
+- [x] Transfert des produits cochés d'une liste vers le stock
+- [x] Tests
+- [ ] Notifications d'alerte (carte 037)
 
 ## Commentaires
 
+**Assistant IA** — 2026-11-06 13:55
+Backend du stock terminé, appliqué à la base locale et exercé depuis le navigateur. L'envoi d'alertes reste à la carte 037 : ici, les alertes sont seulement affichées dans l'application.

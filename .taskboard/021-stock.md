@@ -1,6 +1,6 @@
 ---
 id: '021'
-status: backlog
+status: done
 priority: haute
 estimate: ''
 order: 210
@@ -26,17 +26,19 @@ Inventaire par catégorie ou emplacement, quantités, péremption, filtres (bien
 
 ## Checklist
 ### Interface (étape 1)
-- [ ] Wireframe mobile
-- [ ] Maquette mobile
-- [ ] Maquette ordinateur
-- [ ] États : vide, chargement, erreur, hors-ligne
-- [ ] Accessibilité (contrastes, focus, lecteur d'écran)
-- [ ] Textes en anglais et français (i18n)
-- [ ] Intégration de la page avec données factices
+- [x] Page mobile d'abord, regroupée par emplacement
+- [x] États : vide, filtre sans résultat, chargement, erreur avec réessai
+- [x] Textes en anglais et français (i18n)
+- [ ] État hors-ligne (mode hors-ligne à traiter globalement)
 ### Branchement (étape 2)
-- [ ] Brancher les fonctionnalités listées ci-dessus
-- [ ] Tests
+- [x] Liste réelle, filtres côté serveur (tout, bientôt périmés, stock bas)
+- [x] Boutons − et + ; moins désactivé à zéro
+- [x] Ajout : recherche d'un produit, quantité, emplacement avec suggestions, péremption
+- [x] Ajout depuis la fiche produit, le résultat du scan, la liste et la fin du mode courses
+- [x] Tests + vérifié dans Chrome à 320 et 360 px, sans débordement ni erreur console
 - [ ] Validation
 
 ## Commentaires
 
+**Assistant IA** — 2026-11-06 13:55
+Page branchée sur l'API. Vérifié dans Chrome : ajout, « 1,5 » accepté, photo du produit, ajustement, filtres et transfert depuis une liste. Les articles libres cochés restent sur la liste, car ils ne correspondent à aucun produit du stock.

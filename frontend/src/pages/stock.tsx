@@ -1,86 +1,227 @@
-import { useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { useState, type FormEvent } from "react";
+import { Link, useNavigate, useParams } from "react-router-dom";
+import { useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import { Plus, Minus, WarningCircle, Clock } from "@phosphor-icons/react";
-import { Button, Card, Chip, EmptyState, Field, IconButton, LinkButton, Money, PageHeader, ProductPic, Row, Segmented, Select, SectionTitle, Sheet, useToast } from "@/components/ui";
-import { stock as seed, productById, latestPrice, type StockItem } from "@/data/mock";
-import { longDate, shortDate } from "@/lib/format";
+import { ArrowSquareOut, Clock, Minus, Plus, Trash, WarningCircle } from "@phosphor-icons/react";
+import { AddToListSheet } from "@/components/AddToList";
+import { AddToStockSheet } from "@/components/AddToStock";
+import { Button, Card, Chip, EmptyState, Field, IconButton, LinkButton, PageHeader, ProductThumb, Row, SectionTitle, Segmented, Sheet, Skeleton, useToast } from "@/components/ui";
+import { ApiError } from "@/lib/api";
+import { useErrorText } from "@/lib/errors";
+import { amount, qtyLabel, shortDate } from "@/lib/format";
+import { adjustStock, deleteStock, parseQuantity, stockKey, stockListsKey, updateStock, useStock, useStockItem, useStockMovements, type StockFilter, type StockItem, type StockMovement } from "@/lib/stock";
 
-const soon = "2026-11-08";
+const packText = (s: StockItem) => [s.brand, s.pack_quantity ? qtyLabel(s.pack_quantity, s.unit) : ""].filter(Boolean).join(" · ");
+
+/** Regroupe par emplacement : le serveur trie déjà, seuls les articles non rangés passent à la fin. */
+function groupByPlace(items: StockItem[]) {
+  const places = [...new Set(items.map((s) => s.place))].sort((a, b) => Number(!a) - Number(!b));
+  return places.map((place) => ({ place, items: items.filter((s) => s.place === place) }));
+}
+
+function StatusChips({ item }: { item: StockItem }) {
+  const { t } = useTranslation();
+  return (
+    <>
+      {item.expired && <Chip tone="up" className="text-xs"><Clock size={12} aria-hidden />{t("Expired {{date}}", { date: shortDate(item.expires_on!) })}</Chip>}
+      {item.expiring_soon && <Chip tone="up" className="text-xs"><Clock size={12} aria-hidden />{t("Expires {{date}}", { date: shortDate(item.expires_on!) })}</Chip>}
+      {item.low && <Chip tone="clay" className="text-xs"><WarningCircle size={12} aria-hidden />{t("Low")}</Chip>}
+    </>
+  );
+}
 
 /* ───────── Stock du foyer ───────── */
 export function Stock() {
   const { t } = useTranslation();
-  const toast = useToast();
-  const [items, setItems] = useState<StockItem[]>(seed);
-  const [filter, setFilter] = useState<"all" | "soon" | "low">("all");
+  const qc = useQueryClient();
+  const errorText = useErrorText();
+  const [filter, setFilter] = useState<StockFilter>("all");
   const [open, setOpen] = useState(false);
-  const shown = items.filter((s) => filter === "all" || (filter === "soon" ? !!s.expires && s.expires <= soon : s.qty <= s.min && s.min > 0));
-  const places = [...new Set(shown.map((s) => s.place))];
-  const adjust = (id: string, d: number) => setItems(items.map((s) => (s.id === id ? { ...s, qty: Math.max(0, +(s.qty + d).toFixed(2)) } : s)));
+  const [error, setError] = useState("");
+  const all = useStock();
+  const shown = useStock(filter);
+  const total = all.data?.length;
+
+  async function adjust(item: StockItem, delta: number) {
+    setError("");
+    try {
+      await adjustStock(item.id, delta);
+      await qc.invalidateQueries({ queryKey: stockKey });
+    } catch (e) {
+      setError(errorText(e));
+    }
+  }
+
   return (
     <div>
-      <PageHeader title={t("Stock")} subtitle={t("{{n}} products at home", { n: items.length })} actions={<Button onClick={() => setOpen(true)}><Plus size={18} />{t("Add")}</Button>} />
+      <PageHeader title={t("Stock")} subtitle={total === undefined ? undefined : total === 1 ? t("1 product at home") : t("{{n}} products at home", { n: total })}
+        actions={<Button onClick={() => setOpen(true)}><Plus size={18} aria-hidden />{t("Add to stock")}</Button>} />
       <Segmented label={t("Filter")} value={filter} onChange={setFilter} options={[{ value: "all", label: t("All") }, { value: "soon", label: t("Expiring soon") }, { value: "low", label: t("Low stock") }]} />
+      {error && <p role="alert" className="mt-3 rounded-field bg-clay-soft p-3 text-sm font-semibold text-up">{error}</p>}
       <div className="mt-4 grid gap-5">
-        {shown.length === 0 && <EmptyState emoji="📦" title={t("Nothing here")} text={t("Your stock looks healthy for this filter.")} />}
-        {places.map((pl) => (
-          <section key={pl}><h2 className="mb-2 text-xl">{t(pl)}</h2>
+        {shown.isPending ? <div role="status" aria-label={t("Loading")} className="grid gap-3"><Skeleton className="h-16" /><Skeleton className="h-16" /></div> : shown.isError ? (
+          <div role="alert" className="grid justify-items-start gap-3 rounded-card bg-clay-soft p-4"><p className="font-semibold">{t("We couldn't load your stock")}</p><Button onClick={() => void shown.refetch()}>{t("Try again")}</Button></div>
+        ) : shown.data.length === 0 ? (
+          total === 0 ? <EmptyState emoji="📦" title={t("Your stock is empty")} text={t("Add what you have at home, or finish a shopping trip: bought products land here.")} />
+            : <EmptyState emoji="📦" title={t("Nothing here")} text={t("Your stock looks healthy for this filter.")} />
+        ) : groupByPlace(shown.data).map((g) => (
+          <section key={g.place}>
+            <h2 className="mb-2 text-xl">{g.place || t("Not sorted")}</h2>
             <Card className="py-1">
-              {shown.filter((s) => s.place === pl).map((s) => {
-                const p = productById(s.productId)!; const low = s.qty <= s.min && s.min > 0; const exp = !!s.expires && s.expires <= soon;
-                return (
-                  <Row key={s.id}>
-                    <LinkRow id={s.id}><ProductPic emoji={p.emoji} size={48} />
-                      <div className="min-w-0 flex-1 text-left"><p className="truncate font-semibold">{t(p.name)}</p>
-                        <div className="mt-0.5 flex flex-wrap gap-1.5">{exp && <Chip tone="up" className="text-xs"><Clock size={12} />{shortDate(s.expires!)}</Chip>}{low && <Chip tone="clay" className="text-xs"><WarningCircle size={12} />{t("Low")}</Chip>}</div></div></LinkRow>
-                    <div className="flex items-center gap-1">
-                      <IconButton label={t("Use one")} className="size-11 border border-line" onClick={() => adjust(s.id, -1)}><Minus size={16} /></IconButton>
-                      <span className="tnum min-w-16 text-center font-semibold">{s.qty} {s.unit}</span>
-                      <IconButton label={t("Add one")} className="size-11 border border-line" onClick={() => adjust(s.id, 1)}><Plus size={16} /></IconButton>
+              <ul>
+                {g.items.map((s) => (
+                  <li key={s.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-dashed border-line py-2 last:border-0">
+                    <Link to={`/stock/${s.id}`} className="flex min-h-11 min-w-0 flex-1 items-center gap-3 max-sm:basis-full">
+                      <ProductThumb src={s.image_url} size={48} />
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate font-semibold">{s.name}</p>
+                        <p className="truncate text-sm text-ink-2">{packText(s)}</p>
+                        <div className="mt-0.5 flex flex-wrap gap-1.5 empty:hidden"><StatusChips item={s} /></div>
+                      </div>
+                    </Link>
+                    <div className="flex items-center gap-1 max-sm:ml-auto">
+                      <IconButton label={t("Use one {{name}}", { name: s.name })} className="size-11 border border-line" disabled={s.quantity <= 0} onClick={() => void adjust(s, -1)}><Minus size={16} /></IconButton>
+                      <span className="tnum min-w-10 text-center font-semibold">{amount(s.quantity)}</span>
+                      <IconButton label={t("Add one {{name}}", { name: s.name })} className="size-11 border border-line" onClick={() => void adjust(s, 1)}><Plus size={16} /></IconButton>
                     </div>
-                  </Row>
-                );
-              })}
+                  </li>
+                ))}
+              </ul>
             </Card>
           </section>
         ))}
       </div>
-      <Sheet open={open} onClose={() => setOpen(false)} title={t("Add to stock")}>
-        <div className="grid gap-4">
-          <LinkButton to="/scan" variant="spark">{t("Scan a product")}</LinkButton>
-          <form className="grid gap-4" onSubmit={(e) => { e.preventDefault(); setOpen(false); toast(t("Added to stock")); }}>
-            <Select label={t("Product")}>{["milk", "pasta", "apples", "yogurt", "eggs"].map((id) => <option key={id}>{t(productById(id)!.name)}</option>)}</Select>
-            <div className="grid grid-cols-2 gap-3"><Field label={t("Quantity")} inputMode="decimal" defaultValue="1" /><Field label={t("Expires")} type="date" /></div>
-            <Button type="submit">{t("Add")}</Button>
-          </form>
-        </div>
-      </Sheet>
+      <AddToStockSheet open={open} onClose={() => setOpen(false)} />
     </div>
   );
 }
-const LinkRow = ({ id, children }: { id: string; children: React.ReactNode }) => <Link to={`/stock/${id}`} className="flex min-w-0 flex-1 items-center gap-3">{children}</Link>;
 
 /* ───────── Détail d'un article ───────── */
 export function StockItemPage() {
   const { t } = useTranslation();
   const { id } = useParams();
+  const item = useStockItem(id);
+
+  if (item.isPending) return <div role="status" aria-label={t("Loading")} className="grid gap-3"><Skeleton className="h-10 w-1/2" /><Skeleton className="h-40" /></div>;
+  if (item.isError) {
+    if (item.error instanceof ApiError && item.error.status === 404) return <EmptyState emoji="📦" title={t("Item not found")} text={t("It may have been removed from the stock.")} action={<LinkButton to="/stock">{t("Back to stock")}</LinkButton>} />;
+    return <div role="alert" className="grid justify-items-start gap-3 rounded-card bg-clay-soft p-4"><p className="font-semibold">{t("We couldn't load this item")}</p><Button onClick={() => void item.refetch()}>{t("Try again")}</Button></div>;
+  }
+  const s = item.data;
+  // La clé recrée le formulaire dès que le serveur renvoie d'autres valeurs : on n'enregistre jamais une quantité périmée.
+  return <StockDetail key={[s.id, s.quantity, s.place, s.expires_on, s.min_quantity].join("|")} item={s} />;
+}
+
+function StockDetail({ item }: { item: StockItem }) {
+  const { t } = useTranslation();
+  const nav = useNavigate();
+  const qc = useQueryClient();
   const toast = useToast();
-  const s = seed.find((x) => x.id === id) ?? seed[0];
-  const p = productById(s.productId)!;
-  const history = [[t("Added"), "2026-10-30", "+2"], [t("Used"), "2026-11-01", "−1"], [t("Used"), "2026-11-03", "−1"]];
+  const errorText = useErrorText();
+  const [quantity, setQuantity] = useState(amount(item.quantity));
+  const [minimum, setMinimum] = useState(amount(item.min_quantity));
+  const [place, setPlace] = useState(item.place);
+  const [expires, setExpires] = useState(item.expires_on ?? "");
+  const [errors, setErrors] = useState<{ quantity?: string; minimum?: string }>({});
+  const [error, setError] = useState("");
+  const [pending, setPending] = useState(false);
+  const [listing, setListing] = useState(false);
+  const [removing, setRemoving] = useState(false);
+
+  async function save(e: FormEvent) {
+    e.preventDefault();
+    const q = parseQuantity(quantity);
+    const m = parseQuantity(minimum);
+    const invalid = t("Enter a number from 0 to 999, with at most 3 decimals");
+    setErrors({ quantity: q === null ? invalid : undefined, minimum: m === null ? invalid : undefined });
+    if (q === null || m === null) return;
+    setError("");
+    setPending(true);
+    try {
+      await updateStock(item.id, { quantity: q, place: place.trim(), expires_on: expires || null, min_quantity: m });
+      toast(t("Saved"));
+      await qc.invalidateQueries({ queryKey: stockKey });
+    } catch (err) {
+      setError(errorText(err));
+    } finally {
+      setPending(false);
+    }
+  }
+
+  async function remove() {
+    setPending(true);
+    try {
+      await deleteStock(item.id);
+      nav("/stock");
+      toast(t("Removed from stock"));
+      void qc.invalidateQueries({ queryKey: stockListsKey });
+    } catch (err) {
+      setRemoving(false);
+      setError(errorText(err));
+      setPending(false);
+    }
+  }
+
   return (
     <div className="mx-auto max-w-2xl">
-      <PageHeader back="/stock" title={t(p.name)} subtitle={`${p.brand} · ${t(s.place)}`} />
-      <Card className="grid gap-4">
-        <div className="flex items-center gap-4"><ProductPic emoji={p.emoji} size={72} /><div><p className="text-ink-2">{t("In stock")}</p><p className="tnum font-heading text-4xl font-semibold">{s.qty} {s.unit}</p></div></div>
-        <div className="grid grid-cols-2 gap-3"><Field label={t("Expiry date")} type="date" defaultValue={s.expires} /><Field label={t("Minimum before alert")} inputMode="decimal" defaultValue={s.min} /></div>
-        <Field label={t("Location")} defaultValue={s.place} />
-        <p className="text-sm text-ink-2">{t("Last price paid")}: <Money value={latestPrice(p.id, "centre") ?? 0} /></p>
-        <div className="flex flex-wrap gap-3"><Button onClick={() => toast(t("Saved"))}>{t("Save")}</Button><Button variant="secondary" onClick={() => toast(t("Added to Saturday shop"))}>{t("Add to list")}</Button></div>
+      <PageHeader back="/stock" title={item.name} subtitle={packText(item)} />
+      <Card>
+        <form className="grid gap-4" onSubmit={save} noValidate>
+          {error && <p role="alert" className="rounded-field bg-clay-soft p-3 text-sm font-semibold text-up">{error}</p>}
+          <div className="flex items-center gap-4">
+            <ProductThumb src={item.image_url} size={72} />
+            <div className="flex flex-wrap gap-1.5"><StatusChips item={item} /></div>
+          </div>
+          <div className="grid grid-cols-2 items-start gap-3">
+            <Field label={t("Quantity")} inputMode="decimal" value={quantity} onChange={(e) => setQuantity(e.target.value)} error={errors.quantity} />
+            <Field label={t("Minimum before alert")} inputMode="decimal" value={minimum} onChange={(e) => setMinimum(e.target.value)} error={errors.minimum} />
+          </div>
+          <div className="grid items-start gap-3 sm:grid-cols-2">
+            <Field label={t("Location")} maxLength={60} value={place} onChange={(e) => setPlace(e.target.value)} />
+            <Field label={t("Expiry date")} type="date" value={expires} onChange={(e) => setExpires(e.target.value)} />
+          </div>
+          <div className="flex flex-wrap gap-3">
+            <Button type="submit" disabled={pending}>{t("Save")}</Button>
+            <Button variant="secondary" onClick={() => setListing(true)}>{t("Add to list")}</Button>
+          </div>
+        </form>
       </Card>
+      <div className="mt-3 flex flex-wrap gap-2">
+        <LinkButton variant="ghost" to={`/products/${item.product_id}`}><ArrowSquareOut size={18} aria-hidden />{t("View the product")}</LinkButton>
+        <Button variant="ghost" onClick={() => setRemoving(true)}><Trash size={18} aria-hidden />{t("Remove from stock")}</Button>
+      </div>
       <SectionTitle>{t("Movements")}</SectionTitle>
-      <Card className="py-1">{history.map(([k, d, q]) => <Row key={d}><span className="flex-1">{k}</span><span className="text-ink-2">{longDate(d)}</span><span className="tnum font-semibold">{q}</span></Row>)}</Card>
+      <Movements id={String(item.id)} />
+      <AddToListSheet productId={item.product_id} open={listing} onClose={() => setListing(false)} />
+      <Sheet open={removing} onClose={() => setRemoving(false)} title={t("Remove {{name}} from stock?", { name: item.name })}>
+        <div className="grid gap-4">
+          <p className="text-ink-2">{t("Its movement history will be deleted too.")}</p>
+          <div className="flex flex-wrap gap-3">
+            <Button variant="danger" disabled={pending} onClick={() => void remove()}>{t("Remove")}</Button>
+            <Button variant="secondary" onClick={() => setRemoving(false)}>{t("Cancel")}</Button>
+          </div>
+        </div>
+      </Sheet>
     </div>
+  );
+}
+
+function Movements({ id }: { id: string }) {
+  const { t } = useTranslation();
+  const movements = useStockMovements(id);
+  const reasons: Record<StockMovement["reason"], string> = { added: t("Added"), used: t("Used"), adjust: t("Adjusted"), from_list: t("From a shopping list") };
+  if (movements.isPending) return <Skeleton className="h-14" />;
+  if (movements.isError) return <p role="alert" className="text-ink-2">{t("We couldn't load the history")}</p>;
+  if (movements.data.length === 0) return <p className="text-ink-2">{t("No movements yet")}</p>;
+  return (
+    <Card className="py-1">
+      {movements.data.map((m) => (
+        <Row key={m.id}>
+          <span className="min-w-0 flex-1">{reasons[m.reason]}</span>
+          <span className="text-sm text-ink-2">{shortDate(m.created_at)}</span>
+          <span className="tnum min-w-10 text-right font-semibold">{m.delta > 0 ? `+${amount(m.delta)}` : `−${amount(-m.delta)}`}</span>
+        </Row>
+      ))}
+    </Card>
   );
 }

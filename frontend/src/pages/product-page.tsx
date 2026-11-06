@@ -1,8 +1,9 @@
 import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { ChartLine, PencilSimple, Plus, Warning } from "@phosphor-icons/react";
+import { ChartLine, Package, PencilSimple, Plus, Warning } from "@phosphor-icons/react";
 import { AddToListSheet } from "@/components/AddToList";
+import { AddToStockSheet } from "@/components/AddToStock";
 import { Button, Card, Chip, EmptyState, LinkButton, Money, NutriScore, PageHeader, ProductPic, Skeleton, Trend } from "@/components/ui";
 import { ApiError } from "@/lib/api";
 import { LOW_CONFIDENCE, useExternalPrices, useProduct, type Product } from "@/lib/catalog";
@@ -23,6 +24,7 @@ export function ProductPage() {
   const { id } = useParams();
   const q = useProduct(id);
   const [adding, setAdding] = useState(false);
+  const [stocking, setStocking] = useState(false);
   const external = useExternalPrices(id, !!q.data?.barcode);
 
   if (q.isPending) {
@@ -74,7 +76,10 @@ export function ProductPage() {
           {p.allergens.length > 0 && <div className="flex flex-wrap gap-2">{p.allergens.map((a) => <Chip key={a} tone="up">{t(a)}</Chip>)}</div>}
           <p className="text-sm text-ink-2">{t("Source: {{source}} · {{pct}}% confidence", { source: t(SOURCE_NAMES[p.source] ?? p.source), pct: Math.round(p.confidence * 100) })}</p>
           {p.barcode && <p className="tnum text-sm text-ink-2">{p.barcode}</p>}
-          <Button onClick={() => setAdding(true)}><Plus size={18} aria-hidden />{t("Add to list")}</Button>
+          <div className="flex flex-wrap gap-2">
+            <Button onClick={() => setAdding(true)}><Plus size={18} aria-hidden />{t("Add to list")}</Button>
+            <Button variant="secondary" onClick={() => setStocking(true)}><Package size={18} aria-hidden />{t("Add to stock")}</Button>
+          </div>
         </div>
 
         <div className="grid content-start gap-5">
@@ -143,6 +148,7 @@ export function ProductPage() {
         </div>
       </div>
       <AddToListSheet productId={p.id} open={adding} onClose={() => setAdding(false)} />
+      <AddToStockSheet product={p} open={stocking} onClose={() => setStocking(false)} />
     </div>
   );
 }

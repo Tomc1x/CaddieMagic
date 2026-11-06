@@ -1,6 +1,6 @@
 ---
 id: '007'
-status: backlog
+status: doing
 priority: haute
 estimate: ''
 order: 70
@@ -26,17 +26,20 @@ Vue d'ensemble : liste en cours, alertes (péremption, stock bas), baisses de pr
 
 ## Checklist
 ### Interface (étape 1)
-- [ ] Wireframe mobile
-- [ ] Maquette mobile
-- [ ] Maquette ordinateur
-- [ ] États : vide, chargement, erreur, hors-ligne
-- [ ] Accessibilité (contrastes, focus, lecteur d'écran)
-- [ ] Textes en anglais et français (i18n)
-- [ ] Intégration de la page avec données factices
+- [x] Page mobile d'abord
+- [x] États : vide, chargement, erreur partielle avec réessai
+- [x] Textes en anglais et français (i18n)
 ### Branchement (étape 2)
-- [ ] Brancher les fonctionnalités listées ci-dessus
-- [ ] Tests
+- [x] Date du jour réelle (fuseau de l'appareil)
+- [x] Liste modifiée le plus récemment, avec progression
+- [x] Alertes : péremption et stock bas, sans doublon
+- [x] Tests + vérifié dans Chrome à 320 et 360 px
+- [ ] Prochain repas (carte 046)
+- [ ] Baisses de prix récentes
+- [ ] Prochaines courses suggérées
 - [ ] Validation
 
 ## Commentaires
 
+**Assistant IA** — 2026-11-06 13:55
+Les blocs factices (prochaines courses, baisses de prix, repas du soir) sont retirés de l'accueil : ils reviendront avec de vraies données. La carte reste en cours pour cette raison.

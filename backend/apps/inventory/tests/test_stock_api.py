@@ -36,6 +36,10 @@ class TestListing:
         pasta = r[2]
         assert (pasta["unit"], pasta["pack_quantity"], pasta["brand"]) == ("g", 500.0, "Marque Verte")
 
+    def test_includes_the_product_photo(self, member):
+        item(product("Yogurt", image_url="https://example.com/y.jpg"))
+        assert member.get_json("/stock").json()[0]["image_url"] == "https://example.com/y.jpg"
+
     def test_flags_expiry_and_low_stock(self, member):
         item(product("Expired"), expires=TODAY - timedelta(days=1))
         item(product("Soon"), expires=TODAY + timedelta(days=2))
