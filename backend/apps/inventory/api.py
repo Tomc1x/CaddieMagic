@@ -208,19 +208,24 @@ class MovedOut(Schema):
     kept_free_items: int
 
 
-@router.post("/lists/{list_id}/checked-to-stock", response=MovedOut)
-@transaction.atomic
-def checked_to_stock(request, list_id: int):
+def move_checked_to_stock(lst: ShoppingList, user) -> tuple[int, int]:
     """Les produits cochés entrent au stock et quittent la liste ; les articles libres cochés restent (rien à stocker)."""
-    lst = ShoppingList.objects.filter(id=list_id).first()
-    if lst is None:
-        raise HttpError(404, "List not found.")
     checked = list(lst.items.filter(checked=True).select_related("product"))
     moved = 0
     for it in checked:
         if it.product_id:
-            add_to_stock(product=it.product, quantity=it.quantity, user=request.user, reason=Reason.FROM_LIST)
+            add_to_stock(product=it.product, quantity=it.quantity, user=user, reason=Reason.FROM_LIST)
             it.delete()
             moved += 1
     lst.save(update_fields=["updated_at"])
-    return MovedOut(moved=moved, kept_free_items=sum(1 for it in checked if not it.product_id))
+    return moved, sum(1 for it in checked if not it.product_id)
+
+
+@router.post("/lists/{list_id}/checked-to-stock", response=MovedOut)
+@transaction.atomic
+def checked_to_stock(request, list_id: int):
+    lst = ShoppingList.objects.filter(id=list_id).first()
+    if lst is None:
+        raise HttpError(404, "List not found.")
+    moved, kept = move_checked_to_stock(lst, request.user)
+    return MovedOut(moved=moved, kept_free_items=kept)

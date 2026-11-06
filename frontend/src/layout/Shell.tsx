@@ -2,14 +2,13 @@ import { useEffect, useState } from "react";
 import { NavLink, Outlet, useLocation, Link } from "react-router-dom";
 import { motion } from "motion/react";
 import { useTranslation } from "react-i18next";
-import { House, ListChecks, Barcode, Package, DotsThreeOutline, Storefront, CookingPot, CalendarBlank, Receipt, ChartLineUp, Bell, GearSix, Sparkle, WifiSlash, MagnifyingGlass } from "@phosphor-icons/react";
+import { House, ListChecks, Barcode, Package, DotsThreeOutline, Storefront, CookingPot, CalendarBlank, ChartLineUp, Bell, GearSix, Sparkle, WifiSlash, MagnifyingGlass } from "@phosphor-icons/react";
 import { cx } from "@/components/ui";
 
 export const moreLinks = [
   { to: "/stores", icon: Storefront, label: "Stores" },
   { to: "/recipes", icon: CookingPot, label: "Recipes" },
   { to: "/planner", icon: CalendarBlank, label: "Meal planner" },
-  { to: "/receipts/scan", icon: Receipt, label: "Receipts" },
   { to: "/spending", icon: ChartLineUp, label: "Spending" },
   { to: "/next-trip", icon: Sparkle, label: "Next trip" },
   { to: "/notifications", icon: Bell, label: "Alerts" },

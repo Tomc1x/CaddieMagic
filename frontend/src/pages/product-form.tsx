@@ -6,6 +6,7 @@ import { Button, Card, EmptyState, Field, LinkButton, PageHeader, SectionTitle, 
 import { ApiError } from "@/lib/api";
 import { createProduct, productKey, updateProduct, useProduct, type Product, type ProductInput } from "@/lib/catalog";
 import { useErrorText } from "@/lib/errors";
+import { receiptKey, updateLine } from "@/lib/receipts";
 import type { Unit } from "@/lib/format";
 
 type Values = {
@@ -48,6 +49,7 @@ export function ProductForm() {
 function Form({ id, initial }: { id?: string; initial: Values }) {
   const { t } = useTranslation();
   const nav = useNavigate();
+  const [params] = useSearchParams();
   const qc = useQueryClient();
   const errorText = useErrorText();
   const [v, setV] = useState<Values>(initial);
@@ -91,6 +93,14 @@ function Form({ id, initial }: { id?: string; initial: Values }) {
       const saved = id ? await updateProduct(id, r.input) : await createProduct(r.input);
       qc.setQueryData(productKey(saved.id), saved);
       void qc.invalidateQueries({ queryKey: ["products"] });
+      const receipt = params.get("receipt");
+      const line = params.get("line");
+      if (receipt && line) {
+        await updateLine(receipt, line, { product_id: saved.id });
+        await qc.invalidateQueries({ queryKey: receiptKey(receipt) });
+        nav(`/scan?receipt=${receipt}`, { replace: true });
+        return;
+      }
       nav(`/products/${saved.id}`, { replace: true });
     } catch (err) {
       setError(errorText(err));
