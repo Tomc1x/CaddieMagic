@@ -50,6 +50,19 @@ const typeCode = async (dialog: HTMLElement, code: string) => {
   await userEvent.click(within(dialog).getByRole("button", { name: "Look up" }));
 };
 
+describe("Scanner — ajout au stock", () => {
+  it("propose d'ajouter le produit trouvé au stock", async () => {
+    const s = signedInServer({ "GET /api/products/lookup": { body: product({ id: 5 }) }, "POST /api/stock": { status: 201, body: {} } });
+    renderApp("/scan");
+    await typeCode(await openManual(), CODE);
+    const found = await screen.findByRole("dialog", { name: "Product found" });
+    await userEvent.click(within(found).getByRole("button", { name: "Add to stock" }));
+    const d = await screen.findByRole("dialog", { name: "Add to stock" });
+    await userEvent.click(within(d).getByRole("button", { name: "Add" }));
+    await waitFor(() => expect(s.called("POST /api/stock")[0].body).toMatchObject({ product_id: 5, quantity: 1 }));
+  });
+});
+
 describe("Scanner — saisie manuelle", () => {
   it("trouve un produit et propose d'ouvrir sa fiche", async () => {
     const s = signedInServer({ "GET /api/products/lookup": { body: product({ id: 5, name: "Hazelnut spread", brand: "Nutella", quantity: 400, unit: "g", nutri_score: "E" }) } });

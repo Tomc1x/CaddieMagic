@@ -136,6 +136,16 @@ describe("Fiche produit", () => {
     });
   });
 
+  it("ajoute le produit au stock depuis sa fiche", async () => {
+    const s = signedInServer({ "GET /api/products/1": { body: product() }, "POST /api/stock": { status: 201, body: {} } });
+    renderApp("/products/1");
+    await userEvent.click(await screen.findByRole("button", { name: "Add to stock" }));
+    const d = await screen.findByRole("dialog", { name: "Add to stock" });
+    await userEvent.click(within(d).getByRole("button", { name: "Add" }));
+    await waitFor(() => expect(s.called("POST /api/stock")[0].body).toEqual({ product_id: 1, quantity: 1, place: "", expires_on: null }));
+    expect(await screen.findByText("Added to stock")).toBeInTheDocument();
+  });
+
   describe("Prix constatés ailleurs (Open Prices)", () => {
     const ext = { median: 3.85, count: 2, source: "Open Prices", items: [{ price: 4.45, date: "2026-10-06", store_name: "Carrefour Express", city: "Nancy" }, { price: 3.65, date: "2026-09-04", store_name: "Carrefour Market", city: "Rouvroy" }] };
 

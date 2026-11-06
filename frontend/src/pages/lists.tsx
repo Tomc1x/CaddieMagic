@@ -2,14 +2,15 @@ import { useMemo, useState, type FormEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import { Archive, ArrowCounterClockwise, Barcode, Copy, MapPin, Minus, Plus, ShoppingBag, Storefront, Trophy, Warning, X } from "@phosphor-icons/react";
-import { Button, Card, Checkbox, Chip, EmptyState, Field, IconButton, LinkButton, Money, PageHeader, Segmented, Sheet, Skeleton, cx } from "@/components/ui";
+import { Archive, ArrowCounterClockwise, Barcode, Copy, MapPin, Minus, Package, Plus, ShoppingBag, Storefront, Trophy, Warning, X } from "@phosphor-icons/react";
+import { Button, Card, Checkbox, Chip, EmptyState, Field, IconButton, LinkButton, Money, PageHeader, ProductThumb, Segmented, Sheet, Skeleton, cx, useToast } from "@/components/ui";
 import { GoButton } from "@/components/GoButton";
 import { addPrice, useStores } from "@/lib/catalog";
 import { ApiError } from "@/lib/api";
 import { useErrorText } from "@/lib/errors";
 import { getPosition, type Position } from "@/lib/geo";
 import { money, qtyLabel } from "@/lib/format";
+import { checkedToStock, stockKey } from "@/lib/stock";
 import { addItem, createList, duplicateList, listKey, listsKey, patchItem, removeItem, updateList, useList, useLists, useStoreRanking, type ListDetail, type ListItem } from "@/lib/shopping";
 
 const retry = (q: { refetch: () => unknown }) => () => void q.refetch();
@@ -115,6 +116,7 @@ export function ListDetailPage() {
   const errorText = useErrorText();
   const list = useList(id);
   const stores = useStores();
+  const toast = useToast();
   const [draft, setDraft] = useState("");
   const [error, setError] = useState("");
   const refresh = () => Promise.all([qc.invalidateQueries({ queryKey: listKey(id!) }), qc.invalidateQueries({ queryKey: listsKey })]);
@@ -136,6 +138,12 @@ export function ListDetailPage() {
   const l = list.data;
   const store = stores.data?.find((s) => s.id === l.store_id);
   const groups = groupByAisle(l.items, t("Other items"));
+  const canStock = l.items.some((i) => i.checked && i.product_id);
+  const moveToStock = () => act(async () => {
+    const { moved } = await checkedToStock(l.id);
+    await qc.invalidateQueries({ queryKey: stockKey });
+    toast(moved === 1 ? t("1 product added to stock") : t("{{n}} products added to stock", { n: moved }));
+  });
 
   return (
     <div>
@@ -154,21 +162,25 @@ export function ListDetailPage() {
               <h2 className="mb-1 mt-4 font-body text-xs font-semibold uppercase tracking-widest text-ink-2">{g.aisle}</h2>
               <ul>
                 {g.items.map((it) => (
-                  <li key={it.id} className="flex min-h-14 items-center gap-1 border-b border-dashed border-line py-1">
+                  <li key={it.id} className="flex min-h-14 flex-wrap items-center gap-x-2 gap-y-1 border-b border-dashed border-line py-1">
                     <Checkbox checked={it.checked} onChange={(v) => void act(() => patchItem(l.id, it.id, { checked: v }))} label={it.name} />
-                    <div className="min-w-0 flex-1">
+                    <ProductThumb src={it.image_url} size={44} />
+                    <div className="min-w-0 flex-1 max-sm:basis-[calc(100%-7rem)]">
                       {it.product_id ? <Link to={`/products/${it.product_id}`} className={cx("tap font-medium", it.checked && "text-ink-2 line-through")}>{it.name}</Link> : <span className={cx("tap font-medium", it.checked && "text-ink-2 line-through")}>{it.name}</span>}
-                      {store && !it.checked && (it.line_total !== null ? <Money value={it.line_total} className="block text-sm text-ink-2" /> : <Chip className="text-xs">{t("No price")}</Chip>)}
+                      {store && !it.checked && (it.line_total !== null ? <Money value={it.line_total} className="block text-sm text-ink-2" /> : <span className="block"><Chip className="text-xs">{t("No price")}</Chip></span>)}
                     </div>
+                    <div className="flex items-center gap-1 max-sm:ml-auto">
                     <IconButton label={t("Remove one {{name}}", { name: it.name })} className="size-11" disabled={it.quantity <= 1} onClick={() => void act(() => patchItem(l.id, it.id, { quantity: it.quantity - 1 }))}><Minus size={16} /></IconButton>
                     <span className="tnum min-w-8 text-center font-semibold">{it.quantity}</span>
                     <IconButton label={t("Add one {{name}}", { name: it.name })} className="size-11" onClick={() => void act(() => patchItem(l.id, it.id, { quantity: it.quantity + 1 }))}><Plus size={16} /></IconButton>
                     <IconButton label={t("Remove {{name}}", { name: it.name })} className="size-11" onClick={() => void act(() => removeItem(l.id, it.id))}><X size={18} /></IconButton>
+                    </div>
                   </li>
                 ))}
               </ul>
             </section>
           ))}
+          {canStock && <Button variant="secondary" className="mt-3 w-full" onClick={() => void moveToStock()}><Package size={18} aria-hidden />{t("Put checked items in stock")}</Button>}
         </div>
         <aside className="order-first grid content-start gap-3 md:order-none">
           <Card>
@@ -285,6 +297,8 @@ export function ShopMode() {
   const [price, setPrice] = useState("");
   const [priceError, setPriceError] = useState("");
   const [error, setError] = useState("");
+  const [finishing, setFinishing] = useState(false);
+  const toast = useToast();
 
   if (list.isPending) return <Loading />;
   if (list.isError) return <div role="alert" className="rounded-card bg-clay-soft p-4 font-semibold">{t("We couldn't load this list")}</div>;
@@ -300,6 +314,20 @@ export function ShopMode() {
       await qc.invalidateQueries({ queryKey: listKey(l.id) });
     } catch (e) {
       setError(errorText(e));
+    }
+  }
+  /** Fin des courses : ce qui est dans le panier rejoint le stock, puis retour à la liste (il reste ce qui n'a pas été pris). */
+  async function finish() {
+    setError("");
+    setFinishing(true);
+    try {
+      const { moved } = await checkedToStock(l.id);
+      await Promise.all([qc.invalidateQueries({ queryKey: listKey(l.id) }), qc.invalidateQueries({ queryKey: listsKey }), qc.invalidateQueries({ queryKey: stockKey })]);
+      if (moved) toast(moved === 1 ? t("1 product added to stock") : t("{{n}} products added to stock", { n: moved }));
+      nav(`/lists/${l.id}`);
+    } catch (e) {
+      setError(errorText(e));
+      setFinishing(false);
     }
   }
   async function savePrice(e: FormEvent) {
@@ -336,7 +364,8 @@ export function ShopMode() {
             {g.items.map((it) => (
               <li key={it.id} className={cx("flex min-h-16 items-center gap-2 rounded-card border border-line bg-surface px-2 transition", it.checked && "opacity-60")}>
                 <Checkbox checked={it.checked} onChange={(v) => void toggle(it, v)} label={it.name} />
-                <button className="flex-1 py-3 text-left" onClick={() => { setEditing(it); setPrice(""); setPriceError(""); }}>
+                <ProductThumb src={it.image_url} size={56} />
+                <button className="min-w-0 flex-1 py-3 text-left" onClick={() => { setEditing(it); setPrice(""); setPriceError(""); }}>
                   <span className={cx("block text-lg font-semibold", it.checked && "line-through")}>{it.name}</span>
                   <span className="text-sm text-ink-2">{it.quantity}{it.unit_price_here !== null ? ` · ${money(it.unit_price_here)}` : ""}{it.pack_quantity && it.unit ? ` · ${qtyLabel(it.pack_quantity, it.unit)}` : ""}</span>
                 </button>
@@ -346,7 +375,7 @@ export function ShopMode() {
         </section>
       ))}
       <div className="pb-safe fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface/95 p-3 backdrop-blur">
-        <div className="mx-auto flex max-w-5xl gap-3"><LinkButton variant="spark" to="/scan" className="flex-1"><Barcode size={20} aria-hidden />{t("Scan")}</LinkButton><LinkButton className="flex-1" to="/receipts/scan">{t("Finish & scan receipt")}</LinkButton></div>
+        <div className="mx-auto flex max-w-5xl gap-3"><LinkButton variant="spark" to="/scan" className="flex-1"><Barcode size={20} aria-hidden />{t("Scan")}</LinkButton><Button className="flex-1" disabled={finishing} onClick={() => void finish()}>{t("Finish shopping")}</Button></div>
       </div>
 
       <Sheet open={!!editing} onClose={() => setEditing(null)} title={t("Update the price")}>

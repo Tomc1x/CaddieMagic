@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
+import { useDebounced } from "@/lib/useDebounced";
 import { Barcode, Globe, MagnifyingGlass } from "@phosphor-icons/react";
 import { Button, Card, Chip, EmptyState, LinkButton, NutriScore, PageHeader, ProductPic, Segmented, Skeleton } from "@/components/ui";
 import { MIN_ONLINE_QUERY, lookupBarcode, productKey, searchOnline, useProductSearch } from "@/lib/catalog";
@@ -10,16 +11,6 @@ import { qtyLabel } from "@/lib/format";
 import { SOURCE_NAMES } from "@/pages/product-page";
 
 const BARCODE_LIKE = /^\d{8,14}$/;
-
-/** Valeur qui ne change qu'après `ms` sans nouvelle frappe : évite une requête par lettre. */
-function useDebounced<T>(value: T, ms = 300) {
-  const [v, setV] = useState(value);
-  useEffect(() => {
-    const id = window.setTimeout(() => setV(value), ms);
-    return () => window.clearTimeout(id);
-  }, [value, ms]);
-  return v;
-}
 
 export function SearchPage() {
   const { t } = useTranslation();

@@ -56,6 +56,13 @@ export function ProductPic({ emoji, size = 64 }: { emoji: string; size?: number 
   );
 }
 
+/** Photo du produit, ou la vignette par défaut si elle manque ou ne charge pas (réseau faible en magasin). */
+export function ProductThumb({ src, size = 48, emoji = "🛒" }: { src?: string; size?: number; emoji?: string }) {
+  const [failed, setFailed] = useState("");
+  if (!src || failed === src) return <ProductPic emoji={emoji} size={size} />;
+  return <img src={src} alt="" loading="lazy" onError={() => setFailed(src)} className="shrink-0 rounded-galet bg-clay-soft object-cover" style={{ width: size, height: size }} />;
+}
+
 /* ───────── Champs ───────── */
 export function Field({ label, hint, error, className, ...p }: ComponentProps<"input"> & { label: string; hint?: string; error?: string }) {
   const id = useId();

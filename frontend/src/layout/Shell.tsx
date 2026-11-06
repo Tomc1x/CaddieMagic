@@ -3,7 +3,7 @@ import { NavLink, Outlet, useLocation, Link } from "react-router-dom";
 import { motion } from "motion/react";
 import { useTranslation } from "react-i18next";
 import { House, ListChecks, Barcode, Package, DotsThreeOutline, Storefront, CookingPot, CalendarBlank, Receipt, ChartLineUp, Bell, GearSix, Sparkle, WifiSlash, MagnifyingGlass } from "@phosphor-icons/react";
-import { cx, ToastProvider } from "@/components/ui";
+import { cx } from "@/components/ui";
 
 export const moreLinks = [
   { to: "/stores", icon: Storefront, label: "Stores" },
@@ -47,7 +47,7 @@ export function Shell() {
     { to: "/more", icon: DotsThreeOutline, label: t("More") },
   ];
   return (
-    <ToastProvider>
+    <>
       <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[70] focus:rounded-lg focus:bg-ink focus:px-3 focus:py-2 focus:text-paper">{t("Skip to content")}</a>
 
       {/* Barre latérale (ordinateur) */}
@@ -89,11 +89,11 @@ export function Shell() {
           </NavLink>
         ))}
       </nav>
-    </ToastProvider>
+    </>
   );
 }
 
 /** Mise en page sans barre de navigation (connexion, scan, courses en magasin…). */
 export function Bare() {
-  return <ToastProvider><main id="main" className="mx-auto min-h-dvh max-w-5xl px-4 py-6 md:px-8"><Outlet /></main></ToastProvider>;
+  return <main id="main" className="mx-auto min-h-dvh max-w-5xl px-4 py-6 md:px-8"><Outlet /></main>;
 }
