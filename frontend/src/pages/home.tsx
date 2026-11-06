@@ -5,12 +5,9 @@ import { Button, Card, Chip, LinkButton, ProductThumb, Row, SectionTitle, Skelet
 import { moreLinks } from "@/layout/Shell";
 import { useUser } from "@/lib/auth";
 import { useStores } from "@/lib/catalog";
-import { longDate, shortDate } from "@/lib/format";
+import { longDate, shortDate, todayIso } from "@/lib/format";
 import { useLists } from "@/lib/shopping";
 import { useStock } from "@/lib/stock";
-
-/** Date du jour sur le fuseau de l'appareil (et non en UTC, décalé en début de nuit). */
-const today = () => new Date().toLocaleDateString("en-CA");
 
 export function Home() {
   const { t } = useTranslation();
@@ -29,7 +26,7 @@ export function Home() {
   return (
     <div className="grid gap-6">
       <header>
-        <p className="text-ink-2">{longDate(today())}</p>
+        <p className="text-ink-2">{longDate(todayIso())}</p>
         <h1 className="text-4xl md:text-5xl">{t("Hello, {{name}}", { name: (user.name || user.email.split("@")[0]).trim().split(/\s+/)[0] })} <span aria-hidden>👋</span></h1>
       </header>
 
