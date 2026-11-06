@@ -5,6 +5,7 @@ import type { Unit } from "@/lib/format";
 export type ListSummary = { id: number; name: string; store_id: number | null; archived: boolean; item_count: number; checked_count: number; updated_at: string };
 export type ListItem = {
   id: number; product_id: number | null; name: string; brand: string; quantity: number; unit: Unit | null; pack_quantity: number | null; image_url: string;
+  food_id?: number | null; needed_amount?: number | null; needed_unit?: Unit | null; needed_note?: string; leftover_amount?: number | null; leftover_unit?: Unit | null; uncertain?: boolean;
   checked: boolean; aisle: string | null; aisle_position: number | null; unit_price_here: number | null; line_total: number | null;
 };
 export type Estimate = { total: number; priced: number; estimated: number; external: number; unknown: number; count: number };

@@ -32,6 +32,8 @@ export type Product = {
   confidence: number;
   prices_by_store: StorePrice[];
   cheapest_store_id: number | null;
+  food?: { id: number; name: string } | null;
+  food_certain?: boolean;
 };
 
 export type ProductListItem = Pick<Product, "id" | "barcode" | "name" | "brand" | "quantity" | "unit" | "nutri_score" | "image_url" | "source">;

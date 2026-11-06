@@ -600,7 +600,9 @@ def generate(request, data: GenerateIn):
     for n in week_needs(data.start):
         product = Product.objects.filter(id=n.product_id).first() if n.product_id else None
         amount = n.missing or n.amount
-        added += add_need(lst, name=n.name, food=n.food, product=product, amount=amount, note=n.note, fallback=n.quantity, user=request.user)
+        added += add_need(
+            lst, name=n.name, food=n.food, product=product, amount=amount, note=n.note, fallback=n.quantity, user=request.user
+        )
     lst.save(update_fields=["updated_at"])
     return Status(201, GenerateOut(list_id=lst.id, name=lst.name, added=added))
 

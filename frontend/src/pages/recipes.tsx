@@ -4,10 +4,11 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { CalendarPlus, Check, Clock, CookingPot, DownloadSimple, Fire, PencilSimple, Plus, Trash, Users, WarningCircle, X } from "@phosphor-icons/react";
 import { ChooseListSheet } from "@/components/ChooseList";
+import { MissingSheet, type Choices } from "@/components/MissingSheet";
 import { Button, Card, Chip, EmptyState, Field, IconButton, LinkButton, PageHeader, ProductThumb, Row, SectionTitle, Segmented, Sheet, Skeleton, Switch, cx, useToast } from "@/components/ui";
 import { ApiError } from "@/lib/api";
 import { useErrorText } from "@/lib/errors";
-import { amount, todayIso } from "@/lib/format";
+import { amount, amountLabel, todayIso } from "@/lib/format";
 import { addUtensil, cookRecipe, createRecipe, deleteRecipe, deleteUtensil, importRecipe, recipesKey, recipeToList, setUtensil, updateRecipe, useOnlineRecipes, useRecipe, useRecipes, useUtensils, utensilsKey, type Recipe, type RecipeInput } from "@/lib/recipes";
 import { listKey, listsKey } from "@/lib/shopping";
 import { parseQuantity, stockKey } from "@/lib/stock";
@@ -108,6 +109,8 @@ export function RecipeDetail() {
   const errorText = useErrorText();
   const [people, setPeople] = useState<number | undefined>();
   const recipe = useRecipe(id, people);
+  const [choosing, setChoosing] = useState(false);
+  const [choices, setChoices] = useState<Choices>([]);
   const [listing, setListing] = useState(false);
   const [removing, setRemoving] = useState(false);
   const [error, setError] = useState("");
@@ -124,7 +127,7 @@ export function RecipeDetail() {
   async function toList(listId: number) {
     setError("");
     try {
-      const res = await recipeToList(r.id, { list_id: listId, people: portions });
+      const res = await recipeToList(r.id, { list_id: listId, people: portions, choices });
       await Promise.all([qc.invalidateQueries({ queryKey: listsKey }), qc.invalidateQueries({ queryKey: listKey(listId) })]);
       setListing(false);
       toast(res.added === 1 ? t("1 item added to {{name}}", { name: res.list_name }) : t("{{n}} items added to {{name}}", { n: res.added, name: res.list_name }));
@@ -168,13 +171,19 @@ export function RecipeDetail() {
         {r.ingredients.map((i) => (
           <Row key={i.name}>
             <span aria-hidden className={cx("grid size-7 place-items-center rounded-full", i.have ? "bg-sage-soft text-sage" : "bg-clay-soft text-up")}>{i.have ? <Check size={16} weight="bold" /> : <X size={16} weight="bold" />}</span>
-            <div className="min-w-0 flex-1"><span className="font-medium">{i.name}</span>{!i.have && <span className="ml-2 text-sm text-up">{t("Missing")}</span>}</div>
+            <div className="min-w-0 flex-1">
+              <span className="font-medium">{i.name}</span>
+              {i.staple && <span className="ml-2 text-sm text-ink-2">{t("Staple")}</span>}
+              {!i.have && <span className="ml-2 text-sm text-up">{i.missing_amount != null && i.missing_unit ? t("{{amount}} missing", { amount: amountLabel(i.missing_amount, i.missing_unit) }) : t("Missing")}</span>}
+              {i.uncertain && <span className="ml-2 text-xs text-ink-2">{t("To check")}</span>}
+              {!!i.substitutes?.length && <span className="block text-sm text-ink-2">{t("At home instead: {{names}}", { names: i.substitutes.join(", ") })}</span>}
+            </div>
             {i.quantity !== null && <span className="tnum text-ink-2">{[amount(i.quantity), i.unit].filter(Boolean).join(" ")}</span>}
           </Row>
         ))}
       </Card>
       <div className="mt-4 flex flex-wrap gap-3">
-        <Button disabled={!missing.length} onClick={() => setListing(true)}><Plus size={18} aria-hidden />{t("Add {{n}} missing to list", { n: missing.length })}</Button>
+        <Button disabled={!missing.length} onClick={() => setChoosing(true)}><Plus size={18} aria-hidden />{t("Add {{n}} missing to list", { n: missing.length })}</Button>
         <LinkButton variant="secondary" to={`/planner/${todayIso()}/evening?recipe=${r.id}`}><CalendarPlus size={18} aria-hidden />{t("Plan this meal")}</LinkButton>
         <Button variant="spark" onClick={() => void cooked()}>{t("I cooked it")}</Button>
       </div>
@@ -188,6 +197,7 @@ export function RecipeDetail() {
         <LinkButton variant="ghost" to={`/recipes/${r.id}/edit`}><PencilSimple size={18} aria-hidden />{t("Edit")}</LinkButton>
         <Button variant="ghost" onClick={() => setRemoving(true)}><Trash size={18} aria-hidden />{t("Delete")}</Button>
       </div>
+      <MissingSheet recipeId={r.id} people={portions} open={choosing} onClose={() => setChoosing(false)} onDone={(c) => { setChoices(c); setChoosing(false); setListing(true); }} />
       <ChooseListSheet open={listing} onClose={() => setListing(false)} onChoose={(l) => toList(l.id)} />
       <Sheet open={removing} onClose={() => setRemoving(false)} title={t("Delete {{name}}?", { name: r.name })}>
         <div className="flex flex-wrap gap-3">

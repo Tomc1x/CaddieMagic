@@ -70,9 +70,11 @@ def guess(text: str) -> tuple[Food | None, bool]:
     key = normalize(text)
     if not key:
         return None, False
-    exact = Food.objects.filter(Q(key=key) | Q(search__contains=f"|{key}|") | Q(search__contains=f"|{singular(key)}|")).first()
-    if exact:
-        return exact, True
+    # Le mot exact d'abord : « pâtes » est un autre aliment que « pâte ».
+    for term in dict.fromkeys((key, singular(key))):
+        exact = Food.objects.filter(Q(key=term) | Q(search__contains=f"|{term}|")).first()
+        if exact:
+            return exact, True
     ranked = _ranked(text)
     if ranked and ranked[0][0] >= CERTAIN:
         return ranked[0][1], True

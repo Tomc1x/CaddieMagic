@@ -227,6 +227,7 @@ function IntegrationsForm({ data }: { data: IntegrationData }) {
       <Card className="py-1">{data.product_sources.map((o, i) => <Row key={o}><span className="tnum w-6 text-ink-2">{i + 1}</span><span className="flex-1 font-semibold">{SOURCE_NAMES[o] ?? o}</span><Chip tone="sage">{t("Free")}</Chip></Row>)}</Card>
       <SectionTitle>{t("Recipe sources")}</SectionTitle>
       <Card className="py-1">{data.recipe_sources.map((o) => <Row key={o}><span className="flex-1 font-semibold">{SOURCE_NAMES[o] ?? o}</span><Chip tone="sage">{t("Free")}</Chip></Row>)}</Card>
+      <p className="mt-3 text-sm text-ink-2">{t("Contains data from Open Food Facts, available under the Open Database License.")} <a className="tap font-semibold text-clay" href="https://world.openfoodfacts.org">Open Food Facts</a> · <a className="tap font-semibold text-clay" href="https://opendatacommons.org/licenses/odbl/1-0/">ODbL</a></p>
       <p className="mt-3 flex items-center gap-2 text-sm text-ink-2"><Bell size={16} aria-hidden />{data.llm ? t("Language model: {{name}}", { name: data.llm }) : t("No language model: everything works without one.")}</p>
     </div>
   );

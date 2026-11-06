@@ -152,6 +152,24 @@ describe("Détail d'une liste", () => {
     expect(container.querySelector("img")).toHaveAttribute("src", "https://example.com/milk.jpg");
   });
 
+  it("montre la quantité nécessaire d'un aliment sans marque", async () => {
+    base({ "GET /api/lists/1": { body: detail({ items: [item({ product_id: null, name: "Beurre", needed_amount: 500, needed_unit: "g" })] }) } });
+    renderApp("/lists/1");
+    expect(await screen.findByText("500 g")).toBeInTheDocument();
+  });
+
+  it("dit ce qu'il restera, et ce qui est à vérifier", async () => {
+    base({ "GET /api/lists/1": { body: detail({ items: [item({ name: "Président", needed_amount: 300, needed_unit: "g", leftover_amount: 200, leftover_unit: "g", uncertain: true })] }) } });
+    renderApp("/lists/1");
+    expect(await screen.findByText("300 g · 200 g will remain · To check")).toBeInTheDocument();
+  });
+
+  it("garde le texte de la recette quand il ne se mesure pas", async () => {
+    base({ "GET /api/lists/1": { body: detail({ items: [item({ product_id: null, name: "Ail", needed_note: "8 cloves chopped" })] }) } });
+    renderApp("/lists/1");
+    expect(await screen.findByText("8 cloves chopped")).toBeInTheDocument();
+  });
+
   it("signale les articles sans prix", async () => {
     base();
     renderApp("/lists/1");
@@ -264,6 +282,12 @@ describe("Mode courses en magasin", () => {
     expect(img).toHaveAttribute("src", "https://example.com/milk.jpg");
     fireEvent.error(img);
     expect(container.querySelector("img")).toBeNull();
+  });
+
+  it("dit clairement combien prendre en magasin", async () => {
+    base({ "GET /api/lists/1": { body: detail({ items: [item({ name: "Président", quantity: 2, needed_amount: 500, needed_unit: "g" })] }) } });
+    renderApp("/lists/1/shop");
+    expect(await screen.findByText("Take 2 × Président")).toBeInTheDocument();
   });
 
   it("explique qu'il faut choisir un magasin pour mettre à jour un prix", async () => {

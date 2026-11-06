@@ -7,6 +7,10 @@ $env:DJANGO_DEBUG = "true"
 
 Write-Host "1/3 Migrations de la base..." -ForegroundColor Cyan
 & "$root\backend\.venv\Scripts\python.exe" "$root\backend\manage.py" migrate
+# Aliments d'Open Food Facts : une seule fois, sans bloquer le démarrage si le réseau manque.
+$ErrorActionPreference = "Continue"
+& "$root\backend\.venv\Scripts\python.exe" "$root\backend\manage.py" import_foods --if-empty
+$ErrorActionPreference = "Stop"
 
 Write-Host "2/3 Serveur Django sur http://127.0.0.1:8000" -ForegroundColor Cyan
 Start-Process -FilePath "$root\backend\.venv\Scripts\python.exe" -ArgumentList "manage.py", "runserver", "127.0.0.1:8000" -WorkingDirectory "$root\backend"

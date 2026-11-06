@@ -64,6 +64,11 @@ class TestPlurals:
         f = food("Tomate", aliases=["tomato"])
         assert services.guess(text) == (f, True)
 
+    def test_the_exact_word_wins_over_its_singular(self):
+        food("Pâte")
+        pasta = food("Pâtes alimentaires", aliases=["pâtes"])
+        assert services.guess("Pâtes") == (pasta, True)
+
     def test_the_oe_ligature_is_kept(self):
         f = food("Œuf")
         assert services.guess("Oeufs") == (f, True) and services.guess("œuf") == (f, True)

@@ -13,6 +13,8 @@ export const monthLabel = (key: string, style: "short" | "long") =>
 export const todayIso = () => new Date().toLocaleDateString("en-CA");
 export const addDays = (iso: string, days: number) => new Date(Date.parse(iso) + days * 86_400_000).toISOString().slice(0, 10);
 export const weekdayLabel = (iso: string) => new Intl.DateTimeFormat(loc(), { weekday: "short", day: "numeric", timeZone: "UTC" }).format(new Date(iso));
+/** Quantité en unité de base, lisible : 1500 g → « 1.5 kg ». */
+export const amountLabel = (value: number, unit: Unit) => qtyLabel(Math.round(value * 10) / 10, unit);
 export const shortDate = (iso: string) => new Intl.DateTimeFormat(loc(), { day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(iso));
 export const longDate = (iso: string) => new Intl.DateTimeFormat(loc(), { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" }).format(new Date(iso));
 

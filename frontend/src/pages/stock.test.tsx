@@ -45,6 +45,16 @@ describe("Stock du foyer", () => {
     expect(screen.getByText("2 products at home")).toBeInTheDocument();
   });
 
+  it("regroupe par aliment, toutes marques confondues", async () => {
+    signedInServer({ "GET /api/stock": { body: [line()] }, "GET /api/stock/foods": { body: [{ food_id: 1, name: "Beurre", total_amount: 1500, total_unit: "g", product_count: 2, min_amount: 2000, low: true }] } });
+    renderApp("/stock");
+    await userEvent.click(await screen.findByRole("radio", { name: "By food" }));
+    const link = await screen.findByRole("link", { name: /Beurre/ });
+    expect(link).toHaveAttribute("href", "/foods/1");
+    expect(link).toHaveTextContent("1.5 kg");
+    expect(link).toHaveTextContent("Low");
+  });
+
   it("ajuste la quantité d'un geste, et bloque le moins à zéro", async () => {
     const s = signedInServer({ "GET /api/stock": { body: [line(), line({ id: 2, name: "Empty", quantity: 0 })] }, "POST /api/stock/1/adjust": ({ body }) => ({ body: line({ quantity: 2 + body.delta }) }) });
     renderApp("/stock");
