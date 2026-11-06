@@ -5,6 +5,7 @@ from apps.accounts.api import router as accounts_router
 from apps.accounts.services import ServiceError
 from apps.assistant.api import router as assistant_router
 from apps.catalog.api import router as catalog_router
+from apps.foods.api import router as foods_router
 from apps.inventory.api import router as inventory_router
 from apps.receipts.api import router as receipts_router
 from apps.recipes.api import router as recipes_router
@@ -34,6 +35,7 @@ def health(request):
 
 
 api.add_router("", accounts_router)
+api.add_router("", foods_router)
 api.add_router("", stores_router)
 api.add_router("", catalog_router)
 api.add_router("", shopping_router)

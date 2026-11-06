@@ -25,6 +25,7 @@ class ListItem(models.Model):
 
     list = models.ForeignKey(ShoppingList, on_delete=models.CASCADE, related_name="items")
     product = models.ForeignKey("catalog.Product", null=True, blank=True, on_delete=models.SET_NULL, related_name="list_items")
+    food = models.ForeignKey("foods.Food", null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
     label = models.CharField(max_length=200, blank=True)
     quantity = models.DecimalField(max_digits=8, decimal_places=3, default=1)  # nombre de conditionnements (2 × 1 L)
     checked = models.BooleanField(default=False)

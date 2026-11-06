@@ -8,6 +8,7 @@ from ninja.errors import HttpError
 
 from apps.accounts.models import Household
 from apps.catalog.models import Product
+from apps.foods import services as foods
 from apps.inventory.models import Reason, StockMovement
 from apps.shopping.models import ListItem, ShoppingList
 
@@ -263,6 +264,7 @@ def _save(r: Recipe, data: RecipeIn) -> None:
             quantity=Decimal(str(i.quantity)) if i.quantity is not None else None,
             unit=i.unit.strip(),
             product_id=i.product_id if i.product_id and Product.objects.filter(id=i.product_id).exists() else None,
+            food=foods.food_for(i.name),
         )
     r.utensils.set([_utensil(n) for n in data.utensils if n.strip()])
 
@@ -362,7 +364,9 @@ def import_recipe(request, data: ImportIn):
         external_id=d.external_id,
     )
     for i in d.ingredients:
-        RecipeIngredient.objects.create(recipe=r, name=i.name[:120], quantity=i.quantity, unit=i.unit[:20])
+        RecipeIngredient.objects.create(
+            recipe=r, name=i.name[:120], quantity=i.quantity, unit=i.unit[:20], food=foods.food_for(i.name[:120])
+        )
     return Status(201, _detail(_get(r.id)))
 
 

@@ -1,0 +1,27 @@
+from django.db import models
+from django.utils import translation
+
+
+class Food(models.Model):
+    """Un aliment (« Beurre »), entre l'ingrédient d'une recette et les produits précis (« Président 250 g »)."""
+
+    name = models.CharField(max_length=120)
+    name_en = models.CharField(max_length=120, blank=True)
+    key = models.CharField(max_length=120, unique=True)  # nom normalisé : pas deux aliments de même nom
+    aliases = models.JSONField(default=list, blank=True)
+    search = models.TextField(default="|", blank=True)  # tous les noms normalisés : |beurre|butter|
+    taxonomy_id = models.CharField(max_length=160, null=True, blank=True, unique=True)  # en:butter (Open Food Facts)
+    parent = models.ForeignKey("self", null=True, blank=True, on_delete=models.SET_NULL, related_name="children")
+    staple = models.BooleanField(default=False)  # basique : toujours à la maison, jamais demandé en courses
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["name"]
+
+    def __str__(self) -> str:
+        return self.name
+
+    @property
+    def label(self) -> str:
+        english = (translation.get_language() or "en").startswith("en")
+        return self.name_en if english and self.name_en else self.name

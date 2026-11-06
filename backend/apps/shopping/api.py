@@ -6,6 +6,7 @@ from ninja.errors import HttpError
 
 from apps.catalog import openprices
 from apps.catalog.models import Product
+from apps.foods import services as foods
 from apps.stores.geo import distance_km
 from apps.stores.models import ProductAisle, Store
 
@@ -215,7 +216,7 @@ def add_item(request, list_id: int, data: ItemIn):
         else:
             item = ListItem.objects.create(list=lst, product=product, label=product.name, quantity=qty, added_by=request.user)
     else:
-        item = ListItem.objects.create(list=lst, label=label, quantity=qty, added_by=request.user)
+        item = ListItem.objects.create(list=lst, label=label, food=foods.guess(label)[0], quantity=qty, added_by=request.user)
     lst.save(update_fields=["updated_at"])
     return Status(201, _item_out(item))
 

@@ -46,6 +46,7 @@ class RecipeIngredient(models.Model):
     quantity = models.DecimalField(max_digits=9, decimal_places=3, null=True, blank=True)  # pour `recipe.servings` personnes
     unit = models.CharField(max_length=20, blank=True)
     product = models.ForeignKey("catalog.Product", null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    food = models.ForeignKey("foods.Food", null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
 
     class Meta:
         ordering = ["id"]
