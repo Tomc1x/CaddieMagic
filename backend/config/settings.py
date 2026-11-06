@@ -8,7 +8,10 @@ import os
 from pathlib import Path
 from urllib.parse import unquote, urlparse
 
+from . import envfile
+
 BASE_DIR = Path(__file__).resolve().parent.parent
+envfile.load(BASE_DIR / ".env")  # facultatif : l'environnement réel garde la priorité
 
 
 def env(name: str, default: str | None = None) -> str | None:
@@ -162,6 +165,13 @@ PRODUCT_PROVIDERS = env_list("PRODUCT_PROVIDERS", "openfoodfacts,openproductsfac
 LLM_PROVIDER = env("LLM_PROVIDER", "")
 OLLAMA_URL = env("OLLAMA_URL", "http://localhost:11434")
 OLLAMA_MODEL = env("OLLAMA_MODEL", "llama3.2")
+# Fournisseur compatible OpenAI (OVHcloud AI Endpoints par défaut), utilisé si LLM_API_KEY est renseignée.
+LLM_API_URL = env("LLM_API_URL", "https://oai.endpoints.kepler.ai.cloud.ovh.net/v1")
+LLM_API_KEY = env("LLM_API_KEY", "")
+LLM_MODEL = env("LLM_MODEL", "gpt-oss-20b")
+LLM_REASONING_EFFORT = env("LLM_REASONING_EFFORT", "low")
+LLM_PRICE_INPUT = float(env("LLM_PRICE_INPUT", "0.04") or 0)
+LLM_PRICE_OUTPUT = float(env("LLM_PRICE_OUTPUT", "0.15") or 0)
 
 # Sources de recettes en ligne (gratuites, sans clé). Vide : recettes personnelles seulement.
 RECIPE_PROVIDERS = env_list("RECIPE_PROVIDERS", "themealdb")

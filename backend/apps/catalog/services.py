@@ -41,6 +41,7 @@ def _save(data: ProductData, user) -> Product:
             "name": data.name, "brand": data.brand, "quantity": data.quantity, "unit": data.unit, "kcal": data.kcal,
             "fat": data.fat, "sugars": data.sugars, "protein": data.protein, "salt": data.salt, "nutri_score": data.nutri_score,
             "allergens": data.allergens, "image_url": data.image_url, "source": data.source, "confidence": data.confidence,
+            "ready_meal": data.ready_meal, "made_in": data.made_in,
             "created_by": user if getattr(user, "is_authenticated", False) else None,
         },
     )  # fmt: skip

@@ -62,3 +62,13 @@ elle l'explique et propose de saisir le ticket à la main.
 `python manage.py import_foods` importe les aliments de la taxonomie d'Open Food Facts (licence ODbL), puis rattache
 les produits, ingrédients et articles de liste. La commande se relance sans risque : elle conserve vos choix.
 Sans import, l'application crée les aliments au fil de l'eau, sans traduction anglais-français.
+
+## Recettes et IA
+
+- `python manage.py import_recipes` copie le catalogue TheMealDB en local, sans IA. La commande se relance sans risque.
+- `python manage.py enrich_recipes --limit 20` traduit et étiquette les recettes avec le modèle configuré dans `backend/.env`
+  (`LLM_API_KEY`). Le résultat reste en base : une recette traitée n'est jamais renvoyée au modèle. La commande affiche le coût
+  réel et s'arrête au premier refus de la clé.
+- Sans clé, tout fonctionne : les recettes restent en anglais et leurs étiquettes viennent de règles simples.
+
+Pour OVHcloud, la clé se génère dans l'espace Public Cloud, rubrique AI Endpoints, onglet des clés d'API.

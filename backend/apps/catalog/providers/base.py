@@ -33,6 +33,8 @@ class ProductData:
     allergens: list[str] = field(default_factory=list)
     image_url: str = ""
     confidence: float = 0.8
+    ready_meal: bool = False
+    made_in: str = ""
     quantity_known: bool = True  # False : la source ne donne pas la quantité (valeur de repli, à vérifier)
 
 

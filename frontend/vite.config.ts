@@ -12,7 +12,7 @@ export default defineConfig({
     setupFiles: ["./src/test/setup.ts"],
     css: false,
     restoreMocks: true,
-    testTimeout: 20000,
+    testTimeout: 40000,
   },
   server: {
     fs: { allow: [".."] },

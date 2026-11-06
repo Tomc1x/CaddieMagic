@@ -329,8 +329,8 @@ class TestPlanner:
 class TestHabits:
     def test_defaults_then_save(self, member):
         b = member.get_json("/habits").json()
-        assert b == {"meals_home": {"morning": True, "noon": True, "evening": True}, "shopping_days": [], "portions": 1.0}
-        new = {"meals_home": {"morning": True, "noon": False, "evening": True}, "shopping_days": ["Sat"], "portions": 1.5}
+        assert b == {"meals_home": {"morning": True, "noon": True, "evening": True}, "shopping_days": [], "portions": 1.0, "country": "France", "kcal_target": 2000}
+        new = {"meals_home": {"morning": True, "noon": False, "evening": True}, "shopping_days": ["Sat"], "portions": 1.5, "country": "Belgique", "kcal_target": 1800}
         assert member.put_json("/habits", new).json() == new
         assert member.get_json("/habits").json() == new
 

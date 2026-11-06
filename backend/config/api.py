@@ -9,6 +9,7 @@ from apps.foods.api import router as foods_router
 from apps.inventory.api import router as inventory_router
 from apps.receipts.api import router as receipts_router
 from apps.recipes.api import router as recipes_router
+from apps.recipes.menus_api import router as menus_router
 from apps.shopping.api import router as shopping_router
 from apps.stores.api import router as stores_router
 
@@ -41,5 +42,6 @@ api.add_router("", catalog_router)
 api.add_router("", shopping_router)
 api.add_router("", inventory_router)
 api.add_router("", receipts_router)
+api.add_router("", menus_router)
 api.add_router("", recipes_router)
 api.add_router("", assistant_router)

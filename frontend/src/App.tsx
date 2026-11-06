@@ -36,6 +36,8 @@ const RecipeDetail = page(() => import("@/pages/recipes"), "RecipeDetail");
 const RecipeForm = page(() => import("@/pages/recipes"), "RecipeForm");
 const Recipes = page(() => import("@/pages/recipes"), "Recipes");
 const Foods = page(() => import("@/pages/foods"), "Foods");
+const Menus = page(() => import("@/pages/menus"), "Menus");
+const TastePage = page(() => import("@/pages/menus"), "TastePage");
 const FoodPage = page(() => import("@/pages/foods"), "FoodPage");
 const Utensils = page(() => import("@/pages/recipes"), "Utensils");
 const Habits = page(() => import("@/pages/planner"), "Habits");
@@ -100,6 +102,8 @@ export function App() {
                 <Route path="/lists/:id/receipt" element={<ScanReceipt />} />
                 <Route path="/receipts/:id" element={<ReceiptReview />} />
                 <Route path="/spending" element={<Spending />} />
+                <Route path="/menus" element={<Menus />} />
+                <Route path="/taste" element={<TastePage />} />
                 <Route path="/foods" element={<Foods />} />
                 <Route path="/foods/:id" element={<FoodPage />} />
                 <Route path="/recipes" element={<Recipes />} />

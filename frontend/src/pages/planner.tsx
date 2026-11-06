@@ -4,7 +4,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { CaretLeft, CaretRight, Plus, Recycle, ShoppingCartSimple, Trash } from "@phosphor-icons/react";
 import { ChooseListSheet } from "@/components/ChooseList";
-import { Button, Card, Chip, Field, IconButton, PageHeader, ProductThumb, Row, Segmented, Select, Skeleton, Switch, cx, useToast } from "@/components/ui";
+import { Button, Card, Chip, Field, IconButton, LinkButton, PageHeader, ProductThumb, Row, Segmented, Select, Skeleton, Switch, cx, useToast } from "@/components/ui";
 import { useErrorText } from "@/lib/errors";
 import { addDays, longDate, shortDate, todayIso, weekdayLabel } from "@/lib/format";
 import { generateList, habitsKey, plannerKey, removeMeal, saveHabits, setMeal, useHabits, useLeftovers, useRecipes, useWeek, type Habits as HabitsData, type MealName, type Slot } from "@/lib/recipes";
@@ -38,6 +38,10 @@ export function Planner() {
   const w = week.data;
   const find = (d: string, m: MealName) => w.slots.find((s) => s.day === d && s.meal === m);
   const shown = (s: Slot) => s.name;
+  const dayKcal = (d: string) => {
+    const day = w.kcal_by_day?.[d];
+    return day?.kcal ? <span className="ml-auto block font-body text-xs font-normal text-ink-2">{day.unknown ? `≈ ${day.kcal} kcal +` : `≈ ${day.kcal} kcal`}</span> : null;
+  };
 
   async function generate(listId: number | null, name: string, open: boolean) {
     setError("");
@@ -57,16 +61,18 @@ export function Planner() {
     <div>
       <PageHeader title={t("Meal planner")} subtitle={`${shortDate(w.days[0])} – ${shortDate(w.days[6])}`}
         actions={<>
+          <LinkButton to="/menus" variant="secondary">{t("Prepare menus")}</LinkButton>
           <IconButton label={t("Previous week")} className="size-11 border border-line" onClick={() => setStart(addDays(w.start, -7))}><CaretLeft size={18} /></IconButton>
           <IconButton label={t("Next week")} className="size-11 border border-line" onClick={() => setStart(addDays(w.start, 7))}><CaretRight size={18} /></IconButton>
           <Button onClick={() => setChoosing(true)}><ShoppingCartSimple size={18} aria-hidden />{t("Generate shopping list")}</Button>
         </>} />
       {error && <div className="mb-3"><Alert text={error} /></div>}
+      {w.kcal_target && <p className="mb-3 text-sm text-ink-2">{t("Guideline: {{kcal}} kcal per day", { kcal: w.kcal_target })}</p>}
       {/* Téléphone : une carte par jour, repas empilés (pas de tableau à faire défiler) */}
       <div className="grid gap-3 md:hidden">
         {w.days.map((d) => (
           <section key={d} aria-label={weekdayLabel(d)} className={cx("rounded-card border bg-surface p-3 shadow-soft", d === today ? "border-clay" : "border-line")}>
-            <h2 className="mb-1 flex items-center gap-2 font-heading text-lg">{weekdayLabel(d)}{d === today && <Chip tone="clay" className="text-xs">{t("Today")}</Chip>}</h2>
+            <h2 className="mb-1 flex items-center gap-2 font-heading text-lg">{weekdayLabel(d)}{d === today && <Chip tone="clay" className="text-xs">{t("Today")}</Chip>}{dayKcal(d)}</h2>
             {meals.map((m) => {
               const s = find(d, m);
               return (
@@ -88,7 +94,7 @@ export function Planner() {
       <div className="hidden overflow-x-auto pb-2 md:block">
         <table className="w-full min-w-[44rem] border-separate border-spacing-2 text-left">
           <caption className="sr-only">{t("Weekly meal plan")}</caption>
-          <thead><tr><th className="w-20" />{w.days.map((d) => <th key={d} scope="col" className={cx("rounded-field py-2 text-center font-heading text-base", d === today && "bg-clay-soft")}>{weekdayLabel(d)}</th>)}</tr></thead>
+          <thead><tr><th className="w-20" />{w.days.map((d) => <th key={d} scope="col" className={cx("rounded-field py-2 text-center font-heading text-base", d === today && "bg-clay-soft")}>{weekdayLabel(d)}{dayKcal(d)}</th>)}</tr></thead>
           <tbody>
             {meals.map((m) => (
               <tr key={m}><th scope="row" className="text-sm font-semibold text-ink-2">{t(mealLabel[m])}</th>
@@ -221,6 +227,9 @@ function HabitsForm({ initial }: { initial: HabitsData }) {
   const [home, setHome] = useState(initial.meals_home);
   const [days, setDays] = useState(initial.shopping_days);
   const [portions, setPortions] = useState(String(initial.portions));
+  const [country, setCountry] = useState(initial.country ?? "France");
+  const [kcal, setKcal] = useState(String(initial.kcal_target ?? 2000));
+  const [kcalError, setKcalError] = useState("");
   const [portionError, setPortionError] = useState("");
   const [error, setError] = useState("");
   const all = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
@@ -229,9 +238,12 @@ function HabitsForm({ initial }: { initial: HabitsData }) {
     const n = Number(portions.trim().replace(",", "."));
     if (!portions.trim() || Number.isNaN(n) || n <= 0 || n > 10) return setPortionError(t("Enter a number above 0"));
     setPortionError("");
+    const target = Number(kcal.trim());
+    if (!Number.isInteger(target) || target < 500 || target > 10000) return setKcalError(t("Enter a number from 500 to 10000"));
+    setKcalError("");
     setError("");
     try {
-      await saveHabits({ meals_home: home, shopping_days: days, portions: n });
+      await saveHabits({ meals_home: home, shopping_days: days, portions: n, country: country.trim() || "France", kcal_target: target });
       await qc.invalidateQueries({ queryKey: habitsKey });
       toast(t("Habits saved"));
     } catch (e) {
@@ -252,6 +264,8 @@ function HabitsForm({ initial }: { initial: HabitsData }) {
         <div className="flex flex-wrap gap-2">{all.map((d) => { const on = days.includes(d); return (
           <button key={d} type="button" aria-pressed={on} onClick={() => setDays(on ? days.filter((x) => x !== d) : [...days, d])} className={cx("min-h-11 min-w-14 rounded-full border-2 px-3 font-semibold transition active:scale-95", on ? "border-clay bg-clay-soft" : "border-line bg-surface")}>{t(d)}</button>); })}</div>
         <Field label={t("Average portions per person")} inputMode="decimal" value={portions} onChange={(e) => setPortions(e.target.value)} error={portionError} />
+        <Field label={t("Calorie guideline per person per day")} inputMode="numeric" hint={t("A simple guide, to adjust as you like.")} value={kcal} onChange={(e) => setKcal(e.target.value)} error={kcalError} />
+        <Field label={t("Your country")} hint={t("Ready-made dishes are only tolerated when made here.")} value={country} onChange={(e) => setCountry(e.target.value)} />
       </Card>
       <div className="mt-4 flex justify-end"><Button onClick={() => void save()}>{t("Save")}</Button></div>
     </div>

@@ -74,6 +74,8 @@ class ProductOut(Schema):
     cheapest_store_id: int | None = None
     food: FoodRef | None = None
     food_certain: bool = False
+    ready_meal: bool = False
+    made_in: str = ""
 
 
 class ProductListItem(Schema):
@@ -133,7 +135,7 @@ def _out(p: Product) -> ProductOut:
         kcal=_f(p.kcal), fat=_f(p.fat), sugars=_f(p.sugars), protein=_f(p.protein), salt=_f(p.salt),
         nutri_score=p.nutri_score, allergens=p.allergens, image_url=p.image_url, source=p.source, confidence=p.confidence,
         prices_by_store=rows, cheapest_store_id=cheapest, food=FoodRef(id=p.food_id, name=p.food.label) if p.food_id else None,
-        food_certain=p.food_certain,
+        food_certain=p.food_certain, ready_meal=p.ready_meal, made_in=p.made_in,
     )  # fmt: skip
 
 
@@ -247,6 +249,19 @@ def update(request, product_id: int, data: ProductIn):
         setattr(p, k, v)
     p.confidence = 1.0  # corrigé par un humain du foyer ; la source d'origine reste visible
     p.save()
+    return _out(p)
+
+
+class QualityIn(Schema):
+    ready_meal: bool
+    made_in: str = Field("", max_length=120)
+
+
+@router.put("/products/{product_id}/quality", response=ProductOut)
+def update_quality(request, product_id: int, data: QualityIn):
+    p = _get(product_id)
+    p.ready_meal, p.made_in = data.ready_meal, data.made_in.strip()
+    p.save(update_fields=["ready_meal", "made_in"])
     return _out(p)
 
 

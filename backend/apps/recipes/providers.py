@@ -32,6 +32,8 @@ class RecipeData:
     external_id: str
     name: str
     image_url: str = ""
+    category: str = ""
+    area: str = ""
     servings: int = 4
     minutes: int | None = None
     steps: list[str] = field(default_factory=list)
@@ -60,6 +62,8 @@ def parse_meal(meal: dict) -> RecipeData:
         external_id=str(meal["idMeal"]),
         name=meal["strMeal"],
         image_url=meal.get("strMealThumb") or "",
+        category=meal.get("strCategory") or "",
+        area=meal.get("strArea") or "",
         steps=steps,
         ingredients=ingredients,
     )
@@ -83,6 +87,19 @@ class TheMealDb:
 
     def search(self, query: str) -> list[RecipeData]:
         return [parse_meal(m) for m in self._meals("search.php", {"s": query})[:20]]
+
+    def catalog_ids(self) -> list[str]:
+        ids: list[str] = []
+        for row in self._meals_list("categories.php", "categories"):
+            for meal in self._meals("filter.php", {"c": row["strCategory"]}):
+                ids.append(str(meal["idMeal"]))
+        return list(dict.fromkeys(ids))
+
+    def _meals_list(self, path: str, key: str) -> list[dict]:
+        try:
+            return self.client.get(f"{self.BASE}/{path}", headers={"User-Agent": USER_AGENT}).json().get(key) or []
+        except (httpx.HTTPError, ValueError) as e:
+            raise RecipeProviderError(f"themealdb: {e}") from e
 
     def get(self, external_id: str) -> RecipeData | None:
         meals = self._meals("lookup.php", {"i": external_id})

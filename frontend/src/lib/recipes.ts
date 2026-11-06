@@ -14,9 +14,9 @@ export type OnlineRecipe = { source: string; external_id: string; name: string; 
 export type Utensil = { id: number; name: string; owned: boolean };
 export type MealName = "morning" | "noon" | "evening";
 export type Slot = { day: string; meal: MealName; recipe_id: number | null; name: string; image_url: string; people: number; leftovers: number; from_leftovers: boolean };
-export type Week = { start: string; days: string[]; slots: Slot[] };
+export type Week = { start: string; days: string[]; slots: Slot[]; kcal_target?: number; kcal_by_day?: Record<string, { kcal: number; unknown: number }> };
 export type Leftover = { day: string; meal: MealName; recipe_id: number; name: string; portions: number };
-export type Habits = { meals_home: Record<MealName, boolean>; shopping_days: string[]; portions: number };
+export type Habits = { meals_home: Record<MealName, boolean>; shopping_days: string[]; portions: number; country?: string; kcal_target?: number };
 
 export const recipesKey = ["recipes"] as const;
 export const plannerKey = ["planner"] as const;

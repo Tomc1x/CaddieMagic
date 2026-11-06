@@ -3,6 +3,7 @@ from decimal import Decimal
 from typing import Literal
 
 from django.db import transaction
+from django.db.models import Q
 from ninja import Field, Query, Router, Schema, Status
 from ninja.errors import HttpError
 
@@ -16,7 +17,7 @@ from apps.inventory.models import Reason, StockMovement
 from apps.shopping.models import ShoppingList
 from apps.shopping.needs import add_need
 
-from . import providers
+from . import enrich, providers
 from .models import Meal, MealSlot, Recipe, RecipeIngredient, Utensil
 from .services import Availability, _note, availability, fallback_quantity, load_stock, week_needs
 
@@ -200,10 +201,17 @@ class WeekQuery(Schema):
     start: date | None = None
 
 
+class DayKcal(Schema):
+    kcal: int
+    unknown: int  # repas dont on ignore les calories
+
+
 class WeekOut(Schema):
     start: str
     days: list[str]
     slots: list[SlotOut]
+    kcal_target: int
+    kcal_by_day: dict[str, DayKcal]
 
 
 class LeftoverQuery(Schema):
@@ -234,6 +242,8 @@ class HabitsIO(Schema):
     meals_home: dict[MealName, bool]
     shopping_days: list[str]
     portions: float = Field(gt=0, le=10)
+    country: str = Field("France", min_length=1, max_length=60)
+    kcal_target: int = Field(2000, ge=500, le=10000)
 
 
 # ───────── Aides ─────────
@@ -255,7 +265,7 @@ def _checks(r: Recipe, ratio: Decimal, stock) -> list[tuple[RecipeIngredient, Av
 def _summary_fields(r: Recipe, checks) -> dict:
     return {
         "id": r.id,
-        "name": r.name,
+        "name": r.label,
         "servings": r.servings,
         "minutes": r.minutes,
         "kcal": r.kcal,
@@ -281,10 +291,10 @@ def _detail(r: Recipe, people: int | None = None) -> RecipeOut:
     return RecipeOut(
         **_summary_fields(r, checks),
         people=people or r.servings,
-        steps=r.steps,
+        steps=r.steps_label,
         ingredients=[
             IngredientOut(
-                name=i.name,
+                name=i.food.label if i.food_id else i.name,
                 quantity=float((i.quantity * ratio).quantize(Decimal("0.01"))) if i.quantity is not None else None,
                 unit=i.unit,
                 product_id=i.product_id,
@@ -307,6 +317,7 @@ def _save(r: Recipe, data: RecipeIn) -> None:
         raise HttpError(422, "A name is required.")
     r.name, r.servings, r.minutes, r.kcal, r.image_url = name, data.servings, data.minutes, data.kcal, data.image_url
     r.steps = [s.strip() for s in data.steps if s.strip()]
+    r.protein = enrich.protein_of(r.category, [i.name for i in data.ingredients])
     r.save()
     r.ingredients.all().delete()
     for i in data.ingredients:
@@ -339,7 +350,7 @@ def list_recipes(request, params: Query[RecipeFilters]):
     stock = load_stock()
     rows = Recipe.objects.prefetch_related("ingredients", "utensils")
     if params.q.strip():
-        rows = rows.filter(name__icontains=params.q.strip())
+        rows = rows.filter(Q(name__icontains=params.q.strip()) | Q(name_fr__icontains=params.q.strip()))
     if params.quick:
         rows = rows.filter(minutes__lte=QUICK_MINUTES)
     out = [RecipeSummary(**_summary_fields(r, _checks(r, Decimal(1), stock))) for r in rows]
@@ -566,10 +577,20 @@ def _week(start: date) -> list[MealSlot]:
 def planner(request, params: Query[WeekQuery]):
     today = date.today()
     start = params.start or today - timedelta(days=today.weekday())
+    slots = _week(start)
+    by_day: dict[str, DayKcal] = {}
+    for slot in slots:
+        day = by_day.setdefault(slot.day.isoformat(), DayKcal(kcal=0, unknown=0))
+        if slot.recipe_id and slot.recipe.kcal:
+            day.kcal += slot.recipe.kcal
+        else:
+            day.unknown += 1
     return WeekOut(
         start=start.isoformat(),
         days=[(start + timedelta(days=i)).isoformat() for i in range(7)],
-        slots=[_slot_out(s) for s in _week(start)],
+        slots=[_slot_out(s) for s in slots],
+        kcal_target=(foods_habits() or {}).get("kcal_target") or 2000,
+        kcal_by_day=by_day,
     )
 
 
@@ -641,7 +662,18 @@ def remove_meal(request, day: date, meal: MealName):
 
 
 # ───────── Habitudes ─────────
-DEFAULT_HABITS = {"meals_home": {m.value: True for m in Meal}, "shopping_days": [], "portions": 1.0}
+def foods_habits() -> dict:
+    h = Household.get_solo()
+    return h.habits if h else {}
+
+
+DEFAULT_HABITS = {
+    "meals_home": {m.value: True for m in Meal},
+    "shopping_days": [],
+    "portions": 1.0,
+    "country": "France",
+    "kcal_target": 2000,
+}
 
 
 @router.get("/habits", response=HabitsIO)
