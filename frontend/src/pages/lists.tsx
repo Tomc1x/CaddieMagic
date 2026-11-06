@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { Archive, ArrowCounterClockwise, Barcode, Copy, MapPin, Minus, Package, Plus, ShoppingBag, Storefront, Trophy, Warning, X } from "@phosphor-icons/react";
-import { Button, Card, Checkbox, Chip, EmptyState, Field, IconButton, LinkButton, Money, PageHeader, Segmented, Sheet, Skeleton, cx, useToast } from "@/components/ui";
+import { Button, Card, Checkbox, Chip, EmptyState, Field, IconButton, LinkButton, Money, PageHeader, ProductThumb, Segmented, Sheet, Skeleton, cx, useToast } from "@/components/ui";
 import { GoButton } from "@/components/GoButton";
 import { addPrice, useStores } from "@/lib/catalog";
 import { ApiError } from "@/lib/api";
@@ -162,16 +162,19 @@ export function ListDetailPage() {
               <h2 className="mb-1 mt-4 font-body text-xs font-semibold uppercase tracking-widest text-ink-2">{g.aisle}</h2>
               <ul>
                 {g.items.map((it) => (
-                  <li key={it.id} className="flex min-h-14 items-center gap-1 border-b border-dashed border-line py-1">
+                  <li key={it.id} className="flex min-h-14 flex-wrap items-center gap-x-2 gap-y-1 border-b border-dashed border-line py-1">
                     <Checkbox checked={it.checked} onChange={(v) => void act(() => patchItem(l.id, it.id, { checked: v }))} label={it.name} />
-                    <div className="min-w-0 flex-1">
+                    <ProductThumb src={it.image_url} size={44} />
+                    <div className="min-w-0 flex-1 max-sm:basis-[calc(100%-7rem)]">
                       {it.product_id ? <Link to={`/products/${it.product_id}`} className={cx("tap font-medium", it.checked && "text-ink-2 line-through")}>{it.name}</Link> : <span className={cx("tap font-medium", it.checked && "text-ink-2 line-through")}>{it.name}</span>}
-                      {store && !it.checked && (it.line_total !== null ? <Money value={it.line_total} className="block text-sm text-ink-2" /> : <Chip className="text-xs">{t("No price")}</Chip>)}
+                      {store && !it.checked && (it.line_total !== null ? <Money value={it.line_total} className="block text-sm text-ink-2" /> : <span className="block"><Chip className="text-xs">{t("No price")}</Chip></span>)}
                     </div>
+                    <div className="flex items-center gap-1 max-sm:ml-auto">
                     <IconButton label={t("Remove one {{name}}", { name: it.name })} className="size-11" disabled={it.quantity <= 1} onClick={() => void act(() => patchItem(l.id, it.id, { quantity: it.quantity - 1 }))}><Minus size={16} /></IconButton>
                     <span className="tnum min-w-8 text-center font-semibold">{it.quantity}</span>
                     <IconButton label={t("Add one {{name}}", { name: it.name })} className="size-11" onClick={() => void act(() => patchItem(l.id, it.id, { quantity: it.quantity + 1 }))}><Plus size={16} /></IconButton>
                     <IconButton label={t("Remove {{name}}", { name: it.name })} className="size-11" onClick={() => void act(() => removeItem(l.id, it.id))}><X size={18} /></IconButton>
+                    </div>
                   </li>
                 ))}
               </ul>
@@ -361,7 +364,8 @@ export function ShopMode() {
             {g.items.map((it) => (
               <li key={it.id} className={cx("flex min-h-16 items-center gap-2 rounded-card border border-line bg-surface px-2 transition", it.checked && "opacity-60")}>
                 <Checkbox checked={it.checked} onChange={(v) => void toggle(it, v)} label={it.name} />
-                <button className="flex-1 py-3 text-left" onClick={() => { setEditing(it); setPrice(""); setPriceError(""); }}>
+                <ProductThumb src={it.image_url} size={56} />
+                <button className="min-w-0 flex-1 py-3 text-left" onClick={() => { setEditing(it); setPrice(""); setPriceError(""); }}>
                   <span className={cx("block text-lg font-semibold", it.checked && "line-through")}>{it.name}</span>
                   <span className="text-sm text-ink-2">{it.quantity}{it.unit_price_here !== null ? ` · ${money(it.unit_price_here)}` : ""}{it.pack_quantity && it.unit ? ` · ${qtyLabel(it.pack_quantity, it.unit)}` : ""}</span>
                 </button>

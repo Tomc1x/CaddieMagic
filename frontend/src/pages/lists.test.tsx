@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { signedInServer, store } from "@/test/server";
@@ -145,6 +145,13 @@ describe("Détail d'une liste", () => {
     expect(screen.queryByRole("button", { name: "Put checked items in stock" })).not.toBeInTheDocument();
   });
 
+  it("montre la photo du produit pour le reconnaître", async () => {
+    base({ "GET /api/lists/1": { body: detail({ items: [item({ image_url: "https://example.com/milk.jpg" })] }) } });
+    const { container } = renderApp("/lists/1");
+    await screen.findByRole("checkbox", { name: "Semi-skimmed milk" });
+    expect(container.querySelector("img")).toHaveAttribute("src", "https://example.com/milk.jpg");
+  });
+
   it("signale les articles sans prix", async () => {
     base();
     renderApp("/lists/1");
@@ -256,6 +263,16 @@ describe("Mode courses en magasin", () => {
     await userEvent.click(await screen.findByRole("button", { name: "Finish shopping" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("List not found.");
     expect(screen.getByTestId("location")).toHaveTextContent("/lists/1/shop");
+  });
+
+  it("montre la photo du produit en magasin, et une vignette si elle ne charge pas", async () => {
+    base({ "GET /api/lists/1": { body: detail({ items: [item({ image_url: "https://example.com/milk.jpg" })] }) } });
+    const { container } = renderApp("/lists/1/shop");
+    await screen.findByRole("checkbox", { name: "Semi-skimmed milk" });
+    const img = container.querySelector("img")!;
+    expect(img).toHaveAttribute("src", "https://example.com/milk.jpg");
+    fireEvent.error(img);
+    expect(container.querySelector("img")).toBeNull();
   });
 
   it("explique qu'il faut choisir un magasin pour mettre à jour un prix", async () => {

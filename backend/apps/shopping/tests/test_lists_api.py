@@ -89,6 +89,14 @@ class TestItems:
             r.status_code == 201 and r.json()["name"] == "Dish sponges" and r.json()["product_id"] is None and r.json()["quantity"] == 1.0
         )
 
+    def test_items_carry_the_product_photo(self, member, shop):
+        p = product("Yogurt", image_url="https://example.com/y.jpg")
+        member.post_json(f"/lists/{shop.id}/items", {"product_id": p.id})
+        member.post_json(f"/lists/{shop.id}/items", {"label": "Sponges"})
+        by = {i["name"]: i for i in member.get_json(f"/lists/{shop.id}").json()["items"]}
+        assert by["Yogurt"]["image_url"] == "https://example.com/y.jpg"
+        assert by["Sponges"]["image_url"] == ""
+
     def test_adding_the_same_product_again_increases_the_quantity(self, member, shop):
         p = product()
         member.post_json(f"/lists/{shop.id}/items", {"product_id": p.id, "quantity": 1})

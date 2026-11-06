@@ -51,6 +51,7 @@ class ItemOut(Schema):
     quantity: float
     unit: str | None = None  # unité du conditionnement du produit (kg, L…)
     pack_quantity: float | None = None
+    image_url: str = ""
     checked: bool
     aisle: str | None = None
     aisle_position: int | None = None
@@ -117,7 +118,8 @@ def _item_out(it: ListItem, aisles: dict[int, tuple[str, int]] | None = None, he
     unit_price = (here or {}).get(it.product_id) if it.product_id else None
     return ItemOut(
         id=it.id, product_id=it.product_id, name=it.name, brand=p.brand if p else "", quantity=float(it.quantity),
-        unit=p.unit if p else None, pack_quantity=float(p.quantity) if p else None, checked=it.checked,
+        unit=p.unit if p else None, pack_quantity=float(p.quantity) if p else None, image_url=p.image_url if p else "",
+        checked=it.checked,
         aisle=aisle[0] if aisle else None, aisle_position=aisle[1] if aisle else None,
         unit_price_here=float(unit_price) if unit_price is not None else None,
         line_total=float(unit_price * it.quantity) if unit_price is not None else None,
