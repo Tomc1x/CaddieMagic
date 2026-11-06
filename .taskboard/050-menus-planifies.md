@@ -23,7 +23,8 @@ Un formulaire choisit la période. L'application propose des plats aimés et éq
 - Mois : à essayer avec une liste de fond et une liste de frais par semaine.
 - Préférences : like/dislike sur des plats, profil établi à partir de leurs tags.
 - Équilibre : repères simples et suivi calorique.
-- Qualité : pas de produit déjà préparé (nouilles instantanées, pâtes carbonara en pot), pas de fast-food.
+- Qualité : les plats faits maison sont permis, y compris pizza ou burger. Les plats déjà prêts sont évités dans tous les cas (nouilles instantanées, pâtes carbonara en pot).
+- Exception : un plat prêt fabriqué dans le pays du foyer peut être toléré, jamais un plat importé. Le pays dépend de l'instance (France ici, autre chose en Belgique).
 - Budget : proposer de définir un budget, et aussi de proposer le moins cher.
 - IA : traduction et étiquetage des recettes, résultats enregistrés pour ne jamais rappeler le modèle. Pour l'instant réservée au propriétaire de l'instance ; l'option IA pour les autres foyers viendra plus tard.
 
