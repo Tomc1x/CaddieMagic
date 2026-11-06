@@ -24,6 +24,7 @@ Ajouter une notion d'aliment (« Beurre ») entre les recettes et les produits p
 - Option retenue : une couche « aliment », et non des produits parents.
 - Quand un ingrédient manque, on choisit parmi les produits déjà pris, même épuisés.
 - Une liste peut garder un aliment sans marque. Le scan en magasin ajoute alors le produit et remplace l'aliment.
+- Si un paquet ne couvre pas le besoin, l'aliment disparaît quand même : la ligne passe au nombre de paquets nécessaire et l'interface dit clairement d'en prendre autant.
 - Pas d'équivalence : le lait entier ne remplace pas le demi-écrémé.
 - Les quantités nécessaires sont importantes, dans les recettes et dans les courses.
 - Les 9 aspects étudiés sont retenus : stock regroupé, choix en rayon, ticket, prix entre marques, rayons, fusion des doublons, basiques, substituts, conversions.
