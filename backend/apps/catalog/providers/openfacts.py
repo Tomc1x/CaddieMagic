@@ -10,9 +10,18 @@ from .base import TIMEOUT_SECONDS, USER_AGENT, ProductData, ProviderError
 FIELDS = ",".join(
     [
         "product_name", "generic_name", "brands", "quantity", "product_quantity", "product_quantity_unit",
-        "nutriscore_grade", "allergens_tags", "image_front_url", "completeness", "nutriments",
+        "nutriscore_grade", "allergens_tags", "image_front_url", "completeness", "nutriments", "categories_tags",
+        "manufacturing_places_tags",
     ]
 )  # fmt: skip
+
+
+READY_MEAL_TAGS = {"en:meals", "en:prepared-meals", "en:instant-noodles", "en:instant-noodle-soups", "en:meals-with-pasta"}
+READY_MEAL_WORDS = ("ready-made", "instant-noodle", "ready-meal", "prepared-meal")
+
+
+def ready_meal_from(tags: list[str]) -> bool:
+    return any(t in READY_MEAL_TAGS or any(w in t for w in READY_MEAL_WORDS) for t in tags)
 
 
 def _dec(value) -> Decimal | None:
@@ -99,4 +108,6 @@ class OpenFactsProvider:
             protein=_dec(n.get("proteins_100g")), salt=_dec(n.get("salt_100g")),
             nutri_score=grade if grade in "ABCDE" and len(grade) == 1 else "",
             allergens=allergens, image_url=image, source=self.name, confidence=confidence, quantity_known=known,
+            ready_meal=ready_meal_from(p.get("categories_tags") or []),
+            made_in=", ".join(p.get("manufacturing_places_tags") or [])[:120],
         )  # fmt: skip

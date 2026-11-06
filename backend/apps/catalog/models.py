@@ -42,6 +42,8 @@ class Product(models.Model):
     allergens = models.JSONField(default=list, blank=True)
     image_url = models.URLField(max_length=500, blank=True)
     source = models.CharField(max_length=40, default="manual")  # openfoodfacts, upcitemdb, manual…
+    ready_meal = models.BooleanField(default=False)  # plat tout prêt : évité, sauf fabriqué dans le pays du foyer
+    made_in = models.CharField(max_length=120, blank=True)  # lieu de fabrication, s'il est connu
     food = models.ForeignKey("foods.Food", null=True, blank=True, on_delete=models.SET_NULL, related_name="products")
     food_certain = models.BooleanField(default=False)  # sinon, on demandera à l'utilisateur
     confidence = models.FloatField(default=1.0)  # 1.0 = saisi ou corrigé par l'utilisateur

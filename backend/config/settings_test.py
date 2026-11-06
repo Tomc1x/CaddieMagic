@@ -4,6 +4,9 @@ import os
 
 os.environ.setdefault("DJANGO_DEBUG", "true")
 os.environ["DATABASE_URL"] = "sqlite:///:memory:"
+# Une vraie clé dans backend/.env ne doit jamais influencer les tests, ni être utilisée par eux.
+os.environ["LLM_PROVIDER"] = ""
+os.environ["LLM_API_KEY"] = ""
 
 from .settings import *  # noqa: E402,F401,F403
 from .settings import MIDDLEWARE  # noqa: E402

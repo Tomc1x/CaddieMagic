@@ -1,5 +1,7 @@
+from django.conf import settings
 from django.db import models
 from django.db.models import Q
+from django.utils import translation
 
 
 class Utensil(models.Model):
@@ -26,6 +28,16 @@ class Recipe(models.Model):
     image_url = models.URLField(max_length=500, blank=True)
     source = models.CharField(max_length=40, default="manual")
     external_id = models.CharField(max_length=60, blank=True)
+    category = models.CharField(max_length=40, blank=True)
+    area = models.CharField(max_length=60, blank=True)
+    meal_type = models.CharField(max_length=10, default="main")  # main, side, starter, dessert, breakfast, drink
+    protein = models.CharField(max_length=12, default="vegetarian")  # red_meat, poultry, fish, legume, egg, vegetarian
+    fast_food = models.BooleanField(default=False)
+    kcal_estimated = models.BooleanField(default=False)  # calories estimées, pas mesurées
+    name_fr = models.CharField(max_length=200, blank=True)
+    steps_fr = models.JSONField(default=list, blank=True)
+    enriched_model = models.CharField(max_length=60, blank=True)  # enregistré : le modèle n'est jamais rappelé
+    enriched_at = models.DateTimeField(null=True, blank=True)
     utensils = models.ManyToManyField(Utensil, blank=True, related_name="recipes")
     created_at = models.DateTimeField(auto_now_add=True)
 
@@ -39,12 +51,25 @@ class Recipe(models.Model):
     def __str__(self) -> str:
         return self.name
 
+    @property
+    def french(self) -> bool:
+        return (translation.get_language() or "en").startswith("fr") and bool(self.name_fr)
+
+    @property
+    def label(self) -> str:
+        return self.name_fr if self.french else self.name
+
+    @property
+    def steps_label(self) -> list[str]:
+        return self.steps_fr if self.french else self.steps
+
 
 class RecipeIngredient(models.Model):
     recipe = models.ForeignKey(Recipe, on_delete=models.CASCADE, related_name="ingredients")
     name = models.CharField(max_length=120)
     quantity = models.DecimalField(max_digits=9, decimal_places=3, null=True, blank=True)  # pour `recipe.servings` personnes
     unit = models.CharField(max_length=20, blank=True)
+    raw_measure = models.CharField(max_length=60, blank=True)  # la mesure d'origine (« 1 cup »), avant conversion
     product = models.ForeignKey("catalog.Product", null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
     food = models.ForeignKey("foods.Food", null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
 
@@ -53,6 +78,21 @@ class RecipeIngredient(models.Model):
 
     def __str__(self) -> str:
         return self.name
+
+
+class RecipeVote(models.Model):
+    """J'aime ou je n'aime pas : les étiquettes des plats notés dessinent le profil du foyer."""
+
+    recipe = models.ForeignKey(Recipe, on_delete=models.CASCADE, related_name="votes")
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="+")
+    value = models.SmallIntegerField()  # 1 ou -1
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["recipe", "user"], name="one_vote_per_user_per_recipe")]
+
+    def __str__(self) -> str:
+        return f"{self.recipe}: {self.value}"
 
 
 class Meal(models.TextChoices):

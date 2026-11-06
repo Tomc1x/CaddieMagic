@@ -202,8 +202,11 @@ def purchases() -> dict[int, date]:
 
 def bought(food: Food) -> list[Product]:
     """Les produits de cet aliment déjà achetés, même épuisés, du plus récent au plus ancien."""
+    from apps.recipes.menus import acceptable, country
+
     known = purchases()
-    products = Product.objects.filter(Q(food=food) | Q(food__parent=food), id__in=known)
+    home = country()
+    products = [p for p in Product.objects.filter(Q(food=food) | Q(food__parent=food), id__in=known) if acceptable(p, home)]
     return sorted(products, key=lambda p: (known[p.id], p.id), reverse=True)
 
 
