@@ -83,6 +83,13 @@ class TestCompare:
         ReceiptAlias.objects.create(text="snickers", product=product("Snickers barre"))
         assert by_label(upload(member, world.lst).json())["SNICKERS 50G"]["state"] == "known"
 
+    def test_a_different_size_is_not_the_item_of_the_list(self, member, world, read):
+        small = product("Nutella", quantity=Decimal("400"), unit="g")
+        world.nutella.quantity, world.nutella.unit = Decimal("1"), "kg"
+        world.nutella.save()
+        line = by_label(upload(member, world.lst).json())["NUTELLA 400G"]
+        assert line["list_item_id"] is None and line["state"] == "known" and line["product"]["id"] == small.id
+
     def test_rejects_what_is_not_an_image(self, member, world, read):
         assert upload(member, world.lst, b"hello", "a.txt", "text/plain").status_code == 422
 

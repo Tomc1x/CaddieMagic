@@ -19,7 +19,7 @@ from apps.shopping.models import ListItem, ShoppingList
 from apps.stores.models import Store
 
 from . import models as m
-from .matching import CATALOG_THRESHOLD, LIST_THRESHOLD, normalize, pair_lines, similarity
+from .matching import CATALOG_THRESHOLD, LIST_THRESHOLD, normalize, pair_lines, similarity, size_fits
 from .ocr import OcrUnavailable, read_image
 from .parser import parse
 
@@ -205,7 +205,8 @@ def _known_product(label: str) -> Product | None:
     alias = m.ReceiptAlias.objects.select_related("product").filter(text=normalize(label)).first()
     if alias:
         return alias.product
-    best = max(Product.objects.all(), key=lambda p: similarity(label, p.name, p.brand), default=None)
+    same_size = [p for p in Product.objects.all() if size_fits(label, p)]
+    best = max(same_size, key=lambda p: similarity(label, p.name, p.brand), default=None)
     return best if best and similarity(label, best.name, best.brand) >= CATALOG_THRESHOLD else None
 
 
@@ -236,7 +237,7 @@ def _new_receipt(lst: ShoppingList, text: str, user) -> m.Receipt:
             m.ReceiptLine(receipt=r, raw=x.raw[:300], label=x.label[:200], quantity=x.quantity, price=x.price) for x in parsed.lines
         ]
         items = {i.id: i for i in lst.items.select_related("product")}
-        pairs = pair_lines([x.label for x in lines], _unused_items(r, set()))
+        pairs = pair_lines([x.label for x in lines], _unused_items(r, set()), fits=lambda label, cid: size_fits(label, items[cid].product))
         for index, line in enumerate(lines):
             _attach(line, items.get(pairs.get(index)))
             line.save()
@@ -318,8 +319,9 @@ def add_line(request, receipt_id: int, data: LineIn):
     )
     used = set(r.lines.exclude(list_item=None).values_list("list_item_id", flat=True))
     candidates = _unused_items(r, used)
-    pairs = pair_lines([line.label], candidates, LIST_THRESHOLD)
-    item = r.list.items.select_related("product").get(id=pairs[0]) if pairs else None
+    items = {i.id: i for i in r.list.items.select_related("product")} if r.list_id else {}
+    pairs = pair_lines([line.label], candidates, LIST_THRESHOLD, fits=lambda label, cid: size_fits(label, items[cid].product))
+    item = items[pairs[0]] if pairs else None
     _attach(line, item)
     line.save()
     return Status(201, _line_out(line))

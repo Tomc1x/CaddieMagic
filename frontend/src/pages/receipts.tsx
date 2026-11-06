@@ -104,7 +104,7 @@ function LineRow({ line, onEdit, children }: { line: ReceiptLine; onEdit?: () =>
   return (
     <li className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-dashed border-line py-2 last:border-0">
       <ProductThumb src={line.product?.image_url} size={44} emoji={line.product ? "🛒" : "🧾"} />
-      <div className="min-w-0 flex-1 basis-32">
+      <div className="min-w-0 flex-1 basis-0">
         <p className="truncate font-semibold">{line.label}</p>
         {(line.list_item_name ?? line.product?.name) && <p className="truncate text-sm text-ink-2">{line.list_item_name ?? line.product?.name}</p>}
       </div>
@@ -284,7 +284,7 @@ function Draft({ receipt: r }: { receipt: Receipt }) {
       {r.lines.length === 0 && <EmptyState emoji="🧾" title={t("No line could be read")} text={t("Add the lines by hand, or discard it and take a clearer photo.")} />}
 
       {toCheck.length > 0 && (
-        <Group title={t("On the receipt, not checked")} action={toCheck.length > 1 ? <Button variant="ghost" className={smallBtn} onClick={() => void act(() => Promise.all(toCheck.map((l) => updateLine(r.id, l.id, { decision: "accepted" }))))}>{t("Check all")}</Button> : undefined}>
+        <Group title={t("On the receipt, not checked")} action={toCheck.length > 1 ? <Button variant="ghost" className={cx(smallBtn, "shrink-0 whitespace-nowrap")} onClick={() => void act(() => Promise.all(toCheck.map((l) => updateLine(r.id, l.id, { decision: "accepted" }))))}>{t("Check all")}</Button> : undefined}>
           {toCheck.map((l) => <LineRow key={l.id} line={l} onEdit={() => setEditing(l)}><Button variant="secondary" className={smallBtn} aria-label={t("Check {{label}}", { label: l.label })} onClick={() => decide(l, "accepted")}><Check size={16} aria-hidden />{t("Check it")}</Button></LineRow>)}
         </Group>
       )}
