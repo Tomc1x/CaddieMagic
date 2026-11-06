@@ -1,11 +1,17 @@
 """Reconnaître l'aliment derrière un nom de produit, d'ingrédient ou d'article de liste."""
 
+from dataclasses import dataclass
+from datetime import date
+from decimal import Decimal
+
 from django.db import transaction
 from django.db.models import Q
 
 from apps.catalog.models import Product
 from apps.receipts.matching import normalize, similarity, tokens
 
+from . import measures
+from .measures import Amount
 from .models import Food
 
 CERTAIN = 0.8  # au-dessus : on rattache sans rien demander
@@ -114,6 +120,7 @@ def merge_foods(drop: Food, keep: Food) -> Food:
         model.objects.filter(food=drop).update(food=keep)
     Food.objects.filter(parent=drop).update(parent=keep)
     keep.aliases = list(dict.fromkeys([*keep.aliases, drop.name, *drop.aliases]))
+    keep.substitutes.add(*drop.substitutes.exclude(id=keep.id))
     drop_id = drop.id
     drop.delete()
     refresh_search(keep)
@@ -171,3 +178,71 @@ def merge_products(drop: Product, keep: Product) -> Product:
         keep.save(update_fields=["barcode"])
     drop.delete()
     return keep
+
+
+def purchases() -> dict[int, date]:
+    """Dernier achat connu par produit : entrées au stock et tickets validés."""
+    from apps.inventory.models import Reason, StockMovement
+    from apps.receipts.models import ReceiptLine, Status
+
+    last: dict[int, date] = {}
+    moves = StockMovement.objects.filter(reason__in=[Reason.ADDED, Reason.FROM_LIST, Reason.RECEIPT], delta__gt=0).values_list(
+        "item__product_id", "created_at"
+    )
+    for product_id, when in moves:
+        day = when.date()
+        last[product_id] = max(day, last.get(product_id, day))
+    lines = ReceiptLine.objects.filter(receipt__status=Status.CONFIRMED, product__isnull=False, decision="accepted")
+    for product_id, day in lines.values_list("product_id", "receipt__purchased_on"):
+        last[product_id] = max(day, last.get(product_id, day))
+    return last
+
+
+def bought(food: Food) -> list[Product]:
+    """Les produits de cet aliment déjà achetés, même épuisés, du plus récent au plus ancien."""
+    known = purchases()
+    products = Product.objects.filter(Q(food=food) | Q(food__parent=food), id__in=known)
+    return sorted(products, key=lambda p: (known[p.id], p.id), reverse=True)
+
+
+@dataclass
+class Level:
+    """Ce qu'il y a à la maison pour un aliment, toutes marques confondues."""
+
+    food: Food
+    amount: Amount | None
+    products: int
+    low: bool
+    to_buy: Amount | None  # de quoi revenir au seuil
+
+
+def _quantities() -> dict[int, tuple[dict[str, Decimal], set[int]]]:
+    from apps.inventory.models import StockItem
+
+    totals: dict[int, tuple[dict[str, Decimal], set[int]]] = {}
+    for item in StockItem.objects.filter(quantity__gt=0, product__food__isnull=False).select_related("product"):
+        size = measures.size_of(item.product)
+        if size is None:
+            continue
+        kinds, products = totals.setdefault(item.product.food_id, ({}, set()))
+        kinds[size.kind] = kinds.get(size.kind, Decimal(0)) + item.quantity * size.value
+        products.add(item.product_id)
+    return totals
+
+
+def levels() -> list[Level]:
+    totals = _quantities()
+    foods = Food.objects.filter(Q(id__in=totals) | Q(min_amount__isnull=False))
+    out = []
+    for food in foods:
+        kinds, products = totals.get(food.id, ({}, set()))
+        kind = food.min_kind or next(iter(kinds), "mass")
+        value = kinds.get(kind, Decimal(0))
+        low = food.min_amount is not None and value <= food.min_amount
+        short = food.min_amount - value if low and food.min_amount > value else food.min_amount if low else None
+        out.append(Level(food, Amount(kind, value), len(products), low, Amount(kind, short) if short else None))
+    return out
+
+
+def level_of(food: Food) -> Level:
+    return next((x for x in levels() if x.food.id == food.id), Level(food, None, 0, False, None))

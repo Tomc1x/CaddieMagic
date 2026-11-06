@@ -10,7 +10,7 @@ from apps.foods import services as foods
 from apps.stores.geo import distance_km
 from apps.stores.models import ProductAisle, Store
 
-from . import totals
+from . import needs, totals
 from .models import ListItem, ShoppingList
 
 router = Router(tags=["shopping"])
@@ -53,6 +53,13 @@ class ItemOut(Schema):
     unit: str | None = None  # unité du conditionnement du produit (kg, L…)
     pack_quantity: float | None = None
     image_url: str = ""
+    food_id: int | None = None
+    needed_amount: float | None = None
+    needed_unit: str | None = None
+    needed_note: str = ""
+    leftover_amount: float | None = None
+    leftover_unit: str | None = None
+    uncertain: bool = False
     checked: bool
     aisle: str | None = None
     aisle_position: int | None = None
@@ -113,18 +120,36 @@ def _list_out(lst: ShoppingList) -> ListOut:
     )  # fmt: skip
 
 
-def _item_out(it: ListItem, aisles: dict[int, tuple[str, int]] | None = None, here: dict[int, Decimal] | None = None) -> ItemOut:
+def _item_out(
+    it: ListItem, aisles: dict[int, tuple[str, int]] | None = None, here: dict[int, Decimal] | None = None, inherited: dict | None = None
+) -> ItemOut:
     p = it.product
     aisle = (aisles or {}).get(it.product_id) if it.product_id else None
+    aisle = aisle or (inherited or {}).get(it.food_id or (p.food_id if p else None))
     unit_price = (here or {}).get(it.product_id) if it.product_id else None
     return ItemOut(
-        id=it.id, product_id=it.product_id, name=it.name, brand=p.brand if p else "", quantity=float(it.quantity),
+        **_need_fields(it), id=it.id, product_id=it.product_id, name=it.name, brand=p.brand if p else "", quantity=float(it.quantity),
         unit=p.unit if p else None, pack_quantity=float(p.quantity) if p else None, image_url=p.image_url if p else "",
         checked=it.checked,
         aisle=aisle[0] if aisle else None, aisle_position=aisle[1] if aisle else None,
         unit_price_here=float(unit_price) if unit_price is not None else None,
         line_total=float(unit_price * it.quantity) if unit_price is not None else None,
     )  # fmt: skip
+
+
+def _need_fields(it: ListItem) -> dict:
+    needed = needs.needed_of(it)
+    packs = needs.packs_of(it) if it.product_id else None
+    leftover = packs.leftover if packs else None
+    return {
+        "food_id": it.food_id,
+        "needed_amount": float(needed.value) if needed else None,
+        "needed_unit": needed.unit if needed else None,
+        "needed_note": it.needed_note,
+        "leftover_amount": float(leftover.value) if leftover else None,
+        "leftover_unit": leftover.unit if leftover else None,
+        "uncertain": bool(packs and packs.uncertain),
+    }
 
 
 def _external(items, prices) -> dict[int, Decimal]:
@@ -137,6 +162,7 @@ def _external(items, prices) -> dict[int, Decimal]:
 def _detail(lst: ShoppingList) -> ListDetail:
     items = list(lst.items.select_related("product"))
     aisles: dict[int, tuple[str, int]] = {}
+    inherited: dict[int, tuple[str, int]] = {}
     here: dict[int, Decimal] = {}
     estimate = None
     if lst.store_id:
@@ -144,10 +170,14 @@ def _detail(lst: ShoppingList) -> ListDetail:
             store_id=lst.store_id, product_id__in=[i.product_id for i in items if i.product_id]
         ).select_related("aisle")
         aisles = {link.product_id: (link.aisle.name, link.aisle.position) for link in links}
+        foods = {i.food_id or (i.product.food_id if i.product_id else None) for i in items} - {None}
+        by_food = ProductAisle.objects.filter(store_id=lst.store_id, product__food_id__in=foods).select_related("aisle", "product")
+        inherited = {link.product.food_id: (link.aisle.name, link.aisle.position) for link in by_food}
         prices = totals.latest_prices({i.product_id for i in items if i.product_id})
         estimate = totals.estimate(items, lst.store_id, prices, _external(items, prices))
         here = {pid: p for (pid, sid), p in prices.items() if sid == lst.store_id}
-    out = sorted((_item_out(i, aisles, here) for i in items), key=lambda i: (i.aisle_position is None, i.aisle_position or 0, i.id))
+    rows = (_item_out(i, aisles, here, inherited) for i in items)
+    out = sorted(rows, key=lambda i: (i.aisle_position is None, i.aisle_position or 0, i.id))
     base = _list_out(lst)
     return ListDetail(**base.dict(), items=out, estimate=estimate)
 
@@ -238,6 +268,72 @@ def update_item(request, list_id: int, item_id: int, data: ItemPatch):
     it.save()
     it.list.save(update_fields=["updated_at"])
     return _item_out(it)
+
+
+class ReplaceIn(Schema):
+    product_id: int
+    quantity: float = Field(gt=0, lt=1000)
+
+
+@router.post("/lists/{list_id}/items/{item_id}/replace", response=ItemOut)
+@transaction.atomic
+def replace_item(request, list_id: int, item_id: int, data: ReplaceIn):
+    """Le scan remplace l'aliment sans marque par le produit pris en rayon."""
+    it = _item(list_id, item_id)
+    product = Product.objects.filter(id=data.product_id).first()
+    if product is None:
+        raise HttpError(404, "Product not found.")
+    qty = Decimal(str(round(data.quantity, 3)))
+    same = it.list.items.filter(product=product).exclude(id=it.id).first()
+    if same:
+        same.quantity += qty
+        same.save(update_fields=["quantity"])
+        it.delete()
+        it = same
+    else:
+        it.product, it.label, it.quantity = product, product.name, qty
+        it.save()
+    it.list.save(update_fields=["updated_at"])
+    return _item_out(it)
+
+
+class ListNeed(Schema):
+    list_id: int
+    list_name: str
+    item_id: int
+    item_name: str
+    needed_amount: float | None
+    needed_unit: str | None
+    packs: int
+    leftover_amount: float | None
+    leftover_unit: str | None
+    uncertain: bool
+
+
+@router.get("/products/{product_id}/list-needs", response=list[ListNeed])
+def list_needs(request, product_id: int):
+    """Les lignes sans marque que ce produit peut remplacer, et combien en prendre."""
+    product = Product.objects.select_related("food").filter(id=product_id).first()
+    if product is None:
+        raise HttpError(404, "Product not found.")
+    if not product.food_id:
+        return []
+    foods_ids = [product.food_id, *([product.food.parent_id] if product.food.parent_id else [])]
+    rows = ListItem.objects.select_related("list").filter(food_id__in=foods_ids, product__isnull=True, checked=False, list__archived=False)
+    out = []
+    for it in rows.order_by("-list__updated_at", "id"):
+        needed = needs.needed_of(it)
+        packs = needs.packs_of(it, product)
+        out.append(
+            ListNeed(
+                list_id=it.list_id, list_name=it.list.name, item_id=it.id, item_name=it.name,
+                needed_amount=float(needed.value) if needed else None, needed_unit=needed.unit if needed else None, packs=packs.count,
+                leftover_amount=float(packs.leftover.value) if packs.leftover else None,
+                leftover_unit=packs.leftover.unit if packs.leftover else None,
+                uncertain=packs.uncertain,
+            )
+        )  # fmt: skip
+    return out
 
 
 @router.delete("/lists/{list_id}/items/{item_id}", response={204: None})

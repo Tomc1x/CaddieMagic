@@ -11,6 +11,7 @@ from django.utils import timezone
 
 from apps.accounts.models import Household
 from apps.catalog.models import PriceReading
+from apps.foods import services as foods
 from apps.inventory.models import Reason, StockItem, StockMovement
 from apps.receipts.models import Receipt, Status
 from apps.recipes.services import week_needs
@@ -36,6 +37,9 @@ class Item:
     product_id: int | None
     quantity: Decimal
     reason: str  # low · runout · planner
+    food: object = None
+    amount: object = None
+    note: str = ""
 
 
 @dataclass
@@ -77,7 +81,10 @@ def _candidates(start: date) -> tuple[dict[str, Item], list[tuple[str, int]]]:
             soonest.append((s.product.name, left))
     for need in week_needs(start):
         key = f"p{need.product_id}" if need.product_id else need.name.lower()
-        items.setdefault(key, Item(need.name, need.product_id, need.quantity, "planner"))
+        items.setdefault(key, Item(need.name, need.product_id, need.quantity, "planner", need.food, need.missing or need.amount, need.note))
+    for level in foods.levels():
+        if level.low:
+            items.setdefault(f"f{level.food.id}", Item(level.food.label, None, Decimal(1), "low", level.food, level.to_buy))
     return items, soonest
 
 
@@ -85,7 +92,12 @@ def _not_listed(items: dict[str, Item]) -> list[Item]:
     open_items = ListItem.objects.filter(list__archived=False, checked=False)
     products = set(open_items.exclude(product=None).values_list("product_id", flat=True))
     labels = {x.lower() for x in open_items.filter(product=None).values_list("label", flat=True)}
-    return [i for i in items.values() if i.product_id not in products and i.name.lower() not in labels]
+    listed_foods = set(open_items.exclude(food=None).values_list("food_id", flat=True))
+    return [
+        i
+        for i in items.values()
+        if i.product_id not in products and i.name.lower() not in labels and not (i.food and i.food.id in listed_foods)
+    ]
 
 
 def _pick_store(s: Suggestion) -> None:
@@ -144,6 +156,7 @@ def alerts(prefs: dict[str, bool]) -> list[dict]:
             for s in stock
             if s.min_quantity > 0 and s.quantity <= s.min_quantity
         ]
+        out += [{"kind": "low", "name": x.food.label, "link": f"/foods/{x.food.id}"} for x in foods.levels() if x.low]
     if prefs["price"]:
         out += _price_alerts(today)
     if prefs["trip"]:

@@ -13,6 +13,9 @@ class Food(models.Model):
     taxonomy_id = models.CharField(max_length=160, null=True, blank=True, unique=True)  # en:butter (Open Food Facts)
     parent = models.ForeignKey("self", null=True, blank=True, on_delete=models.SET_NULL, related_name="children")
     staple = models.BooleanField(default=False)  # basique : toujours à la maison, jamais demandé en courses
+    min_amount = models.DecimalField(max_digits=10, decimal_places=3, null=True, blank=True)  # seuil d'alerte, en g, ml ou pièces
+    min_kind = models.CharField(max_length=6, blank=True)
+    substitutes = models.ManyToManyField("self", blank=True)  # déclarés à la main, jamais utilisés automatiquement
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
