@@ -22,6 +22,7 @@ class Household(models.Model):
     name = models.CharField(max_length=120, default="My household")
     people_count = models.PositiveSmallIntegerField(default=1)
     onboarded = models.BooleanField(default=False)  # l'admin a terminé le parcours de premier lancement
+    monthly_budget = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     def save(self, *args, **kwargs):

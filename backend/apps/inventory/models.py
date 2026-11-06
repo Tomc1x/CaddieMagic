@@ -29,6 +29,7 @@ class Reason(models.TextChoices):
     USED = "used", "Used"
     ADJUST = "adjust", "Adjusted"
     FROM_LIST = "from_list", "From a shopping list"
+    RECEIPT = "receipt", "From a receipt"
 
 
 class StockMovement(models.Model):

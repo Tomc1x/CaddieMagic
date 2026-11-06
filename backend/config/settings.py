@@ -52,6 +52,7 @@ INSTALLED_APPS = [
     "apps.catalog",
     "apps.shopping",
     "apps.inventory",
+    "apps.receipts",
 ]
 
 MIDDLEWARE = [
@@ -153,6 +154,13 @@ INVITATION_TTL_DAYS = int(env("INVITATION_TTL_DAYS", "7") or 7)
 
 # Sources de produits interrogées dans cet ordre (toutes gratuites, aucune clé requise).
 PRODUCT_PROVIDERS = env_list("PRODUCT_PROVIDERS", "openfoodfacts,openproductsfacts,upcitemdb")
+
+# Lecture des tickets : Tesseract en local par défaut. Le moteur doit être installé (langues fra et eng).
+OCR_PROVIDER = env("OCR_PROVIDER", "tesseract")
+TESSERACT_CMD = env("TESSERACT_CMD", "tesseract")
+TESSERACT_LANG = env("TESSERACT_LANG", "fra+eng")
+OCR_TIMEOUT_SECONDS = int(env("OCR_TIMEOUT_SECONDS", "60") or 60)
+RECEIPT_MAX_BYTES = int(env("RECEIPT_MAX_BYTES", str(12 * 1024 * 1024)) or 12 * 1024 * 1024)
 
 # E-mail (facultatif) : sans EMAIL_HOST, rien n'est envoyé et la réinitialisation passe par l'admin.
 EMAIL_HOST = env("EMAIL_HOST", "")
