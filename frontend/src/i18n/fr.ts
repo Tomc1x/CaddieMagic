@@ -698,4 +698,5 @@ export const fr: Record<string, string> = {
   "Your country": "Votre pays",
   "Ready-made dishes are only tolerated when made here.": "Les plats prêts ne sont tolérés que s'ils sont fabriqués ici.",
   "Guideline: {{kcal}} kcal per day": "Repère : {{kcal}} kcal par jour",
+  "Cost unknown: scan or enter a few prices.": "Coût inconnu : scannez ou saisissez quelques prix.",
 };

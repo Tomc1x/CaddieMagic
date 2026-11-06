@@ -98,6 +98,13 @@ describe("Préparer les menus", () => {
     expect(screen.getByText("To improve")).toBeInTheDocument();
   });
 
+  it("n'affiche pas un coût de zéro quand aucun prix n'est connu", async () => {
+    base({ "POST /api/menus/propose": { body: proposal({ priced_share: 0, slots: [slot({ cost: 0 }), slot({ meal: "evening", recipe_id: 2, name: "Dahl", cost: 0 })] }) } });
+    await go();
+    expect(screen.getByText("Cost unknown: scan or enter a few prices.")).toBeInTheDocument();
+    expect(screen.queryByText("€0.00")).not.toBeInTheDocument();
+  });
+
   it("remplace un plat, et recalcule le coût", async () => {
     base({ "POST /api/menus/alternatives": { body: [slot({ recipe_id: 9, name: "Sardines", cost: 2 })] } });
     await go();

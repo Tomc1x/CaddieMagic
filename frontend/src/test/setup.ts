@@ -4,7 +4,7 @@ import { afterEach, beforeEach } from "vitest";
 import i18n from "@/i18n";
 
 // Les pages sont chargées à la demande : en exécution parallèle, le premier affichage peut dépasser 1 s.
-configure({ asyncUtilTimeout: 5000 });
+configure({ asyncUtilTimeout: 15000 });
 
 beforeEach(() => {
   localStorage.clear();

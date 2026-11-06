@@ -195,8 +195,12 @@ function ProposalView({ proposal, mode, period, onAgain, pending }: { proposal: 
   return (
     <div className="mt-4 grid gap-4">
       <Card className="grid gap-2">
-        <div className="flex items-baseline justify-between gap-3"><span className="text-ink-2">{t("Estimated cost")}</span><span className="font-heading text-3xl font-semibold">≈ <Money value={total} /></span></div>
-        <p className="text-sm text-ink-2">{t("{{pct}}% of ingredients have a known price", { pct: Math.round(proposal.priced_share * 100) })}</p>
+        {proposal.priced_share > 0 ? (
+          <>
+            <div className="flex items-baseline justify-between gap-3"><span className="text-ink-2">{t("Estimated cost")}</span><span className="font-heading text-3xl font-semibold">≈ <Money value={total} /></span></div>
+            <p className="text-sm text-ink-2">{t("{{pct}}% of ingredients have a known price", { pct: Math.round(proposal.priced_share * 100) })}</p>
+          </>
+        ) : <p className="font-semibold">{t("Cost unknown: scan or enter a few prices.")}</p>}
         {over && <p className="flex items-start gap-2 text-sm font-semibold"><Warning size={18} className="mt-0.5 shrink-0 text-up" aria-hidden />{t("Above your budget of {{amount}}: the balance of the week comes first.", { amount: money(proposal.budget!) })}</p>}
         {proposal.kcal_per_day !== null && <p className="text-sm">{t("About {{kcal}} kcal per person per day on planned meals, for a guideline of {{target}}.", { kcal: proposal.kcal_per_day, target: proposal.kcal_target })}</p>}
         {proposal.balance.map((w, i) => (

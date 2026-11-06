@@ -29,7 +29,9 @@ WEIGHT_TASTE = 3.0
 WEIGHT_STOCK = 1.5
 WEIGHT_WASTE = 3.0
 WEIGHT_SHARED = 0.5
+SHARED_CAP = 3  # au-delà, partager des ingrédients ne rapporte plus : sinon toute la semaine vire à une seule cuisine
 PENALTY_SAME_PROTEIN = 1.0
+PENALTY_SAME_AREA = 1.2
 PENALTY_REPEAT = 100.0
 NOISE = 0.8
 COST_WEIGHTS = {"balanced": (0.5, 2.0, 6.0, 20.0), "cheapest": (20.0,)}
@@ -214,6 +216,7 @@ def _fill(options: Options, dishes: list[Dish], taken: set[tuple[date, str]], co
     available = Counter(d.recipe.protein for d in dishes)
     used: Counter[int] = Counter()
     food_uses: Counter[int] = Counter()
+    areas: Counter[str] = Counter()
     plan = Plan()
     previous = None
     week = Counter()
@@ -230,8 +233,9 @@ def _fill(options: Options, dishes: list[Dish], taken: set[tuple[date, str]], co
             required = _required(week, per_week - placed_this_week, available)
 
             def rank(d: Dish, last: str | None = previous) -> float:
-                shared = sum(1 for f in d.foods if food_uses[f])
+                shared = min(SHARED_CAP, sum(1 for f in d.foods if food_uses[f]))
                 value = d.score(cost_weight, shared) + noise[d.recipe.id] - used[d.recipe.id] * PENALTY_REPEAT
+                value -= areas[d.recipe.area] * PENALTY_SAME_AREA if d.recipe.area else 0
                 if d.recipe.protein == last:
                     value -= PENALTY_SAME_PROTEIN
                 return value
@@ -243,6 +247,7 @@ def _fill(options: Options, dishes: list[Dish], taken: set[tuple[date, str]], co
             plan.total += dish.cost * options.people
             used[dish.recipe.id] += 1
             food_uses.update(dish.foods)
+            areas[dish.recipe.area] += 1
             week[dish.recipe.protein] += 1
             placed_this_week += 1
             previous = dish.recipe.protein

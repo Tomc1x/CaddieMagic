@@ -156,6 +156,15 @@ class TestPropose:
         r = recipe("Gratin", "vegetarian", ingredients=[(f, 200, "g")])
         assert r.id in [s["recipe_id"] for s in propose(member).json()["slots"]]
 
+    def test_shared_ingredients_do_not_turn_the_week_into_one_cuisine(self, member):
+        spice = foods.create_food("Piment")
+        for area in ("Jamaican", "Italian", "French", "Indian", "Japanese", "Mexican"):
+            for i, protein in enumerate(("fish", "legume", "poultry", "vegetarian")):
+                recipe(f"{area} {i}", protein, area=area, ingredients=[(spice, 10, "g")] if area == "Jamaican" else ())
+        slots = propose(member).json()["slots"]
+        cuisines = [Recipe.objects.get(id=s["recipe_id"]).area for s in slots]
+        assert max(cuisines.count(a) for a in set(cuisines)) <= 5 and len(set(cuisines)) >= 4
+
     def test_another_seed_gives_another_week(self, member):
         pool()
         a = [s["recipe_id"] for s in propose(member, seed=1).json()["slots"]]
