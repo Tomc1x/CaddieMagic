@@ -1,6 +1,6 @@
 ---
 id: '049'
-status: todo
+status: done
 priority: haute
 estimate: ''
 order: 40
@@ -30,14 +30,20 @@ Ajouter une notion d'aliment (« Beurre ») entre les recettes et les produits p
 - Les 9 aspects étudiés sont retenus : stock regroupé, choix en rayon, ticket, prix entre marques, rayons, fusion des doublons, basiques, substituts, conversions.
 
 ## Checklist
-- [ ] Étape 1 : modèle Aliment, import de la taxonomie, rattachement des produits, fusion des doublons
-- [ ] Étape 2 : quantités nécessaires et conversions, dans les recettes et les listes
-- [ ] Étape 3 : choix parmi les produits déjà pris, aliment sur la liste, scan qui remplace
-- [ ] Étape 4 : stock et seuils par aliment, recettes et ticket par aliment
-- [ ] Étape 5 : prix entre marques, rayons hérités, basiques, substituts déclarés à la main
-- [ ] Tests et vérification dans le navigateur à chaque étape
+- [x] Étape 1 : modèle Aliment, import de la taxonomie, rattachement des produits, fusion des doublons
+- [x] Étape 2 : quantités nécessaires et conversions, dans les recettes et les listes
+- [x] Étape 3 : choix parmi les produits déjà pris, aliment sur la liste, scan qui remplace
+- [x] Étape 4 : stock et seuils par aliment, recettes et ticket par aliment
+- [x] Étape 5 : prix entre marques, rayons hérités, basiques, substituts déclarés à la main
+- [x] Tests, et parcours recette, liste, scan vérifié dans Chrome à 360 px
+- [ ] Liaison d'un ingrédient à un produit ou un aliment depuis le formulaire de recette
+- [ ] Estimation du prix d'une ligne sans marque dans le comparatif des magasins
+- [ ] Validation
 
 ## Commentaires
 
 **Assistant IA** — 2026-11-06 19:30
 Carte créée à partir des décisions du foyer. Rien n'est développé. Taxonomie Open Food Facts essayée : 6 726 ingrédients, noms français et parents présents. La page de licence d'Open Food Facts indique ODbL pour la base, mais ne mentionne pas les taxonomies : à traiter comme ODbL, avec attribution visible.
+
+**Assistant IA** — 2026-11-06 21:00
+Les cinq étapes sont faites. Ajout non demandé : un aliment précis répond à un ingrédient général (demi-écrémé pour « lait »), jamais l'inverse ni entre aliments voisins. Corrigé au passage : deux recettes de la semaine comptaient chacune le même stock. Limites : une ligne sans marque n'a pas de prix dans le comparatif des magasins, et un volume demandé pour un produit au poids est estimé et signalé « à vérifier ».
