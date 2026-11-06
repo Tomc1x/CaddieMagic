@@ -114,7 +114,7 @@ describe("Habitudes du foyer", () => {
     await userEvent.clear(screen.getByLabelText("Average portions per person"));
     await userEvent.type(screen.getByLabelText("Average portions per person"), "1,5");
     await userEvent.click(screen.getByRole("button", { name: "Save" }));
-    await waitFor(() => expect(s.called("PUT /api/habits")[0].body).toEqual({ meals_home: { morning: true, noon: false, evening: true }, shopping_days: ["Sat", "Wed"], portions: 1.5 }));
+    await waitFor(() => expect(s.called("PUT /api/habits")[0].body).toEqual({ meals_home: { morning: true, noon: false, evening: true }, shopping_days: ["Sat", "Wed"], portions: 1.5, country: "France", kcal_target: 2000 }));
     expect(await screen.findByText("Habits saved")).toBeInTheDocument();
   });
 

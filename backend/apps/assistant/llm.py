@@ -13,6 +13,10 @@ class LlmError(Exception):
     """Le modèle est injoignable ou répond mal."""
 
 
+class LlmAuthError(LlmError):
+    """La clé est refusée : inutile d'insister."""
+
+
 class LlmProvider(Protocol):
     def complete(self, prompt: str) -> str: ...
 
@@ -41,7 +45,10 @@ class OpenAiCompatible:
         url = f"{settings.LLM_API_URL.rstrip('/')}/chat/completions"
         try:
             res = self.client.post(url, json=body, headers={"Authorization": f"Bearer {settings.LLM_API_KEY}"})
-            res.raise_for_status()
+            if res.status_code in (401, 403):
+                raise LlmAuthError(f"HTTP {res.status_code}")
+            if res.status_code >= 400:
+                raise LlmError(f"HTTP {res.status_code}")
             data = res.json()
             usage = data.get("usage") or {}
             self.usage.add(usage.get("prompt_tokens", 0), usage.get("completion_tokens", 0))

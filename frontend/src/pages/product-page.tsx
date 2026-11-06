@@ -6,9 +6,9 @@ import { ChartLine, Package, PencilSimple, Plus, Warning } from "@phosphor-icons
 import { AddToListSheet } from "@/components/AddToList";
 import { AddToStockSheet } from "@/components/AddToStock";
 import { FoodPicker } from "@/components/FoodPicker";
-import { Button, Card, Chip, EmptyState, LinkButton, Money, NutriScore, PageHeader, ProductPic, Skeleton, Trend } from "@/components/ui";
+import { Button, Card, Chip, EmptyState, LinkButton, Money, NutriScore, PageHeader, ProductPic, Skeleton, Trend, Field, Switch } from "@/components/ui";
 import { ApiError } from "@/lib/api";
-import { LOW_CONFIDENCE, productKey, useExternalPrices, useProduct, type Product } from "@/lib/catalog";
+import { LOW_CONFIDENCE, productKey, setQuality, useExternalPrices, useProduct, type Product } from "@/lib/catalog";
 import { setProductFood } from "@/lib/foods";
 import { money, qtyLabel, shortDate, unitPriceText } from "@/lib/format";
 
@@ -30,6 +30,7 @@ export function ProductPage() {
   const [adding, setAdding] = useState(false);
   const [stocking, setStocking] = useState(false);
   const [choosingFood, setChoosingFood] = useState(false);
+  const [madeIn, setMadeIn] = useState<string | null>(null);
   const external = useExternalPrices(id, !!q.data?.barcode);
 
   if (q.isPending) {
@@ -61,6 +62,11 @@ export function ProductPage() {
   ];
   const known = nutrition.filter(([, v]) => v !== null) as [string, string][];
 
+  async function saveQuality(ready: boolean, place: string) {
+    qc.setQueryData(productKey(p.id), await setQuality(p.id, { ready_meal: ready, made_in: place.trim() }));
+    setMadeIn(null);
+  }
+
   return (
     <div>
       <PageHeader back title={p.name} subtitle={[p.brand, qtyLabel(p.quantity, p.unit)].filter(Boolean).join(" · ")}
@@ -82,6 +88,11 @@ export function ProductPage() {
             <span className="text-ink-2">{t("Food")}</span>
             {p.food ? <Link to={`/foods/${p.food.id}`} className="tap font-semibold text-clay">{p.food.name}</Link> : <span className="text-ink-2">{t("Not set")}</span>}
             <Button variant="ghost" className="min-h-11 px-3 text-sm" aria-label={t("Change the food")} onClick={() => setChoosingFood(true)}>{t("Change")}</Button>
+          </div>
+          <div className="grid w-full gap-2">
+            <div className="flex items-center justify-between gap-2"><span className="text-sm">{t("Ready-made dish")}</span><Switch label={t("Ready-made dish")} checked={!!p.ready_meal} onChange={(v) => void saveQuality(v, p.made_in ?? "")} /></div>
+            <Field label={t("Made in")} hint={t("Ready-made dishes are avoided, unless made in your country.")} value={madeIn ?? p.made_in ?? ""} onChange={(e) => setMadeIn(e.target.value)} />
+            {madeIn !== null && <Button variant="secondary" className="min-h-11 w-fit px-4 text-sm" onClick={() => void saveQuality(!!p.ready_meal, madeIn)}>{t("Save the origin")}</Button>}
           </div>
           {p.allergens.length > 0 && <div className="flex flex-wrap gap-2">{p.allergens.map((a) => <Chip key={a} tone="up">{t(a)}</Chip>)}</div>}
           <p className="text-sm text-ink-2">{t("Source: {{source}} · {{pct}}% confidence", { source: t(SOURCE_NAMES[p.source] ?? p.source), pct: Math.round(p.confidence * 100) })}</p>

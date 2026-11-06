@@ -8,7 +8,6 @@ from apps.foods import services as foods
 from apps.recipes import enrich, providers
 from apps.recipes.models import Recipe, RecipeIngredient
 
-
 MEAL_TYPES = {"Dessert": "dessert", "Breakfast": "breakfast", "Side": "side", "Starter": "starter"}
 
 

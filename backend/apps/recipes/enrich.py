@@ -69,7 +69,8 @@ PROMPT = """You prepare recipes for a French household app. Answer with one JSON
 Keys:
 - "name": the recipe title in natural French
 - "steps": list of steps in natural French, split sentence by sentence or by action
-- "ingredients": list of {{"i": index given below, "name": French name of the ingredient alone, "quantity": number or null, "unit": "g", "ml" or "pc"}}.
+- "ingredients": list of {{"i": index given below, "name": French name of the ingredient alone,
+  "quantity": number or null, "unit": "g", "ml" or "pc"}}.
   Convert cups, spoons, pounds and ounces to g or ml. Use "pc" for countable items.
 - "meal_type": one of main, side, starter, dessert, breakfast, drink
 - "protein": main protein, one of red_meat, poultry, fish, legume, egg, vegetarian
@@ -149,6 +150,8 @@ def enrich(recipe: Recipe, model) -> bool:
             x.raw_measure = f"{x.quantity.normalize():f} {x.unit}".strip()[:60]
     try:
         data = _parse(model.complete(_prompt(recipe, ingredients)))
+    except llm.LlmAuthError:
+        raise  # la clé est refusée : toutes les recettes échoueraient de la même façon
     except llm.LlmError as e:
         log.warning("Recette %s non traitée : %s", recipe.id, e)
         return False

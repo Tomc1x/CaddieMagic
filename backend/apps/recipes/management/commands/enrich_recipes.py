@@ -22,10 +22,12 @@ class Command(BaseCommand):
         rows = list(todo[:limit] if limit else todo)
         done = failed = 0
         for recipe in rows:
-            if enrich.enrich(recipe, model):
-                done += 1
-            else:
-                failed += 1
+            try:
+                ok = enrich.enrich(recipe, model)
+            except llm.LlmAuthError as e:
+                raise CommandError(f"Clé refusée ({e}) : vérifiez LLM_API_KEY dans backend/.env. Arrêt, pour ne pas insister.") from e
+            done += ok
+            failed += not ok
         usage = getattr(model, "usage", llm.Usage())
         cost = usage.input / 1_000_000 * settings.LLM_PRICE_INPUT + usage.output / 1_000_000 * settings.LLM_PRICE_OUTPUT
         self.stdout.write(f"{done} recette(s) traitée(s), {failed} échec(s).")

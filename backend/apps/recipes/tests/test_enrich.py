@@ -105,6 +105,20 @@ class TestOpenAiCompatible:
         with pytest.raises(llm.LlmError):
             model.complete("x")
 
+    @pytest.mark.parametrize("status", [401, 403])
+    def test_a_refused_key_is_its_own_error(self, settings, status):
+        settings.LLM_API_KEY = "secret"
+        model = llm.OpenAiCompatible(self.client(lambda r: httpx.Response(status, json={})))
+        with pytest.raises(llm.LlmAuthError):
+            model.complete("x")
+
+    def test_the_status_helps_without_revealing_the_key(self, settings):
+        settings.LLM_API_KEY = "secret"
+        model = llm.OpenAiCompatible(self.client(lambda r: httpx.Response(429, json={})))
+        with pytest.raises(llm.LlmError, match="429") as e:
+            model.complete("x")
+        assert "secret" not in str(e.value)
+
     def test_without_a_key_there_is_no_provider(self, settings):
         settings.LLM_PROVIDER, settings.LLM_API_KEY = "openai", ""
         assert llm.provider() is None
@@ -203,6 +217,23 @@ class TestCommand:
         model.answer = json.dumps(ANSWER)
         self.run()
         assert model.calls == 2 and Recipe.objects.get().enriched_at
+
+    def test_a_refused_key_stops_at_the_first_recipe(self, settings, monkeypatch):
+        class Refused(Fake):
+            def complete(self, prompt):
+                type(self).calls += 1
+                raise llm.LlmAuthError("HTTP 403")
+
+        settings.LLM_PROVIDER = "fake"
+        monkeypatch.setitem(llm.PROVIDERS, "fake", Refused)
+        Refused.calls = 0
+        for i in range(3):
+            Recipe.objects.create(name=f"R{i}", source="themealdb", external_id=str(i))
+        from django.core.management.base import CommandError
+
+        with pytest.raises(CommandError, match="LLM_API_KEY"):
+            self.run()
+        assert Refused.calls == 1
 
     def test_explains_when_no_key_is_set(self, settings):
         settings.LLM_PROVIDER, settings.LLM_API_KEY = "openai", ""
