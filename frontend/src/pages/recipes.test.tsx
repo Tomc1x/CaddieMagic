@@ -89,10 +89,43 @@ describe("Détail d'une recette", () => {
     const s = base({ "GET /api/lists": { body: [{ id: 4, name: "Saturday shop", store_id: null, archived: false, item_count: 0, checked_count: 0, updated_at: "2026-11-05T10:00:00Z" }] }, "POST /api/recipes/1/to-list": { body: { added: 1, list_name: "Saturday shop" } } });
     renderApp("/recipes/1");
     await userEvent.click(await screen.findByRole("button", { name: "Add 1 missing to list" }));
+    await userEvent.click(await within(await screen.findByRole("dialog", { name: "What do you want to buy?" })).findByRole("button", { name: "Continue" }));
     const d = await screen.findByRole("dialog", { name: "Add to a list" });
     await userEvent.click(await within(d).findByRole("button", { name: /Saturday shop/ }));
-    await waitFor(() => expect(s.called("POST /api/recipes/1/to-list")[0].body).toEqual({ list_id: 4, people: 2 }));
+    await waitFor(() => expect(s.called("POST /api/recipes/1/to-list")[0].body).toEqual({ list_id: 4, people: 2, choices: [] }));
     expect(await screen.findByText("1 item added to Saturday shop")).toBeInTheDocument();
+  });
+
+  it("propose les produits déjà pris, le dernier présélectionné, ou juste l'aliment", async () => {
+    const product = { id: 7, name: "Président", brand: "", quantity: 250, unit: "g", image_url: "", packs: 2, uncertain: false, price: 2.5, unit_price: 10, unit_label: "/kg" };
+    const other = { ...product, id: 8, name: "Marque verte", packs: 1 };
+    const s = base({
+      "GET /api/recipes/1/missing": { body: [{ name: "Butter", food: { id: 1, name: "Beurre" }, amount: 400, unit: "g", note: "", uncertain: false, products: [product, other] }, { name: "Sel", food: { id: 2, name: "Sel" }, amount: null, unit: null, note: "", uncertain: false, products: [] }] },
+      "GET /api/lists": { body: [{ id: 4, name: "Saturday shop", store_id: null, archived: false, item_count: 0, checked_count: 0, updated_at: "2026-11-05T10:00:00Z" }] },
+      "POST /api/recipes/1/to-list": { body: { added: 2, list_name: "Saturday shop" } },
+    });
+    renderApp("/recipes/1");
+    await userEvent.click(await screen.findByRole("button", { name: "Add 1 missing to list" }));
+    const d = await screen.findByRole("dialog", { name: "What do you want to buy?" });
+    expect(await within(d).findByText("400 g")).toBeInTheDocument();
+    expect(within(d).getByRole("button", { name: /Président/ })).toHaveAttribute("aria-pressed", "true");
+    expect(within(d).getByRole("button", { name: /Président/ })).toHaveTextContent("2 × 250 g");
+    await userEvent.click(within(d).getByRole("button", { name: /Just “Beurre”/ }));
+    await userEvent.click(within(d).getByRole("button", { name: "Continue" }));
+    const lists = await screen.findByRole("dialog", { name: "Add to a list" });
+    await userEvent.click(await within(lists).findByRole("button", { name: /Saturday shop/ }));
+    await waitFor(() => expect(s.called("POST /api/recipes/1/to-list")[0].body.choices).toEqual([{ name: "Butter", product_id: null }, { name: "Sel", product_id: null }]));
+  });
+
+  it("dit combien il manque, les basiques et les substituts", async () => {
+    signedInServer({ "GET /api/recipes/1": { body: detail({ ingredients: [
+      { name: "Beurre", quantity: 400, unit: "g", product_id: null, have: false, missing_amount: 150, missing_unit: "g", substitutes: ["Margarine"] },
+      { name: "Sel", quantity: 5, unit: "g", product_id: null, have: true, staple: true },
+    ] }) } });
+    renderApp("/recipes/1");
+    expect(await screen.findByText("150 g missing")).toBeInTheDocument();
+    expect(screen.getByText("At home instead: Margarine")).toBeInTheDocument();
+    expect(screen.getByText("Staple")).toBeInTheDocument();
   });
 
   it("n'a rien à ajouter quand tout est à la maison", async () => {

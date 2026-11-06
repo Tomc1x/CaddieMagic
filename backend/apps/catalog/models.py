@@ -42,6 +42,8 @@ class Product(models.Model):
     allergens = models.JSONField(default=list, blank=True)
     image_url = models.URLField(max_length=500, blank=True)
     source = models.CharField(max_length=40, default="manual")  # openfoodfacts, upcitemdb, manual…
+    food = models.ForeignKey("foods.Food", null=True, blank=True, on_delete=models.SET_NULL, related_name="products")
+    food_certain = models.BooleanField(default=False)  # sinon, on demandera à l'utilisateur
     confidence = models.FloatField(default=1.0)  # 1.0 = saisi ou corrigé par l'utilisateur
     created_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
     created_at = models.DateTimeField(auto_now_add=True)

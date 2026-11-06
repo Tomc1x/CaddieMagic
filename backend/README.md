@@ -56,3 +56,9 @@ elle l'explique et propose de saisir le ticket à la main.
 - **n8n entrant** : `POST /api/hooks/list-items` avec le même jeton, corps `{"label": "Pain"}`.
 - **n8n sortant** : événements `low_stock` et `trip_planned`, envoyés à l'adresse du webhook.
 - **Calendrier** : adresse privée `/api/calendar.ics?token=…`, affichée une fois le flux activé.
+
+## Aliments
+
+`python manage.py import_foods` importe les aliments de la taxonomie d'Open Food Facts (licence ODbL), puis rattache
+les produits, ingrédients et articles de liste. La commande se relance sans risque : elle conserve vos choix.
+Sans import, l'application crée les aliments au fil de l'eau, sans traduction anglais-français.

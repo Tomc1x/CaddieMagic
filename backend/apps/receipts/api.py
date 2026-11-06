@@ -210,11 +210,37 @@ def _known_product(label: str) -> Product | None:
     return best if best and similarity(label, best.name, best.brand) >= CATALOG_THRESHOLD else None
 
 
+def _product_of_food(food, label: str) -> Product | None:
+    """Sur une ligne sans marque, le ticket dit quel produit a été pris : libellé appris, sinon le plus proche de la bonne taille."""
+    if food is None:
+        return None
+    alias = m.ReceiptAlias.objects.select_related("product").filter(text=normalize(label), product__food=food).first()
+    if alias:
+        return alias.product
+    same_size = [p for p in food.products.all() if size_fits(label, p)]
+    if len(same_size) == 1:
+        return same_size[0]
+    return max(same_size, key=lambda p: similarity(label, p.name, p.brand), default=None)
+
+
+def _pair_by_food(lines: list[m.ReceiptLine], items: dict[int, ListItem], pairs: dict[int, int]) -> None:
+    """Une ligne dont le libellé désigne un aliment de la liste rejoint cette ligne, même si les mots diffèrent."""
+    used = set(pairs.values())
+    open_foods = {i.food_id: i.id for i in items.values() if i.food_id and i.id not in used}
+    for index, line in enumerate(lines):
+        if index in pairs:
+            continue
+        known = _known_product(line.label)
+        food_id = known.food_id if known else None
+        if food_id in open_foods:
+            pairs[index] = open_foods.pop(food_id)
+
+
 def _attach(line: m.ReceiptLine, item: ListItem | None) -> None:
     """Relie une ligne à un article de la liste, ou à défaut à un produit connu. Un article coché est acquis d'office."""
     line.list_item = item
     if item is not None:
-        line.product = item.product
+        line.product = item.product or _product_of_food(item.food, line.label)
         line.decision = m.Decision.ACCEPTED if item.checked else m.Decision.PENDING
     else:
         line.product = _known_product(line.label)
@@ -238,6 +264,7 @@ def _new_receipt(lst: ShoppingList, text: str, user) -> m.Receipt:
         ]
         items = {i.id: i for i in lst.items.select_related("product")}
         pairs = pair_lines([x.label for x in lines], _unused_items(r, set()), fits=lambda label, cid: size_fits(label, items[cid].product))
+        _pair_by_food(lines, items, pairs)
         for index, line in enumerate(lines):
             _attach(line, items.get(pairs.get(index)))
             line.save()
@@ -396,6 +423,8 @@ def confirm_receipt(request, receipt_id: int):
         if line.list_item_id:
             item = line.list_item
             item.checked = True
+            if line.product_id and not item.product_id:  # l'aliment sans marque devient le produit acheté
+                item.product, item.label = line.product, line.product.name
             if item.product_id:
                 item.quantity = line.quantity  # le ticket fait foi sur ce qui a été acheté
             item.save()

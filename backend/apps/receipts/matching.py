@@ -21,7 +21,8 @@ SIZE = re.compile(r"^(\d+([.,]\d+)?(g|gr|kg|ml|cl|dl|l|pc|pcs)?|x\d+|\d+x)$")
 
 
 def tokens(text: str) -> list[str]:
-    ascii_text = unicodedata.normalize("NFKD", text).encode("ascii", "ignore").decode().lower()
+    text = text.lower().replace("œ", "oe").replace("æ", "ae")
+    ascii_text = unicodedata.normalize("NFKD", text).encode("ascii", "ignore").decode()
     return [w for w in re.findall(r"[a-z0-9]+", ascii_text) if w not in STOPWORDS and not SIZE.match(w)]
 
 

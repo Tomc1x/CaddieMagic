@@ -23,3 +23,13 @@ describe("format", () => {
     expect(qtyLabel(1, "L")).toBe("1 L");
   });
 });
+
+describe("amountLabel", () => {
+  it("écrit une quantité nécessaire de façon lisible", async () => {
+    const { amountLabel } = await import("@/lib/format");
+    expect(amountLabel(1300, "g")).toBe("1.3 kg");
+    expect(amountLabel(1500, "ml")).toBe("1.5 L");
+    expect(amountLabel(250, "g")).toBe("250 g");
+    expect(amountLabel(9, "pc")).toBe("9");
+  });
+});

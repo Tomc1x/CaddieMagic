@@ -10,6 +10,8 @@ export type StockItem = {
   unit: Unit;
   pack_quantity: number;
   image_url: string;
+  food_id?: number | null;
+  food_name?: string | null;
   quantity: number;
   place: string;
   expires_on: string | null;

@@ -9,7 +9,7 @@ import { addPrice, useStores } from "@/lib/catalog";
 import { ApiError } from "@/lib/api";
 import { useErrorText } from "@/lib/errors";
 import { getPosition, type Position } from "@/lib/geo";
-import { money, qtyLabel } from "@/lib/format";
+import { amountLabel, money, qtyLabel } from "@/lib/format";
 import { checkedToStock, stockKey } from "@/lib/stock";
 import { addItem, createList, duplicateList, listKey, listsKey, patchItem, removeItem, updateList, useList, useLists, useStoreRanking, type ListDetail, type ListItem } from "@/lib/shopping";
 
@@ -30,6 +30,20 @@ function groupByAisle(items: ListItem[], other: string) {
     else groups.push({ aisle: name, items: [it] });
   }
   return groups;
+}
+
+/** Ce qu'il faut pour une ligne : « 500 g », « 2 × 250 g · il restera 200 g », ou le texte de la recette. */
+function NeedText({ item }: { item: ListItem }) {
+  const { t } = useTranslation();
+  const needed = item.needed_amount != null && item.needed_unit ? amountLabel(item.needed_amount, item.needed_unit) : item.needed_note;
+  if (!needed) return null;
+  return (
+    <span className="block text-sm text-ink-2">
+      {needed}
+      {item.leftover_amount != null && item.leftover_unit ? ` · ${t("{{amount}} will remain", { amount: amountLabel(item.leftover_amount, item.leftover_unit) })}` : ""}
+      {item.uncertain ? ` · ${t("To check")}` : ""}
+    </span>
+  );
 }
 
 /* ───────── Mes listes ───────── */
@@ -167,6 +181,7 @@ export function ListDetailPage() {
                     <ProductThumb src={it.image_url} size={44} />
                     <div className="min-w-0 flex-1 max-sm:basis-[calc(100%-7rem)]">
                       {it.product_id ? <Link to={`/products/${it.product_id}`} className={cx("tap font-medium", it.checked && "text-ink-2 line-through")}>{it.name}</Link> : <span className={cx("tap font-medium", it.checked && "text-ink-2 line-through")}>{it.name}</span>}
+                      <NeedText item={it} />
                       {store && !it.checked && (it.line_total !== null ? <Money value={it.line_total} className="block text-sm text-ink-2" /> : <span className="block"><Chip className="text-xs">{t("No price")}</Chip></span>)}
                     </div>
                     <div className="flex items-center gap-1 max-sm:ml-auto">
@@ -350,7 +365,8 @@ export function ShopMode() {
                 <Checkbox checked={it.checked} onChange={(v) => void toggle(it, v)} label={it.name} />
                 <ProductThumb src={it.image_url} size={56} />
                 <button className="min-w-0 flex-1 py-3 text-left" onClick={() => { setEditing(it); setPrice(""); setPriceError(""); }}>
-                  <span className={cx("block text-lg font-semibold", it.checked && "line-through")}>{it.name}</span>
+                  <span className={cx("block text-lg font-semibold", it.checked && "line-through")}>{it.product_id && it.quantity > 1 ? t("Take {{n}} × {{name}}", { n: it.quantity, name: it.name }) : it.name}</span>
+                  <NeedText item={it} />
                   <span className="text-sm text-ink-2">{it.quantity}{it.unit_price_here !== null ? ` · ${money(it.unit_price_here)}` : ""}{it.pack_quantity && it.unit ? ` · ${qtyLabel(it.pack_quantity, it.unit)}` : ""}</span>
                 </button>
               </li>

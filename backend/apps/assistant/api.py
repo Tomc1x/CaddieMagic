@@ -12,10 +12,11 @@ from ninja.errors import HttpError
 from ninja.security import HttpBearer
 from pydantic import ConfigDict
 
+from apps.catalog.models import Product
 from apps.core.auth import require_admin
-from apps.recipes.api import _add_to_list
 from apps.recipes.models import MealSlot
 from apps.shopping.models import ListItem, ShoppingList
+from apps.shopping.needs import add_need
 
 from . import llm, mcp, services, webhooks
 from .models import Integration, PlannedTrip
@@ -157,7 +158,8 @@ def accept_trip(request, data: AcceptIn):
         raise HttpError(409, "There is nothing to buy for now.")
     lst = ShoppingList.objects.create(name=data.name.strip(), store=s.store, created_by=request.user)
     for i in s.items:
-        _add_to_list(lst, i.name, i.product_id, i.quantity, request.user)
+        product = Product.objects.filter(id=i.product_id).first() if i.product_id else None
+        add_need(lst, name=i.name, food=i.food, product=product, amount=i.amount, note=i.note, fallback=i.quantity, user=request.user)
     PlannedTrip.objects.create(day=s.day, list=lst, store=s.store)
     webhooks.emit("trip_planned", {"date": s.day.isoformat(), "list": lst.name, "items": len(s.items)})
     return Status(201, AcceptOut(list_id=lst.id))

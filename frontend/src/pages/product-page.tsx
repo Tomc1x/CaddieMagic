@@ -1,12 +1,15 @@
 import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
+import { useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { ChartLine, Package, PencilSimple, Plus, Warning } from "@phosphor-icons/react";
 import { AddToListSheet } from "@/components/AddToList";
 import { AddToStockSheet } from "@/components/AddToStock";
+import { FoodPicker } from "@/components/FoodPicker";
 import { Button, Card, Chip, EmptyState, LinkButton, Money, NutriScore, PageHeader, ProductPic, Skeleton, Trend } from "@/components/ui";
 import { ApiError } from "@/lib/api";
-import { LOW_CONFIDENCE, useExternalPrices, useProduct, type Product } from "@/lib/catalog";
+import { LOW_CONFIDENCE, productKey, useExternalPrices, useProduct, type Product } from "@/lib/catalog";
+import { setProductFood } from "@/lib/foods";
 import { money, qtyLabel, shortDate, unitPriceText } from "@/lib/format";
 
 export const SOURCE_NAMES: Record<string, string> = {
@@ -23,8 +26,10 @@ export function ProductPage() {
   const { t } = useTranslation();
   const { id } = useParams();
   const q = useProduct(id);
+  const qc = useQueryClient();
   const [adding, setAdding] = useState(false);
   const [stocking, setStocking] = useState(false);
+  const [choosingFood, setChoosingFood] = useState(false);
   const external = useExternalPrices(id, !!q.data?.barcode);
 
   if (q.isPending) {
@@ -73,6 +78,11 @@ export function ProductPage() {
         <div className="grid content-start justify-items-start gap-4">
           {p.image_url ? <img src={p.image_url} alt="" className="size-36 rounded-galet bg-clay-soft object-cover" /> : <ProductPic emoji={emojiFor(p)} size={140} />}
           {p.nutri_score && <NutriScore grade={p.nutri_score} />}
+          <div className="flex flex-wrap items-center gap-2 text-sm">
+            <span className="text-ink-2">{t("Food")}</span>
+            {p.food ? <Link to={`/foods/${p.food.id}`} className="tap font-semibold text-clay">{p.food.name}</Link> : <span className="text-ink-2">{t("Not set")}</span>}
+            <Button variant="ghost" className="min-h-11 px-3 text-sm" aria-label={t("Change the food")} onClick={() => setChoosingFood(true)}>{t("Change")}</Button>
+          </div>
           {p.allergens.length > 0 && <div className="flex flex-wrap gap-2">{p.allergens.map((a) => <Chip key={a} tone="up">{t(a)}</Chip>)}</div>}
           <p className="text-sm text-ink-2">{t("Source: {{source}} · {{pct}}% confidence", { source: t(SOURCE_NAMES[p.source] ?? p.source), pct: Math.round(p.confidence * 100) })}</p>
           {p.barcode && <p className="tnum text-sm text-ink-2">{p.barcode}</p>}
@@ -149,6 +159,7 @@ export function ProductPage() {
       </div>
       <AddToListSheet productId={p.id} open={adding} onClose={() => setAdding(false)} />
       <AddToStockSheet product={p} open={stocking} onClose={() => setStocking(false)} />
+      <FoodPicker open={choosingFood} onClose={() => setChoosingFood(false)} onPick={async (f) => { await setProductFood(p.id, f.id); setChoosingFood(false); await qc.invalidateQueries({ queryKey: productKey(p.id) }); }} />
     </div>
   );
 }

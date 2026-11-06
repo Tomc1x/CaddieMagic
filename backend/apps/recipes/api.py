@@ -7,13 +7,18 @@ from ninja import Field, Query, Router, Schema, Status
 from ninja.errors import HttpError
 
 from apps.accounts.models import Household
+from apps.catalog import pricing
 from apps.catalog.models import Product
+from apps.foods import measures
+from apps.foods import services as foods
+from apps.foods.api import FoodRef, ref
 from apps.inventory.models import Reason, StockMovement
-from apps.shopping.models import ListItem, ShoppingList
+from apps.shopping.models import ShoppingList
+from apps.shopping.needs import add_need
 
 from . import providers
 from .models import Meal, MealSlot, Recipe, RecipeIngredient, Utensil
-from .services import Availability, availability, load_stock, pieces, week_needs
+from .services import Availability, _note, availability, fallback_quantity, load_stock, week_needs
 
 router = Router(tags=["recipes"])
 QUICK_MINUTES = 20
@@ -49,6 +54,11 @@ class IngredientOut(Schema):
     unit: str
     product_id: int | None
     have: bool
+    missing_amount: float | None = None
+    missing_unit: str | None = None
+    uncertain: bool = False
+    staple: bool = False
+    substitutes: list[str] = []
 
 
 class UtensilRef(Schema):
@@ -103,9 +113,39 @@ class ImportIn(Schema):
     external_id: str
 
 
+class Choice(Schema):
+    name: str
+    product_id: int | None = None
+
+
 class ToListIn(Schema):
     list_id: int
     people: int | None = Field(None, gt=0, le=100)
+    choices: list[Choice] = []
+
+
+class ChoiceProduct(Schema):
+    id: int
+    name: str
+    brand: str
+    quantity: float
+    unit: str
+    image_url: str
+    packs: int
+    uncertain: bool
+    price: float | None
+    unit_price: float | None
+    unit_label: str | None
+
+
+class MissingIngredient(Schema):
+    name: str
+    food: FoodRef | None
+    amount: float | None
+    unit: str | None
+    note: str
+    uncertain: bool
+    products: list[ChoiceProduct]
 
 
 class ToListOut(Schema):
@@ -198,7 +238,7 @@ class HabitsIO(Schema):
 
 # ───────── Aides ─────────
 def _get(recipe_id: int) -> Recipe:
-    r = Recipe.objects.prefetch_related("ingredients", "utensils").filter(id=recipe_id).first()
+    r = Recipe.objects.prefetch_related("ingredients__food", "utensils").filter(id=recipe_id).first()
     if r is None:
         raise HttpError(404, "Recipe not found.")
     return r
@@ -229,7 +269,15 @@ def _summary_fields(r: Recipe, checks) -> dict:
 
 def _detail(r: Recipe, people: int | None = None) -> RecipeOut:
     ratio = _ratio(r, people)
-    checks = _checks(r, ratio, load_stock())
+    stock = load_stock()
+    at_home = {i.product.food_id for i in stock if i.quantity > 0}
+    checks = _checks(r, ratio, stock)
+
+    def substitutes(ingredient: RecipeIngredient, have: bool) -> list[str]:
+        if have or not ingredient.food_id:
+            return []
+        return [f.label for f in ingredient.food.substitutes.all() if f.id in at_home]
+
     return RecipeOut(
         **_summary_fields(r, checks),
         people=people or r.servings,
@@ -241,6 +289,11 @@ def _detail(r: Recipe, people: int | None = None) -> RecipeOut:
                 unit=i.unit,
                 product_id=i.product_id,
                 have=a.have,
+                missing_amount=float(a.missing.value) if a.missing else None,
+                missing_unit=a.missing.unit if a.missing else None,
+                uncertain=a.uncertain,
+                staple=a.staple,
+                substitutes=substitutes(i, a.have),
             )
             for i, a in checks
         ],
@@ -263,6 +316,7 @@ def _save(r: Recipe, data: RecipeIn) -> None:
             quantity=Decimal(str(i.quantity)) if i.quantity is not None else None,
             unit=i.unit.strip(),
             product_id=i.product_id if i.product_id and Product.objects.filter(id=i.product_id).exists() else None,
+            food=foods.food_for(i.name),
         )
     r.utensils.set([_utensil(n) for n in data.utensils if n.strip()])
 
@@ -270,22 +324,6 @@ def _save(r: Recipe, data: RecipeIn) -> None:
 def _utensil(name: str) -> Utensil:
     name = name.strip()
     return Utensil.objects.filter(name__iexact=name).first() or Utensil.objects.create(name=name)
-
-
-def _add_to_list(lst: ShoppingList, name: str, product_id: int | None, quantity: Decimal, user) -> bool:
-    """Ajoute un article ; un produit déjà présent voit sa quantité augmenter, un texte libre déjà présent n'est pas répété."""
-    if product_id:
-        item = lst.items.filter(product_id=product_id).first()
-        if item:
-            item.quantity += quantity
-            item.save(update_fields=["quantity"])
-        else:
-            ListItem.objects.create(list=lst, product_id=product_id, label=name, quantity=quantity, added_by=user)
-        return True
-    if lst.items.filter(label__iexact=name).exists():
-        return False
-    ListItem.objects.create(list=lst, label=name, quantity=quantity, added_by=user)
-    return True
 
 
 def _list_or_404(list_id: int) -> ShoppingList:
@@ -362,7 +400,9 @@ def import_recipe(request, data: ImportIn):
         external_id=d.external_id,
     )
     for i in d.ingredients:
-        RecipeIngredient.objects.create(recipe=r, name=i.name[:120], quantity=i.quantity, unit=i.unit[:20])
+        RecipeIngredient.objects.create(
+            recipe=r, name=i.name[:120], quantity=i.quantity, unit=i.unit[:20], food=foods.food_for(i.name[:120])
+        )
     return Status(201, _detail(_get(r.id)))
 
 
@@ -385,15 +425,56 @@ def delete_recipe(request, recipe_id: int):
     return Status(204, None)
 
 
+def _choice_product(product: Product, needed: measures.Amount | None) -> ChoiceProduct:
+    rows, cheapest = pricing.summarize(product)
+    best = next((r for r in rows if r["store_id"] == cheapest), rows[0] if rows else None)
+    packs = measures.packs_for(needed, product)
+    return ChoiceProduct(
+        id=product.id, name=product.name, brand=product.brand, quantity=float(product.quantity), unit=product.unit,
+        image_url=product.image_url, packs=packs.count, uncertain=packs.uncertain, price=best["price"] if best else None,
+        unit_price=best["unit_price"] if best else None, unit_label=best["unit_label"] if best else None,
+    )  # fmt: skip
+
+
+@router.get("/recipes/{recipe_id}/missing", response=list[MissingIngredient])
+def missing(request, recipe_id: int, params: Query[PeopleQuery]):
+    """Ce qu'il manque, avec les produits déjà achetés parmi lesquels choisir."""
+    r = _get(recipe_id)
+    ratio = _ratio(r, params.people)
+    out = []
+    for ingredient, a in _checks(r, ratio, load_stock()):
+        if a.have:
+            continue
+        food = ingredient.food
+        need = a.missing or a.needed
+        out.append(
+            MissingIngredient(
+                name=ingredient.name, food=ref(food) if food else None, amount=float(need.value) if need else None,
+                unit=need.unit if need else None,
+                note=_note(ingredient, ratio), uncertain=a.uncertain,
+                products=[_choice_product(p, need) for p in foods.bought(food)] if food else [],
+            )
+        )  # fmt: skip
+    return out
+
+
 @router.post("/recipes/{recipe_id}/to-list", response=ToListOut)
 @transaction.atomic
 def to_list(request, recipe_id: int, data: ToListIn):
     r = _get(recipe_id)
     lst = _list_or_404(data.list_id)
     ratio = _ratio(r, data.people)
-    added = sum(
-        _add_to_list(lst, i.name, i.product_id, pieces(i, ratio), request.user) for i, a in _checks(r, ratio, load_stock()) if not a.have
-    )
+    chosen = {c.name: c.product_id for c in data.choices}
+    added = 0
+    for i, a in _checks(r, ratio, load_stock()):
+        if a.have:
+            continue
+        product_id = chosen.get(i.name) or i.product_id
+        product = Product.objects.filter(id=product_id).first() if product_id else None
+        added += add_need(
+            lst, name=i.name, food=i.food, product=product, amount=a.missing or a.needed, note=_note(i, ratio),
+            fallback=fallback_quantity(i, ratio), user=request.user,
+        )  # fmt: skip
     lst.save(update_fields=["updated_at"])
     return ToListOut(added=added, list_name=lst.name)
 
@@ -408,6 +489,8 @@ def cook(request, recipe_id: int, data: CookIn):
     not_found = []
     stock = load_stock()
     for ingredient, a in _checks(r, ratio, stock):
+        if a.staple:
+            continue
         if not a.items:
             not_found.append(ingredient.name)
             continue
@@ -513,7 +596,13 @@ def generate(request, data: GenerateIn):
         if data.list_id
         else ShoppingList.objects.create(name=data.name.strip() or "Meal plan", created_by=request.user)
     )
-    added = sum(_add_to_list(lst, n.name, n.product_id, n.quantity, request.user) for n in week_needs(data.start))
+    added = 0
+    for n in week_needs(data.start):
+        product = Product.objects.filter(id=n.product_id).first() if n.product_id else None
+        amount = n.missing or n.amount
+        added += add_need(
+            lst, name=n.name, food=n.food, product=product, amount=amount, note=n.note, fallback=n.quantity, user=request.user
+        )
     lst.save(update_fields=["updated_at"])
     return Status(201, GenerateOut(list_id=lst.id, name=lst.name, added=added))
 

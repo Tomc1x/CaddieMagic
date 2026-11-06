@@ -114,7 +114,7 @@ describe("Intégrations", () => {
   it("montre les vraies sources et aucun faux jeton", async () => {
     signedInServer({ "GET /api/integrations": { body: data() } });
     renderApp("/settings/integrations");
-    expect(await screen.findByText("Open Food Facts")).toBeInTheDocument();
+    expect(await screen.findByText("Open Food Facts", { selector: "span" })).toBeInTheDocument();
     expect(screen.getByText("TheMealDB")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Create a token" })).toBeInTheDocument();
     expect(screen.getByText("No language model: everything works without one.")).toBeInTheDocument();

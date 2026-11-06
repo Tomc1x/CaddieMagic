@@ -9,6 +9,8 @@ from ninja import Field, Query, Router, Schema, Status
 from ninja.errors import HttpError
 
 from apps.core.auth import require_admin
+from apps.foods import services as foods
+from apps.foods.api import FoodRef
 from apps.stores.models import Store
 
 from . import openprices, pricing, services
@@ -70,6 +72,8 @@ class ProductOut(Schema):
     confidence: float
     prices_by_store: list[StorePriceOut] = []
     cheapest_store_id: int | None = None
+    food: FoodRef | None = None
+    food_certain: bool = False
 
 
 class ProductListItem(Schema):
@@ -128,7 +132,8 @@ def _out(p: Product) -> ProductOut:
         id=p.id, barcode=p.barcode, name=p.name, brand=p.brand, quantity=float(p.quantity), unit=p.unit,
         kcal=_f(p.kcal), fat=_f(p.fat), sugars=_f(p.sugars), protein=_f(p.protein), salt=_f(p.salt),
         nutri_score=p.nutri_score, allergens=p.allergens, image_url=p.image_url, source=p.source, confidence=p.confidence,
-        prices_by_store=rows, cheapest_store_id=cheapest,
+        prices_by_store=rows, cheapest_store_id=cheapest, food=FoodRef(id=p.food_id, name=p.food.label) if p.food_id else None,
+        food_certain=p.food_certain,
     )  # fmt: skip
 
 
@@ -158,7 +163,7 @@ def _get(product_id: int) -> Product:
 def lookup(request, barcode: str):
     """Cherche un code-barres : base locale, puis sources externes en cascade (voir PRODUCT_PROVIDERS)."""
     try:
-        return _out(services.lookup_barcode(barcode, user=request.user))
+        return _out(foods.attach(services.lookup_barcode(barcode, user=request.user)))
     except services.InvalidBarcode as e:
         raise HttpError(422, str(e)) from e
     except services.NotFound as e:
@@ -224,7 +229,7 @@ def create(request, data: ProductIn):
         p = Product.objects.create(**fields, source="manual", confidence=1.0, created_by=request.user)
     except IntegrityError as e:
         raise HttpError(409, DUPLICATE) from e
-    return Status(201, _out(p))
+    return Status(201, _out(foods.attach(p)))
 
 
 @router.get("/products/{product_id}", response=ProductOut)

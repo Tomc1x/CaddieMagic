@@ -8,7 +8,8 @@ import { AddToStockSheet } from "@/components/AddToStock";
 import { Button, Card, Chip, EmptyState, Field, IconButton, LinkButton, PageHeader, ProductThumb, Row, SectionTitle, Segmented, Sheet, Skeleton, useToast } from "@/components/ui";
 import { ApiError } from "@/lib/api";
 import { useErrorText } from "@/lib/errors";
-import { amount, qtyLabel, shortDate } from "@/lib/format";
+import { useStockFoods } from "@/lib/foods";
+import { amount, amountLabel, qtyLabel, shortDate } from "@/lib/format";
 import { adjustStock, deleteStock, parseQuantity, stockKey, stockListsKey, updateStock, useStock, useStockItem, useStockMovements, type StockFilter, type StockItem, type StockMovement } from "@/lib/stock";
 
 const packText = (s: StockItem) => [s.brand, s.pack_quantity ? qtyLabel(s.pack_quantity, s.unit) : ""].filter(Boolean).join(" · ");
@@ -35,11 +36,12 @@ export function Stock() {
   const { t } = useTranslation();
   const qc = useQueryClient();
   const errorText = useErrorText();
-  const [filter, setFilter] = useState<StockFilter>("all");
+  const [filter, setFilter] = useState<StockFilter | "foods">("all");
   const [open, setOpen] = useState(false);
   const [error, setError] = useState("");
   const all = useStock();
-  const shown = useStock(filter);
+  const shown = useStock(filter === "foods" ? "all" : filter);
+  const foods = useStockFoods(filter === "foods");
   const total = all.data?.length;
 
   async function adjust(item: StockItem, delta: number) {
@@ -56,9 +58,21 @@ export function Stock() {
     <div>
       <PageHeader title={t("Stock")} subtitle={total === undefined ? undefined : total === 1 ? t("1 product at home") : t("{{n}} products at home", { n: total })}
         actions={<Button onClick={() => setOpen(true)}><Plus size={18} aria-hidden />{t("Add to stock")}</Button>} />
-      <Segmented label={t("Filter")} value={filter} onChange={setFilter} options={[{ value: "all", label: t("All") }, { value: "soon", label: t("Expiring soon") }, { value: "low", label: t("Low stock") }]} />
+      <Segmented label={t("Filter")} value={filter} onChange={setFilter} options={[{ value: "all", label: t("All") }, { value: "soon", label: t("Expiring soon") }, { value: "low", label: t("Low stock") }, { value: "foods", label: t("By food") }]} />
       {error && <p role="alert" className="mt-3 rounded-field bg-clay-soft p-3 text-sm font-semibold text-up">{error}</p>}
-      <div className="mt-4 grid gap-5">
+      {filter === "foods" ? (
+        <div className="mt-4">
+          {foods.data?.length === 0 ? <EmptyState emoji="📦" title={t("Nothing here")} text={t("Products attached to a food appear here.")} /> : (
+            <Card className="py-1">{foods.data?.map((f) => (
+              <Row key={f.food_id} to={`/foods/${f.food_id}`}>
+                <span className="min-w-0 flex-1 font-semibold">{f.name}</span>
+                {f.low && <Chip tone="clay" className="text-xs">{t("Low")}</Chip>}
+                <span className="tnum font-semibold">{amountLabel(f.total_amount, f.total_unit)}</span>
+              </Row>
+            ))}</Card>
+          )}
+        </div>
+      ) : <div className="mt-4 grid gap-5">
         {shown.isPending ? <div role="status" aria-label={t("Loading")} className="grid gap-3"><Skeleton className="h-16" /><Skeleton className="h-16" /></div> : shown.isError ? (
           <div role="alert" className="grid justify-items-start gap-3 rounded-card bg-clay-soft p-4"><p className="font-semibold">{t("We couldn't load your stock")}</p><Button onClick={() => void shown.refetch()}>{t("Try again")}</Button></div>
         ) : shown.data.length === 0 ? (
@@ -90,7 +104,7 @@ export function Stock() {
             </Card>
           </section>
         ))}
-      </div>
+      </div>}
       <AddToStockSheet open={open} onClose={() => setOpen(false)} />
     </div>
   );
