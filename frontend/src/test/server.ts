@@ -14,7 +14,7 @@ export function fakeServer(routes: Record<string, Handler>) {
     const method = (init?.method ?? "GET").toUpperCase();
     const key = `${method} ${url.pathname}`;
     const headers = new Headers(init?.headers);
-    const body = init?.body ? JSON.parse(String(init.body)) : undefined;
+    const body = init?.body instanceof FormData ? init.body : init?.body ? JSON.parse(String(init.body)) : undefined;
     calls.push({ method, path: url.pathname + url.search, body, headers });
     if (key === "GET /api/auth/csrf" && !table[key]) {
       document.cookie = "csrftoken=testtoken; path=/";

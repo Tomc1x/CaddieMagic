@@ -63,6 +63,45 @@ describe("Scanner — ajout au stock", () => {
   });
 });
 
+describe("Scanner — produits manquants d'un ticket", () => {
+  const line = (over = {}) => ({ id: 4, raw: "", label: "SNICKERS 50G", quantity: 1, price: 0.95, product: null, list_item_id: null, list_item_name: null, decision: "pending", state: "unknown", ...over });
+  const receipt = (lines: unknown[]) => ({ id: 7, list_id: 1, list_name: "x", store_id: null, store_name: null, purchased_on: "2026-11-06", status: "draft", total: null, lines_total: 0, amount: 0, lines, checked_not_on_receipt: [] });
+
+  it("nomme le produit à scanner et l'associe à la ligne du ticket, sans ouvrir la fiche", async () => {
+    let lines: unknown[] = [line(), line({ id: 5, label: "TWIX" })];
+    const s = signedInServer({
+      "GET /api/receipts/7": () => ({ body: receipt(lines) }),
+      "GET /api/products/lookup": { body: product({ id: 5 }) },
+      "PUT /api/receipts/7/lines/4": () => { lines = [line({ id: 5, label: "TWIX" })]; return { body: {} }; },
+    });
+    renderApp("/scan?receipt=7");
+    expect(await screen.findByText("SNICKERS 50G")).toBeInTheDocument();
+    expect(screen.getByText("2 products left")).toBeInTheDocument();
+    await typeCode(await openManual(), CODE);
+    await waitFor(() => expect(s.called("PUT /api/receipts/7/lines/4")[0].body).toEqual({ product_id: 5 }));
+    expect(await screen.findByText("TWIX")).toBeInTheDocument();
+    expect(screen.queryByRole("dialog", { name: "Product found" })).not.toBeInTheDocument();
+  });
+
+  it("laisse passer un produit en secondaire, et revient au ticket quand il n'en reste plus", async () => {
+    let lines: unknown[] = [line()];
+    const s = signedInServer({ "GET /api/receipts/7": () => ({ body: receipt(lines) }), "PUT /api/receipts/7/lines/4": () => { lines = []; return { body: {} }; }, "GET /api/stores": { body: [] } });
+    renderApp("/scan?receipt=7");
+    await userEvent.click(await screen.findByRole("button", { name: "Not worth tracking" }));
+    await waitFor(() => expect(s.called("PUT /api/receipts/7/lines/4")[0].body).toEqual({ decision: "secondary" }));
+    await waitFor(() => expect(screen.getByTestId("location")).toHaveTextContent(/^\/receipts\/7$/));
+  });
+
+  it("garde le lien avec le ticket quand le produit est à créer", async () => {
+    signedInServer({ "GET /api/receipts/7": { body: receipt([line()]) }, "GET /api/products/lookup": { status: 404, body: { detail: "Not found" } } });
+    renderApp("/scan?receipt=7");
+    await screen.findByText("SNICKERS 50G");
+    await typeCode(await openManual(), CODE);
+    const d = await screen.findByRole("dialog", { name: "We couldn't find it" });
+    expect(within(d).getByRole("link", { name: "Create this product" })).toHaveAttribute("href", `/products/new?barcode=${CODE}&receipt=7&line=4`);
+  });
+});
+
 describe("Scanner — saisie manuelle", () => {
   it("trouve un produit et propose d'ouvrir sa fiche", async () => {
     const s = signedInServer({ "GET /api/products/lookup": { body: product({ id: 5, name: "Hazelnut spread", brand: "Nutella", quantity: 400, unit: "g", nutri_score: "E" }) } });

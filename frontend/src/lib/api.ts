@@ -50,12 +50,13 @@ export async function api<T = unknown>(method: "GET" | "POST" | "PUT" | "PATCH" 
     const token = await csrfToken();
     if (token) headers["X-CSRFToken"] = token;
   }
-  if (body !== undefined) headers["Content-Type"] = "application/json";
+  const isForm = body instanceof FormData; // le navigateur fixe lui-même l'en-tête multipart
+  if (body !== undefined && !isForm) headers["Content-Type"] = "application/json";
   const qs = query ? "?" + new URLSearchParams(query).toString() : "";
 
   let res: Response;
   try {
-    res = await fetch(`${BASE}${path}${qs}`, { method, headers, credentials: "same-origin", body: body === undefined ? undefined : JSON.stringify(body) });
+    res = await fetch(`${BASE}${path}${qs}`, { method, headers, credentials: "same-origin", body: isForm ? body : body === undefined ? undefined : JSON.stringify(body) });
   } catch {
     throw new ApiError(0, "Network error. Check your connection.");
   }

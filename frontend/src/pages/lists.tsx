@@ -297,8 +297,6 @@ export function ShopMode() {
   const [price, setPrice] = useState("");
   const [priceError, setPriceError] = useState("");
   const [error, setError] = useState("");
-  const [finishing, setFinishing] = useState(false);
-  const toast = useToast();
 
   if (list.isPending) return <Loading />;
   if (list.isError) return <div role="alert" className="rounded-card bg-clay-soft p-4 font-semibold">{t("We couldn't load this list")}</div>;
@@ -314,20 +312,6 @@ export function ShopMode() {
       await qc.invalidateQueries({ queryKey: listKey(l.id) });
     } catch (e) {
       setError(errorText(e));
-    }
-  }
-  /** Fin des courses : ce qui est dans le panier rejoint le stock, puis retour à la liste (il reste ce qui n'a pas été pris). */
-  async function finish() {
-    setError("");
-    setFinishing(true);
-    try {
-      const { moved } = await checkedToStock(l.id);
-      await Promise.all([qc.invalidateQueries({ queryKey: listKey(l.id) }), qc.invalidateQueries({ queryKey: listsKey }), qc.invalidateQueries({ queryKey: stockKey })]);
-      if (moved) toast(moved === 1 ? t("1 product added to stock") : t("{{n}} products added to stock", { n: moved }));
-      nav(`/lists/${l.id}`);
-    } catch (e) {
-      setError(errorText(e));
-      setFinishing(false);
     }
   }
   async function savePrice(e: FormEvent) {
@@ -375,7 +359,7 @@ export function ShopMode() {
         </section>
       ))}
       <div className="pb-safe fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface/95 p-3 backdrop-blur">
-        <div className="mx-auto flex max-w-5xl gap-3"><LinkButton variant="spark" to="/scan" className="flex-1"><Barcode size={20} aria-hidden />{t("Scan")}</LinkButton><Button className="flex-1" disabled={finishing} onClick={() => void finish()}>{t("Finish shopping")}</Button></div>
+        <div className="mx-auto flex max-w-5xl gap-3"><LinkButton variant="spark" to="/scan" className="flex-1"><Barcode size={20} aria-hidden />{t("Scan")}</LinkButton><Button className="flex-1" onClick={() => nav(`/lists/${l.id}/receipt`)}>{t("Finish shopping")}</Button></div>
       </div>
 
       <Sheet open={!!editing} onClose={() => setEditing(null)} title={t("Update the price")}>

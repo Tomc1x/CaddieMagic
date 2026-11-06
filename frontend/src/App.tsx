@@ -95,7 +95,7 @@ export function App() {
                 <Route path="/stores/:id/aisles" element={<Aisles />} />
                 <Route path="/stock" element={<Stock />} />
                 <Route path="/stock/:id" element={<StockItemPage />} />
-                <Route path="/receipts/scan" element={<ScanReceipt />} />
+                <Route path="/lists/:id/receipt" element={<ScanReceipt />} />
                 <Route path="/receipts/:id" element={<ReceiptReview />} />
                 <Route path="/spending" element={<Spending />} />
                 <Route path="/recipes" element={<Recipes />} />

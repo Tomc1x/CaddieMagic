@@ -9,6 +9,7 @@ import { Button, Field, IconButton, LinkButton, NutriScore, ProductPic, Sheet, c
 import { ApiError } from "@/lib/api";
 import { LOW_CONFIDENCE, lookupBarcode, productKey, type Product } from "@/lib/catalog";
 import { qtyLabel } from "@/lib/format";
+import { receiptKey, updateLine, useReceipt } from "@/lib/receipts";
 import { useCameraScanner, type CameraStatus } from "@/lib/useCameraScanner";
 
 type Result =
@@ -38,6 +39,17 @@ export function Scanner() {
   const [stocking, setStocking] = useState(false);
   const busyRef = useRef(false);
 
+  // Adresse /scan?receipt=… : on identifie un par un les produits d'un ticket que la liste ne connaît pas.
+  const receiptId = params.get("receipt") ?? undefined;
+  const receipt = useReceipt(receiptId);
+  const missing = receipt.data?.lines.filter((l) => l.state === "unknown") ?? [];
+  const target = missing[0];
+  const linked = useRef<string | null>(null);
+  const done = !!receiptId && receipt.isSuccess && !target;
+  useEffect(() => {
+    if (done) nav(`/receipts/${receiptId}`, { replace: true });
+  }, [done, nav, receiptId]);
+
   async function lookup(raw: string, fromManual = false) {
     if (busyRef.current) return;
     busyRef.current = true;
@@ -46,7 +58,13 @@ export function Scanner() {
       const product = await lookupBarcode(raw);
       qc.setQueryData(productKey(product.id), product);
       setManualOpen(false);
-      setResult({ kind: "found", product });
+      if (target) {
+        await updateLine(receiptId!, target.id, { product_id: product.id });
+        linked.current = raw;
+        await qc.invalidateQueries({ queryKey: receiptKey(receiptId!) });
+      } else {
+        setResult({ kind: "found", product });
+      }
     } catch (e) {
       const status = e instanceof ApiError ? e.status : 0;
       if (status === 404) {
@@ -66,7 +84,13 @@ export function Scanner() {
     }
   }
 
-  const camera = useCameraScanner((c) => void lookup(c), busy || manualOpen || result !== null);
+  // Le même code encore visible par la caméra ne doit pas s'attribuer au produit suivant.
+  const camera = useCameraScanner((c) => { if (c !== linked.current) void lookup(c); }, busy || manualOpen || result !== null || done);
+  const created = target ? `&receipt=${receiptId}&line=${target.id}` : "";
+  async function skip() {
+    await updateLine(receiptId!, target!.id, { decision: "secondary" });
+    await qc.invalidateQueries({ queryKey: receiptKey(receiptId!) });
+  }
 
   // Adresse /scan?code=… (depuis la recherche) : lance la recherche immédiatement.
   const started = useRef(false);
@@ -91,7 +115,7 @@ export function Scanner() {
   return (
     <div className="fixed inset-0 z-40 grid grid-rows-[auto_1fr_auto] bg-[oklch(18%_0.02_50)] text-white">
       <div className="relative z-10 flex items-center justify-between p-4">
-        <IconButton label={t("Close")} onClick={() => nav(-1)} className="text-white hover:bg-white/10"><X size={26} /></IconButton>
+        <IconButton label={t("Close")} onClick={() => (receiptId ? nav(`/receipts/${receiptId}`, { replace: true }) : nav(-1))} className="text-white hover:bg-white/10"><X size={26} /></IconButton>
         <h1 className="font-heading text-xl">{t("Scan a product")}</h1>
         {camera.torchAvailable ? (
           <IconButton label={t("Torch")} aria-pressed={camera.torchOn} onClick={() => void camera.toggleTorch()}
@@ -113,6 +137,13 @@ export function Scanner() {
       </div>
 
       <div className="pb-safe grid gap-3 p-4">
+        {target && (
+          <div className="grid gap-2 rounded-card bg-black/40 p-3">
+            <p className="text-sm text-white/80">{missing.length === 1 ? t("1 product left") : t("{{n}} products left", { n: missing.length })}</p>
+            <p className="truncate text-lg font-semibold">{target.label}</p>
+            <Button variant="ghost" className="min-h-11 text-white" onClick={() => void skip()}>{t("Not worth tracking")}</Button>
+          </div>
+        )}
         <Button variant="secondary" onClick={() => { setManualError(""); setManualOpen(true); }}><Keyboard size={20} aria-hidden />{t("Enter the code manually")}</Button>
       </div>
 
@@ -153,7 +184,7 @@ export function Scanner() {
         {result?.kind === "missing" && (
           <>
             <p className="mb-4 text-ink-2">{t("We checked every source. Add it once and CaddieMagic will remember it for next time.")}</p>
-            <LinkButton to={`/products/new?barcode=${result.code}`} className="w-full">{t("Create this product")}</LinkButton>
+            <LinkButton to={`/products/new?barcode=${result.code}${created}`} className="w-full">{t("Create this product")}</LinkButton>
           </>
         )}
       </Sheet>
@@ -164,7 +195,7 @@ export function Scanner() {
             <p>{result.message}</p>
             <div className="flex flex-wrap gap-2">
               <Button onClick={() => { const c = result.code; setResult(null); void lookup(c); }}>{t("Try again")}</Button>
-              <LinkButton to={`/products/new?barcode=${result.code}`} variant="secondary">{t("Create this product")}</LinkButton>
+              <LinkButton to={`/products/new?barcode=${result.code}${created}`} variant="secondary">{t("Create this product")}</LinkButton>
             </div>
           </div>
         )}
