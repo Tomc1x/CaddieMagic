@@ -53,6 +53,7 @@ INSTALLED_APPS = [
     "apps.shopping",
     "apps.inventory",
     "apps.receipts",
+    "apps.recipes",
 ]
 
 MIDDLEWARE = [
@@ -154,6 +155,9 @@ INVITATION_TTL_DAYS = int(env("INVITATION_TTL_DAYS", "7") or 7)
 
 # Sources de produits interrogées dans cet ordre (toutes gratuites, aucune clé requise).
 PRODUCT_PROVIDERS = env_list("PRODUCT_PROVIDERS", "openfoodfacts,openproductsfacts,upcitemdb")
+
+# Sources de recettes en ligne (gratuites, sans clé). Vide : recettes personnelles seulement.
+RECIPE_PROVIDERS = env_list("RECIPE_PROVIDERS", "themealdb")
 
 # Lecture des tickets : Tesseract en local par défaut. Le moteur doit être installé (langues fra et eng).
 OCR_PROVIDER = env("OCR_PROVIDER", "tesseract")

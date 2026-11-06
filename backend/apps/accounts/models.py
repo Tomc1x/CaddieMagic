@@ -23,6 +23,7 @@ class Household(models.Model):
     people_count = models.PositiveSmallIntegerField(default=1)
     onboarded = models.BooleanField(default=False)  # l'admin a terminé le parcours de premier lancement
     monthly_budget = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
+    habits = models.JSONField(default=dict, blank=True)  # repas à la maison, jours de courses, portions
     created_at = models.DateTimeField(auto_now_add=True)
 
     def save(self, *args, **kwargs):
