@@ -13,7 +13,7 @@ const submit = () => userEvent.click(screen.getByRole("button", { name: "Save pr
 
 describe("Création depuis un ticket", () => {
   it("associe le nouveau produit à la ligne du ticket et reprend le scan", async () => {
-    const s = signedInServer({ "POST /api/products": ({ body }) => ({ status: 201, body: product({ id: 9, ...body }) }), "PUT /api/receipts/7/lines/4": { body: {} }, "GET /api/receipts/7": { body: { id: 7, lines: [], checked_not_on_receipt: [] } }, "GET /api/stores": { body: [] } });
+    const s = signedInServer({ "POST /api/products": ({ body }) => ({ status: 201, body: product({ id: 9, ...body }) }), "PUT /api/receipts/7/lines/4": { body: {} }, "GET /api/receipts/7": { body: { id: 7, list_id: 1, list_name: "x", store_id: null, store_name: null, purchased_on: "2026-11-06", status: "draft", total: null, lines_total: 0, amount: 0, lines: [], checked_not_on_receipt: [] } }, "GET /api/stores": { body: [] } });
     renderApp("/products/new?barcode=3017620422003&receipt=7&line=4");
     await userEvent.type(await screen.findByLabelText("Name"), "Snickers");
     await userEvent.click(screen.getByRole("button", { name: "Save product" }));
