@@ -65,7 +65,7 @@ export function Shell() {
       <div className="md:pl-64">
         {!online && (
           <div role="status" className="sticky top-0 z-40 flex items-center justify-center gap-2 bg-ink px-4 py-2 text-sm text-paper">
-            <WifiSlash size={16} /> {t("You're offline — changes will sync when you're back.")}
+            <WifiSlash size={16} /> {t("You're offline. Reconnect to save your changes.")}
           </div>
         )}
         <motion.main id="main" key={loc.pathname} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}

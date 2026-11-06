@@ -2,8 +2,7 @@ import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { routeUrl } from "@/components/GoButton";
-import { stores } from "@/data/mock";
-import { fakeServer, user } from "@/test/server";
+import { fakeServer, store as storeFixture, user } from "@/test/server";
 import { renderApp } from "@/test/render";
 
 function setup(extra: Parameters<typeof fakeServer>[0] = {}) {
@@ -139,7 +138,7 @@ describe("Réglages — déconnexion", () => {
 });
 
 describe("routeUrl — application d'itinéraire", () => {
-  const store = stores[0];
+  const store = storeFixture();
   const q = encodeURIComponent(store.address);
 
   it("choisit Waze, Google Maps ou Apple Plans selon la préférence", () => {
