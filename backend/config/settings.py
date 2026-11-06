@@ -54,6 +54,7 @@ INSTALLED_APPS = [
     "apps.inventory",
     "apps.receipts",
     "apps.recipes",
+    "apps.assistant",
 ]
 
 MIDDLEWARE = [
@@ -155,6 +156,11 @@ INVITATION_TTL_DAYS = int(env("INVITATION_TTL_DAYS", "7") or 7)
 
 # Sources de produits interrogées dans cet ordre (toutes gratuites, aucune clé requise).
 PRODUCT_PROVIDERS = env_list("PRODUCT_PROVIDERS", "openfoodfacts,openproductsfacts,upcitemdb")
+
+# LLM facultatif pour commenter la suggestion de courses (vide : aucun). Rien n'en dépend.
+LLM_PROVIDER = env("LLM_PROVIDER", "")
+OLLAMA_URL = env("OLLAMA_URL", "http://localhost:11434")
+OLLAMA_MODEL = env("OLLAMA_MODEL", "llama3.2")
 
 # Sources de recettes en ligne (gratuites, sans clé). Vide : recettes personnelles seulement.
 RECIPE_PROVIDERS = env_list("RECIPE_PROVIDERS", "themealdb")

@@ -1,12 +1,13 @@
 """Ce que le foyer peut cuisiner : correspondance entre ingrédients et stock, quantités comprises."""
 
 from dataclasses import dataclass
+from datetime import date, timedelta
 from decimal import Decimal
 
 from apps.inventory.models import StockItem
 from apps.receipts.matching import LIST_THRESHOLD, similarity, tokens
 
-from .models import RecipeIngredient
+from .models import MealSlot, Recipe, RecipeIngredient
 
 # Unités ramenées au gramme ou au millilitre, pour comparer une recette au stock.
 UNITS = {
@@ -118,3 +119,33 @@ def availability(ingredient: RecipeIngredient, ratio: Decimal, stock: list[Stock
 
 def load_stock() -> list[StockItem]:
     return list(StockItem.objects.select_related("product"))
+
+
+def pieces(ingredient: RecipeIngredient, ratio: Decimal) -> Decimal:
+    """Combien mettre sur une liste : des pièces quand la recette en compte, sinon un conditionnement."""
+    if ingredient.quantity is not None and not ingredient.unit:
+        return (ingredient.quantity * ratio).quantize(Decimal("0.001"))
+    return Decimal("1")
+
+
+@dataclass
+class Need:
+    name: str
+    product_id: int | None
+    quantity: Decimal
+
+
+def week_needs(start: date, days: int = 7) -> list[Need]:
+    """Ce qu'il manque pour cuisiner ces jours-là : les repas prévus avec des restes ne coûtent rien."""
+    stock = load_stock()
+    needs: dict[str, Need] = {}
+    slots = MealSlot.objects.filter(day__gte=start, day__lt=start + timedelta(days=days), recipe__isnull=False, from_leftovers=False)
+    for slot in slots:
+        recipe = Recipe.objects.prefetch_related("ingredients").get(id=slot.recipe_id)
+        ratio = Decimal(slot.people + slot.leftovers) / Decimal(recipe.servings)
+        for ingredient in recipe.ingredients.all():
+            if not availability(ingredient, ratio, stock).have:
+                key = f"p{ingredient.product_id}" if ingredient.product_id else ingredient.name.lower()
+                need = needs.setdefault(key, Need(ingredient.name, ingredient.product_id, Decimal("0")))
+                need.quantity += pieces(ingredient, ratio)
+    return list(needs.values())
