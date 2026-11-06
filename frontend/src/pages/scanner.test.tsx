@@ -1,7 +1,7 @@
 import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { product, signedInServer } from "@/test/server";
+import { product, signedInServer, storePrice } from "@/test/server";
 import { renderApp } from "@/test/render";
 
 const zxing = vi.hoisted(() => ({ create: vi.fn() }));
@@ -49,6 +49,86 @@ const typeCode = async (dialog: HTMLElement, code: string) => {
   await userEvent.type(within(dialog).getByLabelText("Barcode"), code);
   await userEvent.click(within(dialog).getByRole("button", { name: "Look up" }));
 };
+
+describe("Scanner — prix et quantité du produit trouvé", () => {
+  const found = async () => {
+    renderApp("/scan");
+    await typeCode(await openManual(), CODE);
+    return screen.findByRole("dialog", { name: "Product found" });
+  };
+  const list = { id: 4, name: "Saturday shop", store_id: null, archived: false, item_count: 0, checked_count: 0, updated_at: "2026-11-05T10:00:00Z" };
+
+  it("affiche le prix le moins cher et son magasin, avec le prix au kilo ou au litre", async () => {
+    signedInServer({ "GET /api/products/lookup": { body: product({ id: 5, cheapest_store_id: 2, prices_by_store: [storePrice(), storePrice({ store_id: 2, store_name: "Supermarché Nord", price: 0.99, unit_price: 0.99 })] }) } });
+    const d = await found();
+    expect(within(d).getByText("€0.99")).toBeInTheDocument();
+    expect(within(d).getByText("Cheapest at Supermarché Nord · €0.99/L")).toBeInTheDocument();
+  });
+
+  it("nomme simplement le magasin quand il n'y en a qu'un", async () => {
+    signedInServer({ "GET /api/products/lookup": { body: product({ id: 5, cheapest_store_id: 1, prices_by_store: [storePrice()] }) } });
+    expect(within(await found()).getByText("At Marché du Centre · €1.15/L")).toBeInTheDocument();
+  });
+
+  it("se replie sur le prix de la communauté", async () => {
+    signedInServer({ "GET /api/products/lookup": { body: product({ id: 5 }) }, "GET /api/products/5/external-prices": { body: { median: 2.4, count: 6, source: "openprices", items: [] } } });
+    const d = await found();
+    expect(await within(d).findByText("≈ €2.40")).toBeInTheDocument();
+    expect(within(d).getByText("Community price (Open Prices)")).toBeInTheDocument();
+  });
+
+  it("dit quand aucun prix n'est connu, sans en inventer", async () => {
+    signedInServer({ "GET /api/products/lookup": { body: product({ id: 5 }) }, "GET /api/products/5/external-prices": { body: { median: null, count: 0, source: "openprices", items: [] } } });
+    expect(await within(await found()).findByText("No price yet")).toBeInTheDocument();
+  });
+
+  it("calcule le total selon la quantité", async () => {
+    signedInServer({ "GET /api/products/lookup": { body: product({ id: 5, cheapest_store_id: 1, prices_by_store: [storePrice()] }) } });
+    const d = await found();
+    expect(within(d).getByLabelText("Quantity")).toHaveValue("1");
+    await userEvent.click(within(d).getByRole("button", { name: "More" }));
+    expect(within(d).getByLabelText("Quantity")).toHaveValue("2");
+    expect(within(d).getByText("€2.30 for 2")).toBeInTheDocument();
+  });
+
+  it("met la quantité choisie sur la liste", async () => {
+    const s = signedInServer({ "GET /api/products/lookup": { body: product({ id: 5 }) }, "GET /api/lists": { body: [list] }, "POST /api/lists/4/items": { status: 201, body: {} } });
+    const d = await found();
+    await userEvent.clear(within(d).getByLabelText("Quantity"));
+    await userEvent.type(within(d).getByLabelText("Quantity"), "3");
+    await userEvent.click(within(d).getByRole("button", { name: "Add to list" }));
+    const sheet = await screen.findByRole("dialog", { name: "Add to a list" });
+    await userEvent.click(await within(sheet).findByRole("button", { name: /Saturday shop/ }));
+    await waitFor(() => expect(s.called("POST /api/lists/4/items")[0].body).toEqual({ product_id: 5, quantity: 3 }));
+  });
+
+  it("préremplit la quantité de l'ajout au stock", async () => {
+    signedInServer({ "GET /api/products/lookup": { body: product({ id: 5 }) } });
+    const d = await found();
+    await userEvent.click(within(d).getByRole("button", { name: "More" }));
+    await userEvent.click(within(d).getByRole("button", { name: "Add to stock" }));
+    expect(within(await screen.findByRole("dialog", { name: "Add to stock" })).getByLabelText("Quantity")).toHaveValue("2");
+  });
+
+  it("refuse une quantité invalide avant d'ouvrir la suite", async () => {
+    signedInServer({ "GET /api/products/lookup": { body: product({ id: 5 }) } });
+    const d = await found();
+    await userEvent.clear(within(d).getByLabelText("Quantity"));
+    await userEvent.type(within(d).getByLabelText("Quantity"), "0");
+    await userEvent.click(within(d).getByRole("button", { name: "Add to list" }));
+    expect(await within(d).findByText("Enter a quantity above 0 and below 1000, with at most 3 decimals")).toBeInTheDocument();
+    expect(screen.queryByRole("dialog", { name: "Add to a list" })).not.toBeInTheDocument();
+  });
+
+  it("repart à 1 pour le produit suivant", async () => {
+    signedInServer({ "GET /api/products/lookup": { body: product({ id: 5 }) } });
+    const d = await found();
+    await userEvent.click(within(d).getByRole("button", { name: "More" }));
+    await userEvent.click(within(d).getByRole("button", { name: "Scan another" }));
+    await typeCode(await openManual(), CODE);
+    expect(within(await screen.findByRole("dialog", { name: "Product found" })).getByLabelText("Quantity")).toHaveValue("1");
+  });
+});
 
 describe("Scanner — ajout au stock", () => {
   it("propose d'ajouter le produit trouvé au stock", async () => {
