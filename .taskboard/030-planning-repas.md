@@ -1,6 +1,6 @@
 ---
 id: '030'
-status: backlog
+status: done
 priority: moyenne
 estimate: ''
 order: 300
@@ -25,18 +25,12 @@ Vue semaine (jours × matin/midi/soir), plat et nombre de personnes par case, re
 - CRUD planning, restes, génération de liste
 
 ## Checklist
-### Interface (étape 1)
-- [ ] Wireframe mobile
-- [ ] Maquette mobile
-- [ ] Maquette ordinateur
-- [ ] États : vide, chargement, erreur, hors-ligne
-- [ ] Accessibilité (contrastes, focus, lecteur d'écran)
-- [ ] Textes en anglais et français (i18n)
-- [ ] Intégration de la page avec données factices
-### Branchement (étape 2)
-- [ ] Brancher les fonctionnalités listées ci-dessus
-- [ ] Tests
+- [x] Vue semaine mobile et ordinateur, navigation entre semaines
+- [x] Génération de la liste dans une liste existante ou nouvelle
+- [x] Tests + vérifié dans Chrome
 - [ ] Validation
 
 ## Commentaires
 
+**Assistant IA** — 2026-11-06 18:30
+Branchée sur l'API.

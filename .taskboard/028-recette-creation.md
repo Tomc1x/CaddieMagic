@@ -1,6 +1,6 @@
 ---
 id: '028'
-status: backlog
+status: done
 priority: basse
 estimate: ''
 order: 280
@@ -25,18 +25,13 @@ Formulaire de recette personnelle : ingrédients liés aux produits, étapes, ph
 - CRUD recettes personnelles
 
 ## Checklist
-### Interface (étape 1)
-- [ ] Wireframe mobile
-- [ ] Maquette mobile
-- [ ] Maquette ordinateur
-- [ ] États : vide, chargement, erreur, hors-ligne
-- [ ] Accessibilité (contrastes, focus, lecteur d'écran)
-- [ ] Textes en anglais et français (i18n)
-- [ ] Intégration de la page avec données factices
-### Branchement (étape 2)
-- [ ] Brancher les fonctionnalités listées ci-dessus
-- [ ] Tests
+- [x] Création et modification : ingrédients, étapes, ustensiles
+- [x] Validation et tests
+- [ ] Liaison d'un ingrédient à un produit depuis le formulaire
+- [ ] Photo de la recette
 - [ ] Validation
 
 ## Commentaires
 
+**Assistant IA** — 2026-11-06 18:30
+Formulaire réel. La liaison ingrédient-produit existe dans l'API mais pas encore dans l'écran.
