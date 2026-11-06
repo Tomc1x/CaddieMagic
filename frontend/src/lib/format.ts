@@ -9,6 +9,10 @@ export const amount = (n: number) => new Intl.NumberFormat(loc(), { maximumFract
 /** Mois « 2026-11 » : « nov. » ou « novembre 2026 ». */
 export const monthLabel = (key: string, style: "short" | "long") =>
   new Intl.DateTimeFormat(loc(), style === "short" ? { month: "short", timeZone: "UTC" } : { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${key}-01`));
+/** Aujourd'hui sur le fuseau de l'appareil (et non en UTC, décalé en début de nuit). */
+export const todayIso = () => new Date().toLocaleDateString("en-CA");
+export const addDays = (iso: string, days: number) => new Date(Date.parse(iso) + days * 86_400_000).toISOString().slice(0, 10);
+export const weekdayLabel = (iso: string) => new Intl.DateTimeFormat(loc(), { weekday: "short", day: "numeric", timeZone: "UTC" }).format(new Date(iso));
 export const shortDate = (iso: string) => new Intl.DateTimeFormat(loc(), { day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(iso));
 export const longDate = (iso: string) => new Intl.DateTimeFormat(loc(), { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" }).format(new Date(iso));
 
