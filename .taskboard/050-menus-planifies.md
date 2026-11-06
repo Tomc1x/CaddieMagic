@@ -29,13 +29,20 @@ Un formulaire choisit la période. L'application propose des plats aimés et éq
 - IA : traduction et étiquetage des recettes, résultats enregistrés pour ne jamais rappeler le modèle. Pour l'instant réservée au propriétaire de l'instance ; l'option IA pour les autres foyers viendra plus tard.
 
 ## Checklist
-- [ ] Étape 1 : fournisseur LLM compatible OpenAI, traduction et étiquetage enregistrés, essai sur 20 recettes
-- [ ] Étape 2 : like/dislike et profil de goûts
-- [ ] Étape 3 : générateur de menus (équilibre, budget, moins cher, exclusions), écran de proposition
-- [ ] Étape 4 : planning et listes, semaine puis mois
-- [ ] Étape 5 : suivi calorique estimé
+- [x] Étape 1 : fournisseur LLM compatible OpenAI, traduction et étiquetage enregistrés
+- [ ] Essai réel sur 20 recettes : la clé fournie est refusée par OVHcloud (403)
+- [x] Étape 2 : like/dislike et profil de goûts, aliments à éviter
+- [x] Étape 3 : générateur de menus (équilibre, budget, moins cher, exclusions), écran de proposition
+- [x] Étape 4 : planning et listes, semaine et mois
+- [x] Étape 5 : calories estimées et repère modifiable
+- [x] Plats prêts écartés, sauf fabriqués dans le pays du foyer
+- [ ] Vérifier sur de vrais produits la détection des plats prêts (noms de catégories Open Food Facts supposés)
+- [ ] Validation
 
 ## Commentaires
 
 **Assistant IA** — 2026-11-06 22:00
 Carte créée à partir de la discussion. Rien n'est développé. TheMealDB compte environ 790 recettes selon le comptage par catégorie, dont 28 françaises, sans nutrition ni prix.
+
+**Assistant IA** — 2026-11-06 23:30
+Tout est développé et testé avec un faux modèle. Le vrai appel OVHcloud n'a jamais abouti : la clé est refusée, la commande s'arrête désormais au premier refus. Le générateur repose sur des règles et fonctionne sans IA. Quand le budget et l'équilibre s'opposent, l'équilibre gagne et l'écran le dit. Les calories viennent du modèle ou d'une saisie manuelle : sans enrichissement, elles sont absentes.
