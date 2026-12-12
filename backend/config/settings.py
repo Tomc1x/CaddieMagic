@@ -144,6 +144,12 @@ STORAGES = {
 if DEBUG:
     STORAGES["staticfiles"] = {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"}
 
+# Interface compilée (vite build) servie par Django en production : fichiers par WhiteNoise, routes par le repli SPA.
+FRONTEND_DIST = Path(env("FRONTEND_DIST", str(BASE_DIR.parent / "frontend" / "dist")))
+if FRONTEND_DIST.is_dir():
+    WHITENOISE_ROOT = FRONTEND_DIST
+WHITENOISE_MAX_AGE = 3600
+
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 # ── Sécurité ──

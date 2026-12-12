@@ -125,6 +125,8 @@ describe("Scanner — prix et quantité du produit trouvé", () => {
     const d = await found();
     await userEvent.click(within(d).getByRole("button", { name: "More" }));
     await userEvent.click(within(d).getByRole("button", { name: "Scan another" }));
+    // la fiche précédente finit son animation de sortie avant le scan suivant
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Product found" })).not.toBeInTheDocument());
     await typeCode(await openManual(), CODE);
     expect(within(await screen.findByRole("dialog", { name: "Product found" })).getByLabelText("Quantity")).toHaveValue("1");
   });

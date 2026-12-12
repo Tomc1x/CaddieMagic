@@ -1,0 +1,13 @@
+.git
+**/node_modules
+**/.venv
+**/__pycache__
+**/*.pyc
+**/db.sqlite3
+**/.env
+**/.pytest_cache
+**/.ruff_cache
+frontend/dist
+backend/staticfiles
+.taskboard
+docs

@@ -140,7 +140,7 @@ export function Household() {
           }>{t("Household code")}</SectionTitle>
           <Card className="grid gap-2 p-4">
             <p className="text-sm text-ink-2">{t("Share this code: whoever enters it can ask to join. You accept or refuse each request.")}</p>
-            <CopyLink value={household.data.join_code} />
+            <CopyLink value={household.data.join_code} label={t("Household code")} />
           </Card>
         </>
       )}
