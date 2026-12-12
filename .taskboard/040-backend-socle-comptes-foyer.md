@@ -11,7 +11,7 @@ depends_on:
 ask_user_questions: null
 refined: false
 created: '2026-11-04T19:00:00.000Z'
-updated: '2026-11-04T19:00:00.000Z'
+updated: '2026-12-12T05:13:33'
 validated_at: null
 ---
 # Backend — socle Django, comptes et foyer
@@ -32,8 +32,8 @@ Projet Django 5.2 + Django Ninja dans `backend/`. Une instance = un foyer.
 - [x] CSRF réellement vérifié (test dédié) et testé avec le vrai serveur
 - [x] 21 tests pytest, ruff sans erreur
 - [x] Proxy Vite `/api` → Django
-- [ ] Brancher le frontend (cartes 005, 006, 035)
-- [ ] Dockerfile et déploiement (carte 048)
+- [x] Brancher le frontend (cartes 005, 006, 035)
+- [x] Dockerfile et déploiement (carte 048)
 
 ## Commentaires
 **Assistant IA** — 2026-11-04 19:00
@@ -43,3 +43,6 @@ Décisions à valider :
 - Les invitations ne sont pas envoyées par e-mail : l'admin reçoit un jeton à transmettre (aucun SMTP requis). Un envoi par e-mail est possible plus tard.
 - Verrouillage de connexion en cache mémoire (par processus) : suffisant pour un foyer.
 - Mots de passe : validateurs Django (8 caractères minimum, pas trop courant).
+
+**Assistant IA** — 2026-12-12 05:13
+Frontend branché (cartes 005, 006, 035). Dockerfile multi-étapes et déploiement sur Dokploy (environnement de test) : https://caddiemagic.caraibinf.fr. Multi-foyer ajouté (MULTI_HOUSEHOLD).

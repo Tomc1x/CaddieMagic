@@ -7,6 +7,7 @@ from ninja.errors import HttpError
 from apps.catalog import openprices
 from apps.catalog.models import Product
 from apps.foods import services as foods
+from apps.stores.api import household_stores
 from apps.stores.geo import distance_km
 from apps.stores.models import ProductAisle, Store
 
@@ -89,8 +90,8 @@ class StoreRank(Estimate):
 
 
 # ───────── Aides ─────────
-def _get(list_id: int) -> ShoppingList:
-    lst = ShoppingList.objects.filter(id=list_id).first()
+def _get(request, list_id: int) -> ShoppingList:
+    lst = ShoppingList.objects.filter(id=list_id, household=request.household).first()
     if lst is None:
         raise HttpError(404, "List not found.")
     return lst
@@ -174,7 +175,8 @@ def _detail(lst: ShoppingList) -> ListDetail:
         by_food = ProductAisle.objects.filter(store_id=lst.store_id, product__food_id__in=foods).select_related("aisle", "product")
         inherited = {link.product.food_id: (link.aisle.name, link.aisle.position) for link in by_food}
         prices = totals.latest_prices({i.product_id for i in items if i.product_id})
-        estimate = totals.estimate(items, lst.store_id, prices, _external(items, prices))
+        offers = totals.food_offers({i.food_id for i in items if i.food_id and not i.product_id})
+        estimate = totals.estimate(items, lst.store_id, prices, _external(items, prices), offers)
         here = {pid: p for (pid, sid), p in prices.items() if sid == lst.store_id}
     rows = (_item_out(i, aisles, here, inherited) for i in items)
     out = sorted(rows, key=lambda i: (i.aisle_position is None, i.aisle_position or 0, i.id))
@@ -185,24 +187,25 @@ def _detail(lst: ShoppingList) -> ListDetail:
 # ───────── Listes ─────────
 @router.get("/lists", response=list[ListOut])
 def list_lists(request, archived: bool = False):
-    return [_list_out(lst) for lst in ShoppingList.objects.filter(archived=archived).prefetch_related("items")]
+    rows = ShoppingList.objects.filter(household=request.household, archived=archived).prefetch_related("items")
+    return [_list_out(lst) for lst in rows]
 
 
 @router.post("/lists", response={201: ListOut})
 def create_list(request, data: ListIn):
     store = _store(data.store_id)
-    lst = ShoppingList.objects.create(name=_name(data.name), store=store, created_by=request.user)
+    lst = ShoppingList.objects.create(household=request.household, name=_name(data.name), store=store, created_by=request.user)
     return Status(201, _list_out(lst))
 
 
 @router.get("/lists/{list_id}", response=ListDetail)
 def list_detail(request, list_id: int):
-    return _detail(_get(list_id))
+    return _detail(_get(request, list_id))
 
 
 @router.put("/lists/{list_id}", response=ListOut)
 def update_list(request, list_id: int, data: ListIn):
-    lst = _get(list_id)
+    lst = _get(request, list_id)
     store = _store(data.store_id)
     lst.name, lst.store, lst.archived = _name(data.name), store, data.archived
     lst.save()
@@ -211,15 +214,17 @@ def update_list(request, list_id: int, data: ListIn):
 
 @router.delete("/lists/{list_id}", response={204: None})
 def delete_list(request, list_id: int):
-    _get(list_id).delete()
+    _get(request, list_id).delete()
     return Status(204, None)
 
 
 @router.post("/lists/{list_id}/duplicate", response={201: ListOut})
 @transaction.atomic
 def duplicate_list(request, list_id: int):
-    src = _get(list_id)
-    copy = ShoppingList.objects.create(name=f"{src.name} (copy)"[:120], store=src.store, created_by=request.user)
+    src = _get(request, list_id)
+    copy = ShoppingList.objects.create(
+        household=request.household, name=f"{src.name} (copy)"[:120], store=src.store, created_by=request.user
+    )
     ListItem.objects.bulk_create(
         [ListItem(list=copy, product_id=i.product_id, label=i.label, quantity=i.quantity, added_by=request.user) for i in src.items.all()]
     )
@@ -230,7 +235,7 @@ def duplicate_list(request, list_id: int):
 @router.post("/lists/{list_id}/items", response={201: ItemOut})
 @transaction.atomic
 def add_item(request, list_id: int, data: ItemIn):
-    lst = _get(list_id)
+    lst = _get(request, list_id)
     label = data.label.strip()
     if (data.product_id is None) == (not label):
         raise HttpError(422, "Provide either a product or a label.")
@@ -251,8 +256,12 @@ def add_item(request, list_id: int, data: ItemIn):
     return Status(201, _item_out(item))
 
 
-def _item(list_id: int, item_id: int) -> ListItem:
-    it = ListItem.objects.filter(id=item_id, list_id=list_id).select_related("product", "list").first()
+def _item(request, list_id: int, item_id: int) -> ListItem:
+    it = (
+        ListItem.objects.filter(id=item_id, list_id=list_id, list__household=request.household)
+        .select_related("product", "list")
+        .first()
+    )
     if it is None:
         raise HttpError(404, "Item not found.")
     return it
@@ -260,7 +269,7 @@ def _item(list_id: int, item_id: int) -> ListItem:
 
 @router.put("/lists/{list_id}/items/{item_id}", response=ItemOut)
 def update_item(request, list_id: int, item_id: int, data: ItemPatch):
-    it = _item(list_id, item_id)
+    it = _item(request, list_id, item_id)
     if data.quantity is not None:
         it.quantity = Decimal(str(round(data.quantity, 3)))
     if data.checked is not None:
@@ -279,7 +288,7 @@ class ReplaceIn(Schema):
 @transaction.atomic
 def replace_item(request, list_id: int, item_id: int, data: ReplaceIn):
     """Le scan remplace l'aliment sans marque par le produit pris en rayon."""
-    it = _item(list_id, item_id)
+    it = _item(request, list_id, item_id)
     product = Product.objects.filter(id=data.product_id).first()
     if product is None:
         raise HttpError(404, "Product not found.")
@@ -319,7 +328,9 @@ def list_needs(request, product_id: int):
     if not product.food_id:
         return []
     foods_ids = [product.food_id, *([product.food.parent_id] if product.food.parent_id else [])]
-    rows = ListItem.objects.select_related("list").filter(food_id__in=foods_ids, product__isnull=True, checked=False, list__archived=False)
+    rows = ListItem.objects.select_related("list").filter(
+        list__household=request.household, food_id__in=foods_ids, product__isnull=True, checked=False, list__archived=False
+    )
     out = []
     for it in rows.order_by("-list__updated_at", "id"):
         needed = needs.needed_of(it)
@@ -338,7 +349,7 @@ def list_needs(request, product_id: int):
 
 @router.delete("/lists/{list_id}/items/{item_id}", response={204: None})
 def delete_item(request, list_id: int, item_id: int):
-    it = _item(list_id, item_id)
+    it = _item(request, list_id, item_id)
     lst = it.list
     it.delete()
     lst.save(update_fields=["updated_at"])
@@ -349,21 +360,22 @@ def delete_item(request, list_id: int, item_id: int):
 @router.get("/lists/{list_id}/stores", response=list[StoreRank])
 def compare_stores(request, list_id: int, lat: float | None = None, lng: float | None = None):
     """Classe les magasins par coût total de la liste (prix manquants estimés, voir totals.py)."""
-    lst = _get(list_id)
+    lst = _get(request, list_id)
     if (lat is None) != (lng is None):
         raise HttpError(422, "Latitude and longitude go together.")
     items = list(lst.items.all())
-    stores = list(Store.objects.all())
+    stores = list(household_stores(request.household))
     if not items or not stores:
         return []
     prices = totals.latest_prices({i.product_id for i in items if i.product_id})
     external = _external(items, prices)
+    offers = totals.food_offers({i.food_id for i in items if i.food_id and not i.product_id})
     rows = []
     for s in stores:
         dist = None
         if lat is not None and s.latitude is not None:
             dist = round(distance_km(lat, lng, float(s.latitude), float(s.longitude)), 2)
-        rows.append({**totals.estimate(items, s.id, prices, external), "store_id": s.id, "store_name": s.name, "distance_km": dist})
+        rows.append({**totals.estimate(items, s.id, prices, external, offers), "store_id": s.id, "store_name": s.name, "distance_km": dist})
     rows.sort(key=lambda r: (r["total"], r["store_name"]))
     top = max(r["total"] for r in rows)
     return [StoreRank(**r, savings_vs_most_expensive=round(top - r["total"], 2)) for r in rows]

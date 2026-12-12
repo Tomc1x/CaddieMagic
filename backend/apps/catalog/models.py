@@ -33,6 +33,8 @@ class Product(models.Model):
     brand = models.CharField(max_length=120, blank=True)
     quantity = models.DecimalField(max_digits=10, decimal_places=3)  # conditionnement : 500 (g), 1 (L), 6 (pc)…
     unit = models.CharField(max_length=2, choices=Unit.choices)
+    pack_count = models.PositiveSmallIntegerField(default=1)  # lot de 3 briques : 3 portions de quantity / 3
+    bulk = models.BooleanField(default=False)  # vrac ou sans emballage : au stock, on suit le poids ou le nombre de pièces
     kcal = models.DecimalField(max_digits=7, decimal_places=1, null=True, blank=True)
     fat = models.DecimalField(max_digits=6, decimal_places=2, null=True, blank=True)
     sugars = models.DecimalField(max_digits=6, decimal_places=2, null=True, blank=True)
@@ -40,7 +42,7 @@ class Product(models.Model):
     salt = models.DecimalField(max_digits=6, decimal_places=2, null=True, blank=True)
     nutri_score = models.CharField(max_length=1, choices=NutriScore.choices, blank=True, default="")
     allergens = models.JSONField(default=list, blank=True)
-    image_url = models.URLField(max_length=500, blank=True)
+    image_url = models.CharField(max_length=500, blank=True)  # adresse externe ou photo envoyée (/media/…)
     source = models.CharField(max_length=40, default="manual")  # openfoodfacts, upcitemdb, manual…
     ready_meal = models.BooleanField(default=False)  # plat tout prêt : évité, sauf fabriqué dans le pays du foyer
     made_in = models.CharField(max_length=120, blank=True)  # lieu de fabrication, s'il est connu

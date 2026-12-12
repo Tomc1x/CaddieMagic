@@ -6,7 +6,6 @@ from datetime import timedelta
 from django.conf import settings
 from django.contrib.auth.base_user import AbstractBaseUser, BaseUserManager
 from django.contrib.auth.models import PermissionsMixin
-from django.core.exceptions import ValidationError
 from django.db import models
 from django.utils import timezone
 
@@ -16,24 +15,42 @@ class Role(models.TextChoices):
     MEMBER = "member", "Member"
 
 
+JOIN_CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"  # sans 0/O ni 1/I : un code se dicte sans ambiguïté
+
+
+def new_join_code() -> str:
+    raw = "".join(secrets.choice(JOIN_CODE_ALPHABET) for _ in range(6))
+    return f"{raw[:3]}-{raw[3:]}"
+
+
 class Household(models.Model):
-    """Le foyer de l'instance. Une instance = un foyer : une seule ligne est autorisée."""
+    """Un foyer : ses membres partagent listes, stock, tickets, planning…
+
+    Sans `MULTI_HOUSEHOLD`, l'instance n'en crée qu'un ; avec, chacun peut créer le sien ou en rejoindre un.
+    """
 
     name = models.CharField(max_length=120, default="My household")
     people_count = models.PositiveSmallIntegerField(default=1)
     onboarded = models.BooleanField(default=False)  # l'admin a terminé le parcours de premier lancement
     monthly_budget = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
     habits = models.JSONField(default=dict, blank=True)  # repas à la maison, jours de courses, portions
+    join_code = models.CharField(max_length=7, unique=True, null=True, blank=True)  # à partager pour demander à rejoindre
     created_at = models.DateTimeField(auto_now_add=True)
 
+    class Meta:
+        ordering = ["id"]
+
     def save(self, *args, **kwargs):
-        if self._state.adding and Household.objects.exists():
-            raise ValidationError("This instance already has a household.")
+        if not self.join_code:
+            self.join_code = self.unused_code()
         super().save(*args, **kwargs)
 
-    @classmethod
-    def get_solo(cls) -> "Household | None":
-        return cls.objects.first()
+    @staticmethod
+    def unused_code() -> str:
+        while True:
+            code = new_join_code()
+            if not Household.objects.filter(join_code=code).exists():
+                return code
 
     def __str__(self) -> str:
         return self.name
@@ -152,3 +169,31 @@ class PasswordReset(models.Model):
 
     def __str__(self) -> str:
         return f"reset for {self.user}"
+
+
+class JoinStatus(models.TextChoices):
+    PENDING = "pending", "Pending"
+    ACCEPTED = "accepted", "Accepted"
+    REFUSED = "refused", "Refused"
+
+
+class JoinRequest(models.Model):
+    """Demande pour rejoindre un foyer avec son code : un admin du foyer l'accepte ou la refuse."""
+
+    household = models.ForeignKey(Household, on_delete=models.CASCADE, related_name="join_requests")
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="join_requests")
+    status = models.CharField(max_length=10, choices=JoinStatus.choices, default=JoinStatus.PENDING)
+    created_at = models.DateTimeField(auto_now_add=True)
+    decided_at = models.DateTimeField(null=True, blank=True)
+    decided_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+
+    class Meta:
+        ordering = ["-created_at"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["user"], condition=models.Q(status="pending"), name="one_pending_join_request_per_user"
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.user} → {self.household} ({self.status})"

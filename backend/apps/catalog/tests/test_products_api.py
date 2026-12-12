@@ -5,7 +5,7 @@ import pytest
 
 from apps.catalog.models import PriceReading, Product
 from apps.catalog.tests.test_lookup_service import CODE, Fake, data
-from apps.stores.models import Store
+from apps.core.testing import make_store
 
 pytestmark = pytest.mark.django_db
 
@@ -22,7 +22,7 @@ def price(p, s, value, on):
 
 @pytest.fixture
 def stores():
-    return Store.objects.create(name="Marché du Centre"), Store.objects.create(name="Supermarché Nord")
+    return make_store(name="Marché du Centre"), make_store(name="Supermarché Nord")
 
 
 # ───────── Accès ─────────

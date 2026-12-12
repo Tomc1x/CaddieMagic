@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { product, signedInServer } from "@/test/server";
@@ -146,13 +146,31 @@ describe("Détail d'un article", () => {
       ...extra,
     });
 
+  it("montre le dernier prix payé, avec un lien vers le ticket", async () => {
+    signedInServer({
+      "GET /api/stock/1": { body: line({ last_paid: { unit_price: 1.15, purchased_on: "2026-12-01", store_name: "Marché du Centre", receipt_id: 9 } }) },
+      "GET /api/stock/1/movements": { body: [] },
+    });
+    renderApp("/stock/1");
+    expect(await screen.findByText("Price paid")).toBeInTheDocument();
+    expect(screen.getByText(/1[.,]15/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Marché du Centre/ })).toHaveAttribute("href", "/receipts/9");
+  });
+
+  it("invite à scanner un ticket quand aucun prix n'est connu", async () => {
+    signedInServer({ "GET /api/stock/1": { body: line({ last_paid: null }) }, "GET /api/stock/1/movements": { body: [] } });
+    renderApp("/stock/1");
+    expect(await screen.findByText(/scan the receipt of your next shopping/)).toBeInTheDocument();
+  });
+
   it("affiche l'article et son historique", async () => {
     base();
     renderApp("/stock/1");
     expect(await screen.findByRole("heading", { name: "Semi-skimmed milk" })).toBeInTheDocument();
-    expect(screen.getByLabelText("Quantity")).toHaveValue("2");
+    expect(screen.getByLabelText("Left (ml)")).toHaveValue("2000");
+    expect(screen.getByText("2 packs")).toBeInTheDocument();
     expect(screen.getByLabelText("Expiry date")).toHaveValue("2026-12-01");
-    expect(screen.getByLabelText("Minimum before alert")).toHaveValue("1");
+    expect(screen.getByLabelText("Alert below (ml)")).toHaveValue("1000");
     expect(await screen.findByText("From a shopping list")).toBeInTheDocument();
     expect(screen.getByText("−1")).toBeInTheDocument();
     expect(screen.getByText("+3")).toBeInTheDocument();
@@ -162,25 +180,25 @@ describe("Détail d'un article", () => {
   it("enregistre les modifications, y compris le retrait de la date", async () => {
     const s = base();
     renderApp("/stock/1");
-    const qty = await screen.findByLabelText("Quantity");
+    const qty = await screen.findByLabelText("Left (ml)");
     await userEvent.clear(qty);
-    await userEvent.type(qty, "1,5");
+    await userEvent.type(qty, "1500");
     await userEvent.clear(screen.getByLabelText("Location"));
     await userEvent.type(screen.getByLabelText("Location"), "Cellar");
     await userEvent.clear(screen.getByLabelText("Expiry date"));
     await userEvent.click(screen.getByRole("button", { name: "Save" }));
-    await waitFor(() => expect(s.called("PUT /api/stock/1")[0].body).toEqual({ quantity: 1.5, place: "Cellar", expires_on: null, min_quantity: 1 }));
+    await waitFor(() => expect(s.called("PUT /api/stock/1")[0].body).toEqual({ amount: 1500, place: "Cellar", expires_on: null, min_amount: 1000 }));
     expect(await screen.findByText("Saved")).toBeInTheDocument();
   });
 
   it("valide les nombres et affiche les conflits du serveur", async () => {
     const s = base({ "PUT /api/stock/1": { status: 409, body: { detail: "This product is already in the stock at that place." } } });
     renderApp("/stock/1");
-    const qty = await screen.findByLabelText("Quantity");
+    const qty = await screen.findByLabelText("Left (ml)");
     await userEvent.clear(qty);
     await userEvent.type(qty, "abc");
     await userEvent.click(screen.getByRole("button", { name: "Save" }));
-    expect(await screen.findByText("Enter a number from 0 to 999, with at most 3 decimals")).toBeInTheDocument();
+    expect(await screen.findByText("Enter a number of 0 or more, with at most 3 decimals")).toBeInTheDocument();
     expect(s.called("PUT /api/stock/1")).toHaveLength(0);
     await userEvent.clear(qty);
     await userEvent.type(qty, "2");
@@ -211,5 +229,107 @@ describe("Détail d'un article", () => {
     base({ "GET /api/stock/1": { status: 404, body: { detail: "Stock item not found." } } });
     renderApp("/stock/1");
     expect(await screen.findByText("Item not found")).toBeInTheDocument();
+  });
+});
+
+describe("Portions, paquets entamés et vrac", () => {
+  const sauce = line({ id: 2, product_id: 5, name: "Sauce tomate", unit: "ml", pack_quantity: 600, pack_count: 3, base_unit: "ml", quantity: 1, amount: 600, min_amount: 0 });
+  const rice = line({ id: 3, product_id: 6, name: "Riz basmati", brand: "", unit: "kg", pack_quantity: 1, bulk: true, base_unit: "g", quantity: 0.75, amount: 750, min_amount: 0 });
+
+  it("liste : un lot se compte en portions, le vrac au poids, sans boutons − / +", async () => {
+    const s = signedInServer({ "GET /api/stock": { body: [sauce, rice] }, "POST /api/stock/2/adjust": { body: { ...sauce, quantity: 0.666667, amount: 400 } } });
+    renderApp("/stock");
+    const row = (await screen.findByText("Sauce tomate")).closest("li")!;
+    expect(within(row).getByText("Marque Verte · 3 × 200 ml")).toBeInTheDocument();
+    expect(within(row).getByText("3")).toBeInTheDocument();
+    await userEvent.click(within(row).getByRole("button", { name: "Use one Sauce tomate" }));
+    await waitFor(() => expect(s.called("POST /api/stock/2/adjust")[0].body).toEqual({ amount: -200 }));
+    const loose = screen.getByText("Riz basmati").closest("li")!;
+    expect(within(loose).getByText("Bulk")).toBeInTheDocument();
+    expect(within(loose).getByText("750 g")).toBeInTheDocument();
+    expect(within(loose).queryByRole("button", { name: /Use one/ })).not.toBeInTheDocument();
+  });
+
+  it("détail : « j'ai utilisé » retire des grammes précis", async () => {
+    const s = signedInServer({
+      "GET /api/stock/3": { body: rice }, "GET /api/stock/3/movements": { body: [{ id: 1, delta: 0.75, amount: 750, reason: "added", created_at: "2026-12-01T10:00:00Z" }] },
+      "POST /api/stock/3/adjust": { body: { ...rice, amount: 630 } },
+    });
+    renderApp("/stock/3");
+    expect(await screen.findByText("+750 g")).toBeInTheDocument();
+    expect(screen.queryByRole("slider")).not.toBeInTheDocument(); // le vrac n'a pas de paquet à entamer
+    await userEvent.type(screen.getByLabelText("I used (g)"), "120");
+    await userEvent.click(screen.getByRole("button", { name: "Take out" }));
+    await waitFor(() => expect(s.called("POST /api/stock/3/adjust")[0].body).toEqual({ amount: -120 }));
+  });
+
+  it("détail : le curseur règle ce qui reste de la portion entamée", async () => {
+    const s = signedInServer({
+      "GET /api/stock/2": { body: { ...sauce, quantity: 0.666667, amount: 400 } }, "GET /api/stock/2/movements": { body: [] },
+      "PUT /api/stock/2": ({ body }) => ({ body: { ...sauce, ...body } }),
+    });
+    renderApp("/stock/2");
+    expect(await screen.findByText("2 portions")).toBeInTheDocument();
+    const slider = screen.getByRole("slider");
+    expect(slider).toHaveValue("100");
+    fireEvent.change(slider, { target: { value: "25" } });
+    expect(screen.getByText("Opened portion: 25% left")).toBeInTheDocument();
+    expect(screen.getByLabelText("Left (ml)")).toHaveValue("250");
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(s.called("PUT /api/stock/2")[0].body).toMatchObject({ amount: 250 }));
+  });
+
+  it("ajoute du vrac sans code-barres, relié à un aliment", async () => {
+    const s = signedInServer({
+      "GET /api/stock": { body: [] },
+      "GET /api/foods": { body: [{ id: 9, name: "Riz basmati", staple: false, product_count: 0 }] },
+      "POST /api/stock/bulk": ({ body }) => ({ status: 201, body: { ...rice, ...body } }),
+    });
+    renderApp("/stock");
+    await userEvent.click((await screen.findAllByRole("button", { name: "Add to stock" }))[0]);
+    const d = await screen.findByRole("dialog", { name: "Add to stock" });
+    await userEvent.click(within(d).getByRole("button", { name: "Without barcode" }));
+    await userEvent.type(within(d).getByLabelText("What is it?"), "Riz basmati");
+    await userEvent.click(await within(d).findByRole("button", { name: "Riz basmati" }));
+    await userEvent.type(within(d).getByLabelText("Quantity"), "750");
+    await userEvent.type(within(d).getByLabelText("Location"), "Placard");
+    await userEvent.click(within(d).getByRole("button", { name: "Add" }));
+    await waitFor(() => expect(s.called("POST /api/stock/bulk")[0].body).toEqual({ name: "Riz basmati", food_id: 9, amount: 750, unit: "g", place: "Placard", expires_on: null }));
+  });
+
+  it("le vrac trouvé dans le catalogue s'ajoute au poids", async () => {
+    const s = signedInServer({
+      "GET /api/stock": { body: [] },
+      "GET /api/products": { body: { items: [product({ id: 6, name: "Riz basmati", brand: "", quantity: 1, unit: "kg", bulk: true })], total: 1 } },
+      "POST /api/stock": ({ body }) => ({ status: 201, body: { ...rice, ...body } }),
+    });
+    renderApp("/stock");
+    await userEvent.click((await screen.findAllByRole("button", { name: "Add to stock" }))[0]);
+    const d = await screen.findByRole("dialog", { name: "Add to stock" });
+    await userEvent.click(await within(d).findByText("Riz basmati"));
+    await userEvent.type(within(d).getByLabelText("Quantity (g)"), "500");
+    await userEvent.click(within(d).getByRole("button", { name: "Add" }));
+    await waitFor(() => expect(s.called("POST /api/stock")[0].body).toMatchObject({ product_id: 6, amount: 500 }));
+  });
+});
+
+describe("Emplacements déjà utilisés", () => {
+  it("les propose sous le champ, filtrés pendant la saisie, et les remplit d'un appui", async () => {
+    const s = signedInServer({
+      "GET /api/stock": { body: [line({ id: 1, place: "Placard cuisine" }), line({ id: 2, place: "Placard cuisine" }), line({ id: 3, place: "Cave" })] },
+      "GET /api/stock/1": { body: line({ place: "" }) },
+      "GET /api/stock/1/movements": { body: [] },
+      "PUT /api/stock/1": ({ body }) => ({ body: line(body) }),
+    });
+    renderApp("/stock/1");
+    const places = await screen.findByRole("list", { name: "Places already used" });
+    await waitFor(() => expect(within(places).getAllByRole("button").map((b) => b.textContent)).toEqual(["Placard cuisine", "Cave", "Fridge", "Freezer", "Pantry"]));
+    await userEvent.type(screen.getByLabelText("Location"), "pla");
+    expect(within(places).getAllByRole("button").map((b) => b.textContent)).toEqual(["Placard cuisine"]);
+    await userEvent.click(within(places).getByRole("button", { name: "Placard cuisine" }));
+    expect(screen.getByLabelText("Location")).toHaveValue("Placard cuisine");
+    expect(screen.queryByRole("list", { name: "Places already used" })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(s.called("PUT /api/stock/1")[0].body).toMatchObject({ place: "Placard cuisine" }));
   });
 });

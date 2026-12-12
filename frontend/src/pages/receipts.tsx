@@ -4,6 +4,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { Barcode, Camera, Check, PencilSimple, Plus, Trash, UploadSimple, Warning } from "@phosphor-icons/react";
 import { Button, Card, Chip, EmptyState, Field, IconButton, LinkButton, Money, PageHeader, ProductThumb, Row, SectionTitle, Select, Sheet, Skeleton, Stat, cx, useToast } from "@/components/ui";
+import { ReceiptCropper } from "@/components/ReceiptCropper";
 import { ApiError } from "@/lib/api";
 import { useStores } from "@/lib/catalog";
 import { useErrorText } from "@/lib/errors";
@@ -33,11 +34,20 @@ export function ScanReceipt() {
   const [reading, setReading] = useState(false);
   const [error, setError] = useState("");
   const [canType, setCanType] = useState(false);
+  const [framing, setFraming] = useState<File | null>(null);
 
-  async function upload(e: ChangeEvent<HTMLInputElement>) {
+  function pickPhoto(e: ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     e.target.value = ""; // pour pouvoir reprendre la même photo après une erreur
     if (!file) return;
+    setError("");
+    // Recadrer d'abord (si le navigateur sait afficher l'image), puis lire.
+    if (typeof URL.createObjectURL === "function") setFraming(file);
+    else void upload(file);
+  }
+
+  async function upload(file: Blob) {
+    setFraming(null);
     setError("");
     setCanType(false);
     setReading(true);
@@ -78,6 +88,7 @@ export function ScanReceipt() {
     <div className="mx-auto max-w-xl">
       <PageHeader back={`/lists/${id}/shop`} title={t("Your receipt")} subtitle={t("We compare it with your list: what you bought, what you forgot to check, what wasn't planned.")} />
       {error && <div className="mb-4"><Alert>{error}</Alert></div>}
+      {framing ? <Card><ReceiptCropper file={framing} onDone={(image) => void upload(image)} onCancel={() => setFraming(null)} /></Card> : (
       <Card className="grid justify-items-center gap-4 py-8 text-center">
         <div aria-hidden className="grid h-32 w-24 place-items-center rounded-soft border-2 border-dashed border-line bg-surface-2 text-4xl">🧾</div>
         {reading ? (
@@ -85,15 +96,16 @@ export function ScanReceipt() {
         ) : (
           <>
             <div className="flex flex-wrap justify-center gap-3">
-              <label className={cx(pick, "bg-clay text-on-clay")}><Camera size={20} aria-hidden />{t("Take a photo")}<input type="file" accept="image/*" capture="environment" className="sr-only" onChange={(e) => void upload(e)} /></label>
-              <label className={cx(pick, "border-2 border-line")}><UploadSimple size={20} aria-hidden />{t("Import an image")}<input type="file" accept="image/*" className="sr-only" onChange={(e) => void upload(e)} /></label>
+              <label className={cx(pick, "bg-clay text-on-clay")}><Camera size={20} aria-hidden />{t("Take a photo")}<input type="file" accept="image/*" capture="environment" className="sr-only" onChange={pickPhoto} /></label>
+              <label className={cx(pick, "border-2 border-line")}><UploadSimple size={20} aria-hidden />{t("Import an image")}<input type="file" accept="image/*" className="sr-only" onChange={pickPhoto} /></label>
             </div>
             <p className="max-w-sm text-sm text-ink-2">{t("Lay the receipt flat, in good light, with the whole length visible.")}</p>
             {canType && <Button variant="secondary" onClick={() => void byHand()}>{t("Enter it by hand")}</Button>}
           </>
         )}
       </Card>
-      {!reading && <Button variant="ghost" className="mt-3 w-full" disabled={list.isPending} onClick={() => void noReceipt()}>{t("Finish without a receipt")}</Button>}
+      )}
+      {!reading && !framing && <Button variant="ghost" className="mt-3 w-full" disabled={list.isPending} onClick={() => void noReceipt()}>{t("Finish without a receipt")}</Button>}
     </div>
   );
 }
@@ -318,6 +330,14 @@ function Draft({ receipt: r }: { receipt: Receipt }) {
         </section>
       )}
 
+      {!!r.raw_text?.trim() && (
+        <details className="rounded-card border border-line bg-surface p-3">
+          <summary className="tap cursor-pointer font-semibold">{t("Text read on the photo")}</summary>
+          <p className="mt-2 text-sm text-ink-2">{t("A line is missing? Compare with what was read, then add it by hand.")}</p>
+          <pre className="mt-2 max-h-72 overflow-auto whitespace-pre-wrap rounded-field bg-surface-2 p-3 font-mono text-sm">{r.raw_text}</pre>
+        </details>
+      )}
+
       {good.length > 0 && <Group title={t("All good")}>{good.map((l) => <LineRow key={l.id} line={l} onEdit={() => setEditing(l)} />)}</Group>}
 
       {secondary.length > 0 && (
@@ -407,6 +427,8 @@ export function Spending() {
   const d = spending.data;
   const hasAny = d.months.some((m) => m.total > 0);
   const storeMax = Math.max(...d.by_store.map((s) => s.total), 1);
+  const categories = d.by_category ?? [];
+  const categoryMax = Math.max(...categories.map((c) => c.total), 1);
 
   return (
     <div>
@@ -418,6 +440,13 @@ export function Spending() {
             <Stat label={t("Previous month")} value={<Money value={d.previous_total} />} />
             <Stat label={t("Secondary products")} value={<Money value={d.secondary_total} />} hint={<span className="text-ink-2">{t("outside your stock")}</span>} />
           </div>
+          {!!d.savings_lines && (
+            <p className="mt-3 rounded-card bg-sage-soft p-3 text-sm">
+              {d.savings
+                ? t("By choosing your stores, you saved {{amount}} this month compared with your other stores.", { amount: money(d.savings) })
+                : t("This month, you didn't pay less than in your other stores.")}
+            </p>
+          )}
           <SectionTitle>{t("Monthly spending")}</SectionTitle>
           <Card><MonthBars data={d} onSelect={setMonth} /></Card>
           {d.by_store.length > 0 && (
@@ -428,6 +457,19 @@ export function Spending() {
                   <div key={s.store_id ?? "none"}>
                     <div className="mb-1 flex justify-between gap-3"><span className="min-w-0 truncate font-semibold">{s.name ?? t("Unknown store")}</span><Money value={s.total} /></div>
                     <div aria-hidden className="h-3 rounded-full bg-surface-2"><div className="h-full rounded-full bg-sage" style={{ width: `${(s.total / storeMax) * 100}%` }} /></div>
+                  </div>
+                ))}
+              </Card>
+            </>
+          )}
+          {categories.length > 0 && (
+            <>
+              <SectionTitle>{t("By aisle")}</SectionTitle>
+              <Card className="grid gap-3">
+                {categories.map((c) => (
+                  <div key={c.name ?? "none"}>
+                    <div className="mb-1 flex justify-between gap-3"><span className="min-w-0 truncate font-semibold">{c.name ?? t("Other")}</span><Money value={c.total} /></div>
+                    <div aria-hidden className="h-3 rounded-full bg-surface-2"><div className="h-full rounded-full bg-clay" style={{ width: `${(c.total / categoryMax) * 100}%` }} /></div>
                   </div>
                 ))}
               </Card>

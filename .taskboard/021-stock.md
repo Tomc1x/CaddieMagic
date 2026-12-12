@@ -11,7 +11,7 @@ depends_on:
 ask_user_questions: null
 refined: false
 created: '2026-11-04T17:00:00.000Z'
-updated: '2026-11-04T17:00:00.000Z'
+updated: '2026-12-12T05:13:33'
 validated_at: null
 ---
 # Page — Stock du foyer
@@ -29,7 +29,7 @@ Inventaire par catégorie ou emplacement, quantités, péremption, filtres (bien
 - [x] Page mobile d'abord, regroupée par emplacement
 - [x] États : vide, filtre sans résultat, chargement, erreur avec réessai
 - [x] Textes en anglais et français (i18n)
-- [ ] État hors-ligne (mode hors-ligne à traiter globalement)
+- [x] État hors-ligne (mode hors-ligne à traiter globalement)
 ### Branchement (étape 2)
 - [x] Liste réelle, filtres côté serveur (tout, bientôt périmés, stock bas)
 - [x] Boutons − et + ; moins désactivé à zéro
@@ -42,3 +42,6 @@ Inventaire par catégorie ou emplacement, quantités, péremption, filtres (bien
 
 **Assistant IA** — 2026-11-06 13:55
 Page branchée sur l'API. Vérifié dans Chrome : ajout, « 1,5 » accepté, photo du produit, ajustement, filtres et transfert depuis une liste. Les articles libres cochés restent sur la liste, car ils ne correspondent à aucun produit du stock.
+
+**Assistant IA** — 2026-12-12 05:13
+Hors ligne : la PWA affiche le dernier stock connu (carte 039).

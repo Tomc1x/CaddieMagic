@@ -1,15 +1,15 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import { Key, Trash, UserPlus, X } from "@phosphor-icons/react";
+import { ArrowsClockwise, Check, Key, Trash, UserPlus, X } from "@phosphor-icons/react";
 import { Button, Card, Chip, Field, IconButton, PageHeader, SectionTitle, Select, Sheet, Skeleton } from "@/components/ui";
 import { CopyLink } from "@/components/CopyLink";
 import { useErrorText } from "@/lib/errors";
 import { useUser } from "@/lib/auth";
 import { shortDate } from "@/lib/format";
 import {
-  createInvitation, householdKey, inviteLink, issuePasswordReset, resetLink, invitationsKey, membersKey, removeMember, revokeInvitation, saveHousehold, setMemberRole,
-  useHousehold, useInvitations, useMembers, type InvitationCreated, type Member,
+  createInvitation, decideJoin, householdKey, inviteLink, issuePasswordReset, joinRequestsKey, newJoinCode, resetLink, invitationsKey, membersKey, removeMember,
+  revokeInvitation, saveHousehold, setMemberRole, useHousehold, useInvitations, useJoinRequests, useMembers, type InvitationCreated, type Member,
 } from "@/lib/household";
 
 const isEmail = (v: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.trim());
@@ -22,6 +22,7 @@ export function Household() {
   const household = useHousehold();
   const members = useMembers();
   const invitations = useInvitations(isAdmin);
+  const joinRequests = useJoinRequests(isAdmin);
 
   const [actionError, setActionError] = useState("");
   const [inviteOpen, setInviteOpen] = useState(false);
@@ -41,6 +42,17 @@ export function Household() {
     onSuccess: () => { setActionError(""); setToRemove(null); },
     onError: (e) => { setActionError(msg(e)); setToRemove(null); },
     onSettled: refreshMembers,
+  });
+  const codeM = useMutation({
+    mutationFn: newJoinCode,
+    onSuccess: (h) => qc.setQueryData(householdKey, h),
+    onError: (e) => setActionError(msg(e)),
+  });
+  const decideM = useMutation({
+    mutationFn: (v: { id: number; accept: boolean }) => decideJoin(v.id, v.accept),
+    onSuccess: () => setActionError(""),
+    onError: (e) => setActionError(msg(e)),
+    onSettled: () => { void qc.invalidateQueries({ queryKey: joinRequestsKey }); void refreshMembers(); },
   });
   const revokeM = useMutation({
     mutationFn: (id: number) => revokeInvitation(id),
@@ -103,6 +115,35 @@ export function Household() {
           ))}
         </ul>
       </Card>
+
+      {isAdmin && joinRequests.data && joinRequests.data.length > 0 && (
+        <>
+          <SectionTitle>{t("Requests to join")}</SectionTitle>
+          <Card className="py-1">
+            <ul>
+              {joinRequests.data.map((r) => (
+                <li key={r.id} className="flex min-h-14 flex-wrap items-center gap-3 border-b border-dashed border-line py-2 last:border-0">
+                  <div className="min-w-0 flex-1 basis-40"><p className="font-semibold">{r.name || r.email}</p><p className="truncate text-sm text-ink-2">{r.email}</p></div>
+                  <Button variant="ghost" disabled={decideM.isPending} onClick={() => decideM.mutate({ id: r.id, accept: false })}><X size={18} aria-hidden />{t("Refuse")}</Button>
+                  <Button disabled={decideM.isPending} onClick={() => decideM.mutate({ id: r.id, accept: true })}><Check size={18} aria-hidden />{t("Accept")}</Button>
+                </li>
+              ))}
+            </ul>
+          </Card>
+        </>
+      )}
+
+      {isAdmin && household.data.join_code && (
+        <>
+          <SectionTitle action={
+            <Button variant="ghost" disabled={codeM.isPending} onClick={() => codeM.mutate()}><ArrowsClockwise size={18} aria-hidden />{t("New code")}</Button>
+          }>{t("Household code")}</SectionTitle>
+          <Card className="grid gap-2 p-4">
+            <p className="text-sm text-ink-2">{t("Share this code: whoever enters it can ask to join. You accept or refuse each request.")}</p>
+            <CopyLink value={household.data.join_code} label={t("Household code")} />
+          </Card>
+        </>
+      )}
 
       {isAdmin && invitations.data && invitations.data.length > 0 && (
         <>
@@ -230,7 +271,9 @@ function InviteSheet({ open, onClose }: { open: boolean; onClose: () => void }) 
       {created ? (
         <div className="grid gap-3">
           <p className="font-semibold">{created.email}</p>
-          <p className="text-sm text-ink-2">{t("Send them this link — it's shown only once.")}</p>
+          <p className="text-sm text-ink-2">
+            {created.emailed ? t("We emailed them this link. You can also share it — it's shown only once.") : t("Send them this link — it's shown only once.")}
+          </p>
           <CopyLink value={inviteLink(created.token)} />
           <div className="flex justify-end"><Button onClick={onClose}>{t("Done")}</Button></div>
         </div>

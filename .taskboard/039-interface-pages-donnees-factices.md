@@ -12,7 +12,7 @@ depends_on:
 ask_user_questions: null
 refined: false
 created: '2026-11-04T18:00:00.000Z'
-updated: '2026-11-04T18:00:00.000Z'
+updated: '2026-12-12T05:13:33'
 validated_at: null
 ---
 # Interface — socle frontend et toutes les pages (données factices)
@@ -33,7 +33,7 @@ Stack : Vite 7 + React 19 + TypeScript + Tailwind v4 (tokens de `design/tokens.c
 - [x] Adaptation mobile : audit automatique des 35 routes à 320, 360 et 390 px (0 débordement, zones tactiles ≥ 44 px), pas de régression à 1280 px
 - [ ] Vérification visuelle page par page sur mobile et ordinateur (accueil, fiche produit, choix du magasin, scanner, liste, planning contrôlés)
 - [ ] Audit d'accessibilité (clavier, lecteur d'écran) et Lighthouse
-- [ ] Mode hors-ligne réel (service worker / PWA) : seul l'indicateur est en place
+- [x] Mode hors-ligne réel (service worker / PWA) : seul l'indicateur est en place
 
 ## Commentaires
 **Assistant IA** — 2026-11-04 18:00
@@ -48,3 +48,6 @@ Points à savoir :
 **Assistant IA** — 2026-11-04 20:00
 Adaptation mobile faite. L'audit (`frontend/scripts/mobile-audit.js`) avait trouvé 7 pages qui débordaient à 360 px, des cases à cocher et interrupteurs trop petits, et un planning en tableau de 7 colonnes. Corrigé à la racine : colonne de grille unique par défaut, champs `min-w-0`, zones tactiles de 44 px, planning en cartes par jour sur téléphone, actions d'en-tête sous le titre, total de la liste remonté en haut.
 Limite : testé en émulation Chrome, pas sur un vrai téléphone. La caméra du scanner exigera HTTPS (le navigateur la refuse en HTTP hors localhost).
+
+**Assistant IA** — 2026-12-12 05:13
+PWA : service worker (interface en cache, lectures de l'API en réseau d'abord puis dernières données connues hors ligne, écritures jamais mises en cache, cache vidé à la déconnexion) et manifeste d'installation.

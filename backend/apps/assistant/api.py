@@ -18,8 +18,8 @@ from apps.recipes.models import MealSlot
 from apps.shopping.models import ListItem, ShoppingList
 from apps.shopping.needs import add_need
 
-from . import llm, mcp, services, webhooks
-from .models import Integration, PlannedTrip
+from . import llm, mcp, push, services, webhooks
+from .models import Integration, PlannedTrip, PushSubscription
 
 router = Router(tags=["assistant"])
 MEAL_HOURS = {"morning": 8, "noon": 12, "evening": 19}
@@ -115,20 +115,57 @@ class IncomingOut(Schema):
 # ───────── Alertes ─────────
 @router.get("/alerts", response=list[AlertOut])
 def alerts(request):
-    return services.alerts(Integration.solo().alerts)
+    return services.alerts(request.household, Integration.of(request.household).alerts)
 
 
 @router.get("/alerts/settings", response=AlertPrefs)
 def alert_settings(request):
-    return Integration.solo().alerts
+    return Integration.of(request.household).alerts
 
 
 @router.put("/alerts/settings", response=AlertPrefs)
 def update_alert_settings(request, data: AlertPrefs):
-    i = Integration.solo()
+    i = Integration.of(request.household)
     i.alert_prefs = data.model_dump()
     i.save()
     return i.alerts
+
+
+# ───────── Notifications sur cet appareil (Web Push) ─────────
+class PushKeys(Schema):
+    p256dh: str = Field(max_length=200)
+    auth: str = Field(max_length=100)
+
+
+class PushIn(Schema):
+    endpoint: str = Field(max_length=1000, pattern=r"^https://")
+    keys: PushKeys
+
+
+class PushKeyOut(Schema):
+    public_key: str | None
+
+
+@router.get("/push/key", response=PushKeyOut)
+def push_key(request):
+    """Clé publique pour s'abonner ; vide si l'instance n'envoie pas de notifications."""
+    return PushKeyOut(public_key=settings.VAPID_PUBLIC_KEY if push.enabled() else None)
+
+
+@router.post("/push/subscriptions", response={201: None})
+def subscribe(request, data: PushIn):
+    if not push.enabled():
+        raise HttpError(404, "Notifications are not available on this server.")
+    PushSubscription.objects.update_or_create(
+        endpoint=data.endpoint, defaults={"user": request.user, "p256dh": data.keys.p256dh, "auth": data.keys.auth}
+    )
+    return Status(201, None)
+
+
+@router.delete("/push/subscriptions", response={204: None})
+def unsubscribe(request, endpoint: str):
+    PushSubscription.objects.filter(user=request.user, endpoint=endpoint).delete()
+    return Status(204, None)
 
 
 # ───────── Prochaines courses ─────────
@@ -147,21 +184,26 @@ def _trip_out(s: services.Suggestion) -> TripOut:
 
 @router.get("/next-trip", response=TripOut)
 def next_trip(request, params: Query[TripQuery]):
-    return _trip_out(services.suggest(params.after))
+    return _trip_out(services.suggest(request.household, params.after))
 
 
 @router.post("/next-trip/accept", response={201: AcceptOut})
 @transaction.atomic
 def accept_trip(request, data: AcceptIn):
-    s = services.suggest(data.after)
+    s = services.suggest(request.household, data.after)
     if not s.items:
         raise HttpError(409, "There is nothing to buy for now.")
-    lst = ShoppingList.objects.create(name=data.name.strip(), store=s.store, created_by=request.user)
+    lst = ShoppingList.objects.create(household=request.household, name=data.name.strip(), store=s.store, created_by=request.user)
     for i in s.items:
         product = Product.objects.filter(id=i.product_id).first() if i.product_id else None
         add_need(lst, name=i.name, food=i.food, product=product, amount=i.amount, note=i.note, fallback=i.quantity, user=request.user)
-    PlannedTrip.objects.create(day=s.day, list=lst, store=s.store)
-    webhooks.emit("trip_planned", {"date": s.day.isoformat(), "list": lst.name, "items": len(s.items)})
+    PlannedTrip.objects.create(household=request.household, day=s.day, list=lst, store=s.store)
+    push.notify_household(
+        request.household,
+        push.text("trip_planned", name=request.user.name or request.user.email, date=s.day.isoformat()),
+        url=f"/lists/{lst.id}", exclude=request.user,
+    )  # fmt: skip
+    webhooks.emit(request.household, "trip_planned", {"date": s.day.isoformat(), "list": lst.name, "items": len(s.items)})
     return Status(201, AcceptOut(list_id=lst.id))
 
 
@@ -170,7 +212,7 @@ def advice(request):
     model = llm.provider()
     if model is None:
         raise HttpError(404, "No language model is configured.")
-    s = services.suggest()
+    s = services.suggest(request.household)
     items = ", ".join(f"{i.name} ({i.reason})" for i in s.items) or "nothing"
     prompt = (
         "You help a household plan grocery shopping. In two short sentences, explain when to shop and why. "
@@ -200,7 +242,7 @@ def _integration_out(i: Integration) -> IntegrationOut:
 @router.get("/integrations", response=IntegrationOut)
 def integrations(request):
     require_admin(request)
-    return _integration_out(Integration.solo())
+    return _integration_out(Integration.of(request.household))
 
 
 @router.put("/integrations", response=IntegrationOut)
@@ -209,7 +251,7 @@ def update_integrations(request, data: IntegrationIn):
     url = data.n8n_url.strip()
     if data.n8n_enabled and not url.startswith(("http://", "https://")):
         raise HttpError(422, "Enter the address of your n8n webhook.")
-    i = Integration.solo()
+    i = Integration.of(request.household)
     i.n8n_enabled, i.n8n_url, i.mcp_enabled, i.ics_enabled = data.n8n_enabled, url, data.mcp_enabled, data.ics_enabled
     if i.ics_enabled and not i.ics_token:
         i.ics_token = secrets.token_urlsafe(32)
@@ -222,7 +264,7 @@ def new_token(request):
     """Crée un nouveau jeton, affiché une seule fois ; l'ancien cesse de fonctionner."""
     require_admin(request)
     token = secrets.token_urlsafe(32)
-    i = Integration.solo()
+    i = Integration.of(request.household)
     i.api_token_hash = _digest(token)
     i.save()
     return TokenOut(token=token)
@@ -234,14 +276,22 @@ def _digest(token: str) -> str:
 
 
 class ApiToken(HttpBearer):
+    """Jeton d'un foyer (n8n, MCP) : il donne accès à ce foyer-là, et à lui seul."""
+
     def authenticate(self, request, token):
-        stored = Integration.solo().api_token_hash
-        return bool(stored) and hmac.compare_digest(stored, _digest(token))
+        if not token:
+            return None
+        found = Integration.objects.select_related("household").filter(api_token_hash=_digest(token)).first()
+        if found is None or not hmac.compare_digest(found.api_token_hash, _digest(token)):
+            return None
+        request.household, request.integration = found.household, found
+        return found
 
 
 @router.post("/hooks/list-items", auth=ApiToken(), response={201: IncomingOut})
 def incoming_item(request, data: IncomingItem):
-    lst = ShoppingList.objects.filter(id=data.list_id).first() if data.list_id else ShoppingList.objects.filter(archived=False).first()
+    lists = ShoppingList.objects.filter(household=request.household)
+    lst = lists.filter(id=data.list_id).first() if data.list_id else lists.filter(archived=False).first()
     if lst is None:
         raise HttpError(404, "List not found.")
     ListItem.objects.create(list=lst, label=data.label.strip())
@@ -251,13 +301,13 @@ def incoming_item(request, data: IncomingItem):
 
 @router.post("/mcp", auth=ApiToken())
 def mcp_endpoint(request):
-    if not Integration.solo().mcp_enabled:
+    if not request.integration.mcp_enabled:
         raise HttpError(404, "The MCP server is disabled.")
     try:
         message = json.loads(request.body)
     except ValueError:
         return JsonResponse({"jsonrpc": "2.0", "id": None, "error": {"code": -32700, "message": "Parse error"}})
-    answer = mcp.handle(message)
+    answer = mcp.handle(request.household, message)
     return HttpResponse(status=202) if answer is None else JsonResponse(answer)
 
 
@@ -267,14 +317,14 @@ def _escape(text: str) -> str:
 
 @router.get("/calendar.ics", auth=None)
 def calendar(request, token: str = ""):
-    i = Integration.solo()
-    if not (i.ics_enabled and i.ics_token and token and hmac.compare_digest(i.ics_token, token)):
+    i = Integration.objects.filter(ics_token=token).first() if token else None
+    if not (i and i.ics_enabled and i.ics_token and hmac.compare_digest(i.ics_token, token)):
         raise HttpError(404, "Not found.")
     today = date.today()
     until = today + timedelta(days=CALENDAR_DAYS)
     stamp = f"{today:%Y%m%d}T000000Z"
     lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//CaddieMagic//FR", "X-WR-CALNAME:CaddieMagic"]
-    for s in MealSlot.objects.select_related("recipe").filter(day__gte=today, day__lte=until):
+    for s in MealSlot.objects.select_related("recipe").filter(household=i.household_id, day__gte=today, day__lte=until):
         lines += [
             "BEGIN:VEVENT",
             f"UID:meal-{s.id}@caddiemagic",
@@ -283,7 +333,7 @@ def calendar(request, token: str = ""):
             f"SUMMARY:{_escape(s.name)}",
             "END:VEVENT",
         ]
-    for t in PlannedTrip.objects.select_related("store").filter(day__gte=today, day__lte=until):
+    for t in PlannedTrip.objects.select_related("store").filter(household=i.household_id, day__gte=today, day__lte=until):
         title = f"Shopping: {t.store.name}" if t.store_id else "Shopping"
         lines += [
             "BEGIN:VEVENT",

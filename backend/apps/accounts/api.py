@@ -4,10 +4,10 @@ from django.http import HttpRequest
 from django.middleware.csrf import get_token
 from ninja import Router, Schema, Status
 from ninja.errors import HttpError
-from ninja.security import APIKeyCookie
+from ninja.security import APIKeyCookie, django_auth
 
 from . import services
-from .models import Household, Invitation, PasswordReset, User
+from .models import Household, Invitation, JoinRequest, JoinStatus, PasswordReset, User
 from .services import ServiceError
 
 router = Router(tags=["accounts"])
@@ -65,6 +65,34 @@ class HouseholdOut(Schema):
     name: str
     people_count: int
     onboarded: bool
+    join_code: str | None = None  # visible des admins seulement
+
+
+class HouseholdCreateIn(Schema):
+    name: str = ""
+    people_count: int = 1
+
+
+class JoinIn(Schema):
+    code: str
+
+
+class MyJoinRequest(Schema):
+    id: int
+    household_name: str
+    status: str
+    created_at: str
+
+
+class JoinRequestOut(Schema):
+    id: int
+    name: str
+    email: str
+    created_at: str
+
+
+class JoinDecision(Schema):
+    accept: bool
 
 
 class InvitationInfo(Schema):
@@ -105,6 +133,7 @@ class InviteOut(Schema):
 
 class InviteCreated(InviteOut):
     token: str  # affiché une seule fois ; l'admin transmet le lien d'inscription
+    emailed: bool = False  # le lien est aussi parti par e-mail
 
 
 class Detail(Schema):
@@ -131,10 +160,7 @@ def _user_out(u: User) -> UserOut:
 
 
 def _household(request) -> Household:
-    h = request.user.household
-    if h is None:
-        raise HttpError(404, "No household.")
-    return h
+    return request.household  # garanti par l'authentification par foyer (apps.core.tenancy)
 
 
 def _require_admin(request) -> Household:
@@ -142,6 +168,17 @@ def _require_admin(request) -> Household:
     if not request.user.is_household_admin:
         raise HttpError(403, "Admins only.")
     return h
+
+
+def _household_out(h: Household, user: User) -> HouseholdOut:
+    return HouseholdOut(
+        id=h.id, name=h.name, people_count=h.people_count, onboarded=h.onboarded,
+        join_code=h.join_code if user.is_household_admin else None,
+    )  # fmt: skip
+
+
+def _base_url(request) -> str:
+    return request.build_absolute_uri("/")
 
 
 def _invite_out(i: Invitation) -> dict:
@@ -162,8 +199,10 @@ def instance_status(request):
     from django.conf import settings
 
     return {
-        "initialized": Household.objects.exists(),
-        "open_signup": settings.ALLOW_OPEN_SIGNUP,
+        "initialized": User.objects.exists(),  # en multi-foyer, des comptes peuvent exister avant tout foyer
+        "open_signup": settings.ALLOW_OPEN_SIGNUP or settings.MULTI_HOUSEHOLD,
+        "multi_household": settings.MULTI_HOUSEHOLD,
+        "can_create_household": services.can_create_household(),
         "password_reset_email": settings.PASSWORD_RESET_EMAIL_ENABLED,
     }
 
@@ -199,18 +238,18 @@ def login(request, data: LoginIn):
     return _user_out(user)
 
 
-@router.post("/auth/logout", response=Detail)
+@router.post("/auth/logout", auth=django_auth, response=Detail)
 def logout(request):
     django_logout(request)
     return {"detail": "ok"}
 
 
-@router.get("/me", response=UserOut)
+@router.get("/me", auth=django_auth, response=UserOut)
 def me(request):
     return _user_out(request.user)
 
 
-@router.patch("/me", response=UserOut)
+@router.patch("/me", auth=django_auth, response=UserOut)
 def update_me(request, data: ProfileIn):
     u: User = request.user
     if data.name is not None:
@@ -223,7 +262,7 @@ def update_me(request, data: ProfileIn):
     return _user_out(u)
 
 
-@router.post("/me/password", response=Detail)
+@router.post("/me/password", auth=django_auth, response=Detail)
 def change_password(request, data: PasswordIn):
     u: User = request.user
     if not u.check_password(data.current):
@@ -238,10 +277,62 @@ def change_password(request, data: PasswordIn):
     return {"detail": "ok"}
 
 
+# ───────── Sans foyer : créer le sien ou demander à en rejoindre un ─────────
+@router.post("/households", auth=django_auth, response={201: HouseholdOut, 403: Detail, 409: Detail})
+def create_household(request, data: HouseholdCreateIn):
+    h = services.create_household(user=request.user, name=data.name, people_count=data.people_count)
+    return Status(201, _household_out(h, request.user))
+
+
+@router.post("/households/join", auth=django_auth, response={201: MyJoinRequest, 404: Detail, 409: Detail})
+def join_household(request, data: JoinIn):
+    req = services.request_join(user=request.user, code=data.code, base_url=_base_url(request))
+    return Status(201, _my_request(req))
+
+
+def _my_request(req: JoinRequest) -> MyJoinRequest:
+    return MyJoinRequest(id=req.id, household_name=req.household.name, status=req.status, created_at=req.created_at.isoformat())
+
+
+@router.get("/households/join", auth=django_auth, response={200: MyJoinRequest, 404: Detail})
+def my_join_request(request):
+    req = services.pending_request(request.user)
+    if req is None:
+        raise HttpError(404, "No pending request.")
+    return _my_request(req)
+
+
+@router.delete("/households/join", auth=django_auth, response={204: None})
+def cancel_join_request(request):
+    services.cancel_join(user=request.user)
+    return Status(204, None)
+
+
 # ───────── Foyer ─────────
 @router.get("/household", response=HouseholdOut)
 def get_household(request):
-    return _household(request)
+    return _household_out(_household(request), request.user)
+
+
+@router.post("/household/join-code", response=HouseholdOut)
+def new_join_code(request):
+    """Nouveau code : l'ancien ne permet plus de demander à rejoindre."""
+    h = services.regenerate_code(_require_admin(request))
+    return _household_out(h, request.user)
+
+
+@router.get("/household/join-requests", response=list[JoinRequestOut])
+def join_requests(request):
+    h = _require_admin(request)
+    rows = h.join_requests.select_related("user").filter(status=JoinStatus.PENDING)
+    return [JoinRequestOut(id=r.id, name=r.user.name, email=r.user.email, created_at=r.created_at.isoformat()) for r in rows]
+
+
+@router.post("/household/join-requests/{request_id}", response={200: Detail, 404: Detail, 409: Detail})
+def decide_join_request(request, request_id: int, data: JoinDecision):
+    h = _require_admin(request)
+    services.decide_join(household=h, actor=request.user, request_id=request_id, accept=data.accept, base_url=_base_url(request))
+    return {"detail": "ok"}
 
 
 @router.put("/household", response=HouseholdOut)
@@ -251,7 +342,7 @@ def update_household(request, data: HouseholdIn):
         raise HttpError(422, "A name is required.")
     h.name, h.people_count = data.name.strip(), max(1, data.people_count)
     h.save(update_fields=["name", "people_count"])
-    return h
+    return _household_out(h, request.user)
 
 
 @router.post("/household/onboarded", response=HouseholdOut)
@@ -259,7 +350,7 @@ def complete_onboarding(request):
     h = _require_admin(request)
     h.onboarded = True
     h.save(update_fields=["onboarded"])
-    return h
+    return _household_out(h, request.user)
 
 
 class ResetIssued(Schema):
@@ -354,10 +445,10 @@ def list_invitations(request):
 def create_invitation(request, data: InviteIn):
     h = _require_admin(request)
     try:
-        inv, token = services.invite(household=h, actor=request.user, email=data.email, role=data.role)
+        inv, token, sent = services.invite(household=h, actor=request.user, email=data.email, role=data.role, base_url=_base_url(request))
     except ServiceError as e:
         _fail(e)
-    return Status(201, {**_invite_out(inv), "token": token})
+    return Status(201, {**_invite_out(inv), "token": token, "emailed": sent})
 
 
 @router.delete("/household/invitations/{invitation_id}", response={204: None})

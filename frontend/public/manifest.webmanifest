@@ -1,0 +1,13 @@
+{
+  "name": "CaddieMagic",
+  "short_name": "CaddieMagic",
+  "description": "Les courses et le stock de votre foyer.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f7f1e8",
+  "theme_color": "#f7f1e8",
+  "icons": [
+    { "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}

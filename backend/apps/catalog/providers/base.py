@@ -24,6 +24,7 @@ class ProductData:
     brand: str = ""
     quantity: Decimal = Decimal(1)
     unit: str = "pc"
+    pack_count: int = 1
     kcal: Decimal | None = None
     fat: Decimal | None = None
     sugars: Decimal | None = None

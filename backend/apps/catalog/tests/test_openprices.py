@@ -8,6 +8,7 @@ from django.core.cache import cache
 from apps.catalog import openprices
 from apps.catalog.models import Product
 from apps.catalog.providers.base import ProviderError
+from apps.core.testing import home, make_store
 
 pytestmark = pytest.mark.django_db
 TODAY = date.today()
@@ -116,11 +117,10 @@ class TestService:
 class TestEstimateUsesExternalPrices:
     def test_order_of_preference(self, member):
         from apps.shopping.models import ListItem, ShoppingList
-        from apps.stores.models import Store
 
-        s = Store.objects.create(name="Centre")
+        s = make_store(name="Centre")
         p = Product.objects.create(name="Nutella", barcode="3017620422003", quantity=Decimal("400"), unit="g")
-        lst = ShoppingList.objects.create(name="L", store=s)
+        lst = ShoppingList.objects.create(household=home(), name="L", store=s)
         ListItem.objects.create(list=lst, product=p, quantity=2)
         ListItem.objects.create(list=lst, label="Sponges", quantity=1)
         from unittest import mock
@@ -132,12 +132,11 @@ class TestEstimateUsesExternalPrices:
     def test_household_prices_win_over_external_ones(self, member):
         from apps.catalog.models import PriceReading
         from apps.shopping.models import ListItem, ShoppingList
-        from apps.stores.models import Store
 
-        s = Store.objects.create(name="Centre")
+        s = make_store(name="Centre")
         p = Product.objects.create(name="Nutella", barcode="3017620422003", quantity=Decimal("400"), unit="g")
         PriceReading.objects.create(product=p, store=s, price=Decimal("3.29"), observed_on=TODAY)
-        lst = ShoppingList.objects.create(name="L", store=s)
+        lst = ShoppingList.objects.create(household=home(), name="L", store=s)
         ListItem.objects.create(list=lst, product=p, quantity=1)
         from unittest import mock
 

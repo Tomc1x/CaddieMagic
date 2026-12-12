@@ -5,12 +5,13 @@ import pytest
 from django.core.files.uploadedfile import SimpleUploadedFile
 
 from apps.catalog.models import PriceReading, Product
+from apps.core.testing import home, make_store
 from apps.foods import services
 from apps.inventory.models import StockItem, StockMovement
 from apps.receipts.models import ReceiptAlias
 from apps.recipes.models import MealSlot, Recipe, RecipeIngredient
 from apps.shopping.models import ListItem, ShoppingList
-from apps.stores.models import Aisle, ProductAisle, Store
+from apps.stores.models import Aisle, ProductAisle
 
 pytestmark = pytest.mark.django_db
 TODAY = date.today()
@@ -25,7 +26,7 @@ def product(name, quantity="250", unit="g", f=None, **over):
 
 
 def stock(p, qty=1, place=""):
-    return StockItem.objects.create(product=p, quantity=Decimal(str(qty)), place=place)
+    return StockItem.objects.create(household=home(), product=p, quantity=Decimal(str(qty)), place=place)
 
 
 def recipe(f, quantity="300", unit="g", servings=2, name="Tarte"):
@@ -90,7 +91,7 @@ class TestStockByFood:
     def test_next_trip_skips_a_food_already_on_a_list(self, member):
         butter = food("Beurre")
         member.put_json(f"/foods/{butter.id}/minimum", {"amount": 500, "unit": "g"})
-        ListItem.objects.create(list=ShoppingList.objects.create(name="L"), food=butter, label="Beurre")
+        ListItem.objects.create(list=ShoppingList.objects.create(household=home(), name="L"), food=butter, label="Beurre")
         assert member.get_json("/next-trip").json()["items"] == []
 
 
@@ -98,7 +99,7 @@ class TestOverview:
     def test_compares_brands_by_the_kilo(self, member):
         butter = food("Beurre")
         small, big = product("Petit", "250", f=butter), product("Grand", "1", "kg", f=butter)
-        store = Store.objects.create(name="Nord")
+        store = make_store(name="Nord")
         PriceReading.objects.create(product=small, store=store, price=Decimal("2.50"))  # 10 €/kg
         PriceReading.objects.create(product=big, store=store, price=Decimal("8.00"))  # 8 €/kg
         b = member.get_json(f"/foods/{butter.id}/overview").json()
@@ -109,7 +110,7 @@ class TestOverview:
     def test_only_comparable_units_are_ranked(self, member):
         eggs = food("Oeuf")
         a, b = product("Boîte", "6", "pc", f=eggs), product("Poudre", "100", "g", f=eggs)
-        store = Store.objects.create(name="Nord")
+        store = make_store(name="Nord")
         PriceReading.objects.create(product=a, store=store, price=Decimal("3.00"))
         PriceReading.objects.create(product=b, store=store, price=Decimal("1.00"))
         assert member.get_json(f"/foods/{eggs.id}/overview").json()["cheapest_product_id"] is None
@@ -139,9 +140,9 @@ class TestStaples:
         salt = food("Sel", staple=True)
         r = recipe(salt, "5")
         assert member.get_json(f"/recipes/{r.id}/missing").json() == []
-        lst = ShoppingList.objects.create(name="L")
+        lst = ShoppingList.objects.create(household=home(), name="L")
         assert member.post_json(f"/recipes/{r.id}/to-list", {"list_id": lst.id}).json()["added"] == 0
-        MealSlot.objects.create(day="2026-11-03", meal="evening", recipe=r, people=2)
+        MealSlot.objects.create(household=home(), day="2026-11-03", meal="evening", recipe=r, people=2)
         member.post_json("/planner/shopping-list", {"start": "2026-11-02", "list_id": lst.id})
         assert lst.items.count() == 0
 
@@ -177,30 +178,30 @@ class TestSubstitutes:
 class TestInheritedAisles:
     def test_a_food_without_a_brand_goes_to_the_aisle_of_its_products(self, member):
         butter = food("Beurre")
-        store = Store.objects.create(name="Nord")
+        store = make_store(name="Nord")
         aisle = Aisle.objects.create(store=store, name="Frais", position=3)
         ProductAisle.objects.create(store=store, product=product("A", f=butter), aisle=aisle)
-        lst = ShoppingList.objects.create(name="L", store=store)
+        lst = ShoppingList.objects.create(household=home(), name="L", store=store)
         ListItem.objects.create(list=lst, food=butter, label="Beurre")
         assert member.get_json(f"/lists/{lst.id}").json()["items"][0]["aisle"] == "Frais"
 
     def test_a_new_product_inherits_it_too(self, member):
         butter = food("Beurre")
-        store = Store.objects.create(name="Nord")
+        store = make_store(name="Nord")
         aisle = Aisle.objects.create(store=store, name="Frais", position=3)
         ProductAisle.objects.create(store=store, product=product("A", f=butter), aisle=aisle)
-        lst = ShoppingList.objects.create(name="L", store=store)
+        lst = ShoppingList.objects.create(household=home(), name="L", store=store)
         ListItem.objects.create(list=lst, product=product("Nouveau", f=butter), label="Nouveau")
         assert member.get_json(f"/lists/{lst.id}").json()["items"][0]["aisle"] == "Frais"
 
     def test_its_own_aisle_wins(self, member):
         butter = food("Beurre")
-        store = Store.objects.create(name="Nord")
+        store = make_store(name="Nord")
         a, b = Aisle.objects.create(store=store, name="Frais", position=1), Aisle.objects.create(store=store, name="Bio", position=2)
         ProductAisle.objects.create(store=store, product=product("A", f=butter), aisle=a)
         mine = product("B", f=butter)
         ProductAisle.objects.create(store=store, product=mine, aisle=b)
-        lst = ShoppingList.objects.create(name="L", store=store)
+        lst = ShoppingList.objects.create(household=home(), name="L", store=store)
         ListItem.objects.create(list=lst, product=mine, label="B")
         assert member.get_json(f"/lists/{lst.id}").json()["items"][0]["aisle"] == "Bio"
 
@@ -216,8 +217,8 @@ class TestReceiptByFood:
     def test_a_learned_label_finds_the_line_without_a_brand(self, member, monkeypatch):
         butter = food("Beurre")
         p = product("Président 250", f=butter)
-        ReceiptAlias.objects.create(text="pres dx", product=p)
-        lst = ShoppingList.objects.create(name="L")
+        ReceiptAlias.objects.create(household=home(), text="pres dx", product=p)
+        lst = ShoppingList.objects.create(household=home(), name="L")
         item = ListItem.objects.create(list=lst, food=butter, label="Beurre")
         line = self.upload(member, lst, monkeypatch, "PRES DX 2,35\nTOTAL 2,35")["lines"][0]
         assert line["list_item_id"] == item.id and line["state"] == "to_check" and line["product"]["id"] == p.id
@@ -225,8 +226,8 @@ class TestReceiptByFood:
     def test_confirming_replaces_the_food_and_fills_the_stock(self, member, monkeypatch):
         butter = food("Beurre")
         p = product("Président", f=butter)
-        ReceiptAlias.objects.create(text="pres dx", product=p)
-        lst = ShoppingList.objects.create(name="L")
+        ReceiptAlias.objects.create(household=home(), text="pres dx", product=p)
+        lst = ShoppingList.objects.create(household=home(), name="L")
         ListItem.objects.create(list=lst, food=butter, label="Beurre")
         b = self.upload(member, lst, monkeypatch, "PRES DX 2,35\nTOTAL 2,35")
         member.put_json(f"/receipts/{b['id']}/lines/{b['lines'][0]['id']}", {"decision": "accepted"})
@@ -236,7 +237,7 @@ class TestReceiptByFood:
     def test_a_food_with_one_bought_product_is_recognised_by_its_name(self, member, monkeypatch):
         butter = food("Beurre doux")
         p = product("Beurre doux Président", f=butter)
-        lst = ShoppingList.objects.create(name="L")
+        lst = ShoppingList.objects.create(household=home(), name="L")
         ListItem.objects.create(list=lst, food=butter, label="Beurre doux")
         line = self.upload(member, lst, monkeypatch, "BEURRE DOUX 2,35\nTOTAL 2,35")["lines"][0]
         assert line["product"]["id"] == p.id
@@ -245,7 +246,7 @@ class TestReceiptByFood:
         butter = food("Beurre")
         product("Grand", "1", "kg", f=butter)
         small = product("Petit", "250", f=butter)
-        lst = ShoppingList.objects.create(name="L")
+        lst = ShoppingList.objects.create(household=home(), name="L")
         ListItem.objects.create(list=lst, food=butter, label="Beurre")
         line = self.upload(member, lst, monkeypatch, "BEURRE 250G 2,35\nTOTAL 2,35")["lines"][0]
         assert line["product"]["id"] == small.id

@@ -65,11 +65,19 @@ def parse(quantity: Decimal | None, unit: str) -> Amount | None:
     return Amount(known[0], quantity * known[1]) if known else None
 
 
+# « 12 OEUFS FRAIS », « Knacki x10 », « Jambon x4 - 140g » : le nombre de pièces quand la fiche dit seulement « 1 pc »
+_COUNT_IN_NAME = re.compile(r"(?:\bx\s?(\d{1,3})\b|\b(\d{1,3})\s?(?:x\b|[oœ]eufs?\b|œufs?\b|pi[eè]ces?\b|tranches?\b))", re.IGNORECASE)
+
+
 def size_of(product) -> Amount | None:
     try:
         value, base = catalog_units.to_base(product.quantity, product.unit)
     except catalog_units.UnitError:
         return None
+    if base == "pc" and value == 1 and (m := _COUNT_IN_NAME.search(product.name or "")):
+        count = int(m.group(1) or m.group(2))
+        if 1 < count <= 200:
+            value = Decimal(count)
     return Amount(KIND_OF_BASE[base], value)
 
 

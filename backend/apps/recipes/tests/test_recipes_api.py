@@ -3,6 +3,7 @@ from decimal import Decimal
 import pytest
 
 from apps.catalog.models import Product
+from apps.core.testing import home
 from apps.inventory.models import StockItem, StockMovement
 from apps.recipes import providers
 from apps.recipes.models import MealSlot, Recipe, RecipeIngredient, Utensil
@@ -16,10 +17,11 @@ def product(name, quantity="1", unit="pc", **over):
 
 
 def stock(p, qty=1, place=""):
-    return StockItem.objects.create(product=p, quantity=Decimal(str(qty)), place=place)
+    return StockItem.objects.create(household=home(), product=p, quantity=Decimal(str(qty)), place=place)
 
 
 def recipe(name="Pasta al pomodoro", servings=2, ingredients=(("Pasta", "200", "g"), ("Tomato", "2", "")), utensils=(), **over):
+    over.setdefault("household", home() if over.get("source", "manual") == "manual" else None)  # recette perso du foyer
     r = Recipe.objects.create(name=name, servings=servings, steps=["Boil.", "Mix."], **over)
     for ing_name, qty, unit in ingredients:
         RecipeIngredient.objects.create(recipe=r, name=ing_name, quantity=Decimal(qty) if qty else None, unit=unit)
@@ -101,7 +103,7 @@ class TestFeasibility:
         assert b["people"] == 6 and b["ingredients"][0]["quantity"] == 600.0 and b["ingredients"][0]["have"] is False
 
     def test_filters(self, member):
-        Utensil.objects.update(owned=False)
+        Utensil.owners.through.objects.all().delete()
         recipe("Needs oven", ingredients=(("Pasta", "", ""),), utensils=("Oven",), minutes=15)
         recipe("Quick", ingredients=(("Pasta", "", ""),), minutes=15)
         recipe("Slow", ingredients=(("Pasta", "", ""),), minutes=90)
@@ -113,7 +115,7 @@ class TestFeasibility:
         assert names(q="slo") == ["Slow"]
 
     def test_missing_utensils_are_listed(self, member):
-        Utensil.objects.update(owned=False)
+        Utensil.owners.through.objects.all().delete()
         recipe(utensils=("Oven",))
         assert member.get_json("/recipes").json()[0]["missing_utensils"] == ["Oven"]
 
@@ -123,7 +125,7 @@ class TestToList:
         pasta = product("Pasta", "500", "g")
         stock(pasta)
         r = recipe(ingredients=(("Pasta", "200", "g"), ("Tomato", "2", "")))
-        lst = ShoppingList.objects.create(name="Saturday shop")
+        lst = ShoppingList.objects.create(household=home(), name="Saturday shop")
         res = member.post_json(f"/recipes/{r.id}/to-list", {"list_id": lst.id})
         assert res.status_code == 200 and res.json() == {"added": 1, "list_name": "Saturday shop"}
         assert [i.label for i in lst.items.all()] == ["Tomato"]
@@ -132,7 +134,7 @@ class TestToList:
         p = product("Tomato")
         r = recipe(ingredients=(("Tomato", "", ""),))
         RecipeIngredient.objects.update(product=p)
-        lst = ShoppingList.objects.create(name="L")
+        lst = ShoppingList.objects.create(household=home(), name="L")
         member.post_json(f"/recipes/{r.id}/to-list", {"list_id": lst.id})
         member.post_json(f"/recipes/{r.id}/to-list", {"list_id": lst.id})
         item = lst.items.get()
@@ -140,7 +142,7 @@ class TestToList:
 
     def test_a_free_item_already_on_the_list_is_not_repeated(self, member):
         r = recipe(ingredients=(("Tomato", "", ""),))
-        lst = ShoppingList.objects.create(name="L")
+        lst = ShoppingList.objects.create(household=home(), name="L")
         member.post_json(f"/recipes/{r.id}/to-list", {"list_id": lst.id})
         assert member.post_json(f"/recipes/{r.id}/to-list", {"list_id": lst.id}).json()["added"] == 0
 
@@ -245,17 +247,19 @@ class TestUtensils:
     def test_toggle_add_delete(self, member):
         u = member.post_json("/utensils", {"name": " Pizza stone "}).json()
         assert u["name"] == "Pizza stone" and u["owned"] is True
-        assert member.put_json(f"/utensils/{u['id']}", {"owned": False}).json()["owned"] is False
         assert member.post_json("/utensils", {"name": "pizza STONE"}).status_code == 409
+        assert member.put_json(f"/utensils/{u['id']}", {"owned": False}).json()["owned"] is False
+        again = member.post_json("/utensils", {"name": "pizza STONE"})  # liste commune : le nom connu est re-coché
+        assert again.status_code == 201 and again.json()["id"] == u["id"] and again.json()["owned"] is True
         assert member.delete_json(f"/utensils/{u['id']}").status_code == 204
 
 
 class TestPlanner:
     def test_week_view(self, member):
         r = recipe()
-        MealSlot.objects.create(day="2026-11-04", meal="evening", recipe=r, people=3, leftovers=1)
-        MealSlot.objects.create(day="2026-11-05", meal="noon", label="Restaurant", people=2)
-        MealSlot.objects.create(day="2026-11-20", meal="noon", label="Later", people=2)
+        MealSlot.objects.create(household=home(), day="2026-11-04", meal="evening", recipe=r, people=3, leftovers=1)
+        MealSlot.objects.create(household=home(), day="2026-11-05", meal="noon", label="Restaurant", people=2)
+        MealSlot.objects.create(household=home(), day="2026-11-20", meal="noon", label="Later", people=2)
         b = member.get_json("/planner", start="2026-11-02").json()
         assert b["days"][0] == "2026-11-02" and len(b["days"]) == 7
         assert [(s["day"], s["meal"], s["name"]) for s in b["slots"]] == [
@@ -278,7 +282,7 @@ class TestPlanner:
         assert member.put_json("/planner/2026-11-06/brunch", {"label": "x", "people": 1}).status_code == 422
 
     def test_repeat_every_week_keeps_existing_meals(self, member):
-        MealSlot.objects.create(day="2026-11-20", meal="evening", label="Birthday", people=8)
+        MealSlot.objects.create(household=home(), day="2026-11-20", meal="evening", label="Birthday", people=8)
         member.put_json("/planner/2026-11-06/evening", {"label": "Pizza", "people": 2, "repeat": True})
         assert MealSlot.objects.filter(label="Pizza").count() == 3  # le 20 novembre reste pris
         assert MealSlot.objects.get(day="2026-11-20").label == "Birthday"
@@ -290,14 +294,14 @@ class TestPlanner:
 
     def test_leftovers_are_offered_for_later_meals(self, member):
         r = recipe()
-        MealSlot.objects.create(day="2026-11-04", meal="evening", recipe=r, people=2, leftovers=2)
-        MealSlot.objects.create(day="2026-11-01", meal="evening", recipe=r, people=2, leftovers=1)  # trop ancien
+        MealSlot.objects.create(household=home(), day="2026-11-04", meal="evening", recipe=r, people=2, leftovers=2)
+        MealSlot.objects.create(household=home(), day="2026-11-01", meal="evening", recipe=r, people=2, leftovers=1)  # trop ancien
         b = member.get_json("/planner/leftovers", day="2026-11-06").json()
         assert [(x["day"], x["recipe_id"], x["portions"]) for x in b] == [("2026-11-04", r.id, 2)]
 
     def test_a_leftover_meal_uses_up_portions(self, member):
         r = recipe()
-        MealSlot.objects.create(day="2026-11-04", meal="evening", recipe=r, people=2, leftovers=1)
+        MealSlot.objects.create(household=home(), day="2026-11-04", meal="evening", recipe=r, people=2, leftovers=1)
         member.put_json("/planner/2026-11-05/noon", {"recipe_id": r.id, "people": 1, "from_leftovers": True})
         assert member.get_json("/planner/leftovers", day="2026-11-06").json() == []
 
@@ -307,11 +311,11 @@ class TestPlanner:
         a = recipe("A", servings=2, ingredients=(("Tomato", "2", ""), ("Pasta", "200", "g"), ("Basil", "", "")))
         b = recipe("B", servings=2, ingredients=(("Tomato", "1", ""), ("Basil", "", "")))
         RecipeIngredient.objects.filter(name="Tomato").update(product=tomato)
-        MealSlot.objects.create(day="2026-11-03", meal="evening", recipe=a, people=2)
-        MealSlot.objects.create(day="2026-11-04", meal="evening", recipe=b, people=4)
-        MealSlot.objects.create(day="2026-11-05", meal="noon", recipe=a, people=2, from_leftovers=True)  # déjà cuisiné
-        MealSlot.objects.create(day="2026-11-20", meal="noon", recipe=b, people=2)  # hors semaine
-        MealSlot.objects.create(day="2026-11-04", meal="noon", label="Sandwich", people=1)
+        MealSlot.objects.create(household=home(), day="2026-11-03", meal="evening", recipe=a, people=2)
+        MealSlot.objects.create(household=home(), day="2026-11-04", meal="evening", recipe=b, people=4)
+        MealSlot.objects.create(household=home(), day="2026-11-05", meal="noon", recipe=a, people=2, from_leftovers=True)  # déjà cuisiné
+        MealSlot.objects.create(household=home(), day="2026-11-20", meal="noon", recipe=b, people=2)  # hors semaine
+        MealSlot.objects.create(household=home(), day="2026-11-04", meal="noon", label="Sandwich", people=1)
         r = member.post_json("/planner/shopping-list", {"start": "2026-11-02", "name": "Week 45"})
         assert r.status_code == 201 and r.json()["added"] == 2 and r.json()["name"] == "Week 45"
         lst = ShoppingList.objects.get(name="Week 45")
@@ -319,9 +323,20 @@ class TestPlanner:
         assert lst.items.get(product=tomato).quantity == 4  # 2 + 1 × 2 personnes
         assert pasta.product.list_items.count() == 0
 
+    def test_hearty_eaters_need_more(self, member, household):
+        """Habitudes : 1,5 portion par personne en moyenne → 1,5 fois plus à acheter."""
+        household.habits = {"portions": 1.5}
+        household.save()
+        tomato = product("Tomato")
+        a = recipe("A", servings=2, ingredients=(("Tomato", "2", ""),))
+        RecipeIngredient.objects.filter(name="Tomato").update(product=tomato)
+        MealSlot.objects.create(household=home(), day="2026-11-03", meal="evening", recipe=a, people=4)
+        member.post_json("/planner/shopping-list", {"start": "2026-11-02", "name": "Big"})
+        assert ShoppingList.objects.get(name="Big").items.get(product=tomato).quantity == 6  # 2 × 4 personnes ÷ 2 × 1,5
+
     def test_generates_into_an_existing_list(self, member):
-        lst = ShoppingList.objects.create(name="Saturday shop")
-        MealSlot.objects.create(day="2026-11-03", meal="evening", recipe=recipe(ingredients=(("Basil", "", ""),)), people=2)
+        lst = ShoppingList.objects.create(household=home(), name="Saturday shop")
+        MealSlot.objects.create(household=home(), day="2026-11-03", meal="evening", recipe=recipe(ingredients=(("Basil", "", ""),)), people=2)
         r = member.post_json("/planner/shopping-list", {"start": "2026-11-02", "list_id": lst.id})
         assert r.json()["list_id"] == lst.id and lst.items.count() == 1
 
@@ -338,3 +353,29 @@ class TestHabits:
     def test_validation(self, member, over):
         base = {"meals_home": {"morning": True, "noon": True, "evening": True}, "shopping_days": [], "portions": 1}
         assert member.put_json("/habits", {**base, **over}).status_code == 422
+
+
+class TestIngredientLinks:
+    """Le formulaire relie un ingrédient à un aliment ou à un produit précis, au lieu de s'en remettre à la devinette."""
+
+    def test_a_chosen_food_wins_over_the_guess(self, member):
+        from apps.foods import services as food_rules
+
+        cream = food_rules.create_food("Crème fraîche")
+        payload = {**PAYLOAD, "ingredients": [{"name": "Un peu de crème", "food_id": cream.id}]}
+        r = member.post_json("/recipes", payload).json()
+        assert r["ingredients"][0]["food"] == {"id": cream.id, "name": "Crème fraîche"}
+
+    def test_a_product_brings_its_food_and_its_name(self, member):
+        from apps.catalog.models import Product
+        from apps.foods import services as food_rules
+
+        butter = food_rules.create_food("Beurre")
+        p = Product.objects.create(name="Beurre doux Président", brand="Président", quantity=250, unit="g", food=butter)
+        r = member.post_json("/recipes", {**PAYLOAD, "ingredients": [{"name": "Beurre", "product_id": p.id}]}).json()
+        ing = r["ingredients"][0]
+        assert ing["product_id"] == p.id and ing["product_name"] == "Beurre doux Président" and ing["food"]["id"] == butter.id
+
+    def test_unknown_ids_are_ignored(self, member):
+        r = member.post_json("/recipes", {**PAYLOAD, "ingredients": [{"name": "Sel", "food_id": 999999, "product_id": 999999}]})
+        assert r.status_code == 201 and r.json()["ingredients"][0]["product_id"] is None

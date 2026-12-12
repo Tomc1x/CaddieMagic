@@ -8,6 +8,9 @@ import "@design/tokens.css";
 import "./index.css";
 import "./i18n";
 import { App } from "./App";
+import { registerServiceWorker } from "./lib/pwa";
+
+registerServiceWorker();
 
 const savedTheme = localStorage.getItem("theme");
 if (savedTheme) document.documentElement.dataset.theme = savedTheme;

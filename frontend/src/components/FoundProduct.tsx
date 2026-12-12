@@ -73,7 +73,7 @@ export function FoundProduct({ product: p, onList, onStock, onClose }: { product
         <ProductThumb src={p.image_url} size={64} />
         <div className="min-w-0">
           <h3 className="text-lg">{p.name}</h3>
-          <p className="text-ink-2">{[p.brand, qtyLabel(p.quantity, p.unit)].filter(Boolean).join(" · ")}</p>
+          <p className="text-ink-2">{[p.brand, (p.bulk ? t("Bulk") : qtyLabel(p.quantity, p.unit, p.pack_count))].filter(Boolean).join(" · ")}</p>
           {p.nutri_score && <div className="mt-1"><NutriScore grade={p.nutri_score} /></div>}
         </div>
       </div>

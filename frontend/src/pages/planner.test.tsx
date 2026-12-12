@@ -19,6 +19,15 @@ describe("Planning de la semaine", () => {
     expect(screen.getAllByText("Add a meal").length).toBeGreaterThan(0);
   });
 
+  it("signale les repas pris hors de la maison (habitudes du foyer)", async () => {
+    signedInServer({
+      "GET /api/planner": { body: week({ slots: [] }) },
+      "GET /api/habits": { body: { meals_home: { morning: true, noon: false, evening: true }, shopping_days: [], portions: 1 } },
+    });
+    renderApp("/planner");
+    expect((await screen.findAllByText("Not at home")).length).toBeGreaterThanOrEqual(7);
+  });
+
   it("passe à la semaine suivante", async () => {
     const s = signedInServer({ "GET /api/planner": { body: week() } });
     renderApp("/planner");

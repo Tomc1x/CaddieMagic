@@ -92,6 +92,14 @@ describe("Alertes", () => {
     expect(await screen.findByText("All quiet")).toBeInTheDocument();
   });
 
+  it("explique quand ce navigateur ne peut pas recevoir de notifications", async () => {
+    signedInServer({ "GET /api/alerts": { body: [] }, "GET /api/alerts/settings": { body: prefs } });
+    renderApp("/notifications");
+    await userEvent.click(await screen.findByRole("button", { name: "Settings" }));
+    const d = await screen.findByRole("dialog", { name: "Alert settings" });
+    expect(await within(d).findByText("This browser can't receive notifications. Alerts stay in the app.")).toBeInTheDocument();
+  });
+
   it("enregistre les réglages", async () => {
     const s = signedInServer({ "GET /api/alerts": { body: [] }, "GET /api/alerts/settings": { body: prefs }, "PUT /api/alerts/settings": ({ body }) => ({ body }) });
     renderApp("/notifications");

@@ -6,6 +6,8 @@ export const money = (n: number) => new Intl.NumberFormat(loc(), { style: "curre
 export const unitPriceText = (value: number, label: string) => `${money(value)}${label}`;
 /** Quantité lisible selon la langue : « 1,5 » (fr) ou « 1.5 » (en). */
 export const amount = (n: number) => new Intl.NumberFormat(loc(), { maximumFractionDigits: 3 }).format(n);
+/** Nombre à placer dans un champ de saisie : sans séparateur de milliers (« 1500 », pas « 1 500 » relu comme 1,5). */
+export const inputNumber = (n: number) => new Intl.NumberFormat(loc(), { maximumFractionDigits: 3, useGrouping: false }).format(n);
 /** Mois « 2026-11 » : « nov. » ou « novembre 2026 ». */
 export const monthLabel = (key: string, style: "short" | "long") =>
   new Intl.DateTimeFormat(loc(), style === "short" ? { month: "short", timeZone: "UTC" } : { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${key}-01`));
@@ -31,7 +33,9 @@ export function unitPrice(price: number, qty: number, unit: Unit): { value: numb
   if (unit === "L") return { value: price / qty, label: "/L" };
   return { value: price / qty, label: "/pc" };
 }
-export const qtyLabel = (qty: number, unit: Unit) => {
+/** Contenu d'un conditionnement : « 500 g », « 1.5 L » ; lot de plusieurs portions : « 3 × 200 ml ». */
+export const qtyLabel = (qty: number, unit: Unit, packCount = 1): string => {
+  if (packCount > 1) return `${packCount} × ${qtyLabel(Math.round((qty / packCount) * 100) / 100, unit)}`;
   if (unit === "ml" && qty >= 1000) return `${qty / 1000} L`;
   if (unit === "g" && qty >= 1000) return `${qty / 1000} kg`;
   return `${qty} ${unit}`;

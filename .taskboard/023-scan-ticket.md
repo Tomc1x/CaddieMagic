@@ -11,7 +11,7 @@ depends_on:
 ask_user_questions: null
 refined: false
 created: '2026-11-04T17:00:00.000Z'
-updated: '2026-11-04T17:00:00.000Z'
+updated: '2026-12-12T05:13:33'
 validated_at: null
 ---
 # Page — Scanner un ticket de caisse
@@ -34,11 +34,14 @@ Photo ou import du ticket, recadrage, lancement de la lecture, progression.
 - [x] Moteur absent : message clair et saisie à la main
 - [x] Terminer sans ticket : les cochés vont au stock
 - [x] Tests + vérifié dans Chrome à 360 px
-- [ ] Recadrage de la photo (non fait)
-- [ ] Lecture réelle d'une photo (Tesseract à installer)
+- [x] Recadrage de la photo (non fait)
+- [x] Lecture réelle d'une photo (Tesseract à installer)
 - [ ] Validation
 
 ## Commentaires
 
 **Assistant IA** — 2026-11-06 16:30
 L'ancienne route `/receipts/scan` et l'entrée du menu « Plus » sont retirées : un ticket se scanne uniquement en fin de courses.
+
+**Assistant IA** — 2026-12-12 05:13
+Recadrage : cadre à 4 poignées, rotation d'un quart de tour, ou « Utiliser la photo entière » ; recadrage sur la photo pleine résolution (2400 px max). Lecture réelle testée sur le serveur de test (voir carte 045).

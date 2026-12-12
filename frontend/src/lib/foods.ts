@@ -14,7 +14,7 @@ export type ListNeed = { list_id: number; list_name: string; item_id: number; it
 export const foodsKey = ["foods"] as const;
 export const overviewKey = (id: string | number) => [...foodsKey, "overview", String(id)] as const;
 
-export const useFoods = (q = "") => useQuery({ queryKey: [...foodsKey, "list", q], queryFn: () => api<FoodRow[]>("GET", "/foods", undefined, { q }) });
+export const useFoods = (q = "", enabled = true) => useQuery({ queryKey: [...foodsKey, "list", q], queryFn: () => api<FoodRow[]>("GET", "/foods", undefined, { q }), enabled });
 export const useFoodGuess = (text: string, enabled: boolean) => useQuery({ queryKey: [...foodsKey, "guess", text], queryFn: () => api<Guess>("GET", "/foods/guess", undefined, { text }), enabled, retry: false });
 export const useOverview = (id: string | undefined) => useQuery({ queryKey: overviewKey(id ?? ""), queryFn: () => api<Overview>("GET", `/foods/${id}/overview`), enabled: !!id });
 export const useStockFoods = (enabled: boolean) => useQuery({ queryKey: [...foodsKey, "stock"], queryFn: () => api<FoodLevel[]>("GET", "/stock/foods"), enabled });

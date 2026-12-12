@@ -7,11 +7,11 @@ from apps.accounts.models import Household
 from apps.assistant import llm, webhooks
 from apps.assistant.models import Integration, PlannedTrip
 from apps.catalog.models import PriceReading, Product
+from apps.core.testing import home, make_store
 from apps.inventory.models import Reason, StockItem, StockMovement
 from apps.receipts.models import Receipt
 from apps.recipes.models import MealSlot, Recipe, RecipeIngredient
 from apps.shopping.models import ListItem, ShoppingList
-from apps.stores.models import Store
 
 pytestmark = pytest.mark.django_db
 TODAY = date.today()
@@ -22,7 +22,7 @@ def product(name, **over):
 
 
 def stock(p, qty=1, minimum=0, expires=None):
-    return StockItem.objects.create(product=p, quantity=Decimal(str(qty)), min_quantity=Decimal(str(minimum)), expires_on=expires)
+    return StockItem.objects.create(household=home(), product=p, quantity=Decimal(str(qty)), min_quantity=Decimal(str(minimum)), expires_on=expires)
 
 
 def weekday_name(d):
@@ -42,7 +42,7 @@ class TestAlerts:
         stock(product("Milk"), expires=TODAY - timedelta(days=1))
         stock(product("Yogurt"), expires=TODAY + timedelta(days=2))
         stock(product("Eggs"), qty=1, minimum=3)
-        Receipt.objects.create(purchased_on=TODAY)
+        Receipt.objects.create(household=home(), purchased_on=TODAY)
         rows = member.get_json("/alerts").json()
         kinds = {(a["kind"], a["name"]) for a in rows}
         assert {("expired", "Milk"), ("expiring", "Yogurt"), ("low", "Eggs"), ("receipt", "")} == kinds
@@ -50,7 +50,8 @@ class TestAlerts:
 
     def test_notable_price_changes(self, member):
         p, q = product("Pasta"), product("Stable")
-        s = Store.objects.create(name="Nord")
+        stock(p), stock(q)  # les prix sont communs : seuls les produits suivis par le foyer donnent une alerte
+        s = make_store(name="Nord")
         for product_, old, new in ((p, "1.00", "1.30"), (q, "2.00", "2.05")):
             PriceReading.objects.create(product=product_, store=s, price=Decimal(old), observed_on=TODAY - timedelta(days=9))
             PriceReading.objects.create(product=product_, store=s, price=Decimal(new), observed_on=TODAY - timedelta(days=1))
@@ -58,9 +59,9 @@ class TestAlerts:
         assert len(rows) == 1 and (rows[0]["name"], rows[0]["pct"], rows[0]["store"]) == ("Pasta", 30, "Nord")
 
     def test_an_upcoming_trip(self, member):
-        lst = ShoppingList.objects.create(name="Next")
-        PlannedTrip.objects.create(day=TODAY + timedelta(days=1), list=lst)
-        PlannedTrip.objects.create(day=TODAY + timedelta(days=9))
+        lst = ShoppingList.objects.create(household=home(), name="Next")
+        PlannedTrip.objects.create(household=home(), day=TODAY + timedelta(days=1), list=lst)
+        PlannedTrip.objects.create(household=home(), day=TODAY + timedelta(days=9))
         rows = [a for a in member.get_json("/alerts").json() if a["kind"] == "trip"]
         assert len(rows) == 1 and rows[0]["link"] == f"/lists/{lst.id}"
 
@@ -82,7 +83,7 @@ class TestNextTrip:
         stock(product("Eggs"), qty=1, minimum=3)
         r = Recipe.objects.create(name="Soup", servings=2)
         RecipeIngredient.objects.create(recipe=r, name="Basil")
-        MealSlot.objects.create(day=TODAY + timedelta(days=2), meal="evening", recipe=r, people=2)
+        MealSlot.objects.create(household=home(), day=TODAY + timedelta(days=2), meal="evening", recipe=r, people=2)
         b = member.get_json("/next-trip").json()
         assert b["date"] == target.isoformat()
         assert {(i["name"], i["reason"]) for i in b["items"]} == {("Eggs", "low"), ("Basil", "planner")}
@@ -99,13 +100,13 @@ class TestNextTrip:
     def test_skips_what_is_already_on_an_active_list(self, member):
         p = product("Eggs")
         stock(p, qty=1, minimum=3)
-        ListItem.objects.create(list=ShoppingList.objects.create(name="L"), product=p, label="Eggs")
+        ListItem.objects.create(list=ShoppingList.objects.create(household=home(), name="L"), product=p, label="Eggs")
         assert member.get_json("/next-trip").json()["items"] == []
 
     def test_picks_the_cheapest_store_and_the_saving(self, member):
         p = product("Eggs")
         stock(p, qty=1, minimum=2)
-        cheap, dear = Store.objects.create(name="Cheap"), Store.objects.create(name="Dear")
+        cheap, dear = make_store(name="Cheap"), make_store(name="Dear")
         PriceReading.objects.create(product=p, store=cheap, price=Decimal("2.00"))
         PriceReading.objects.create(product=p, store=dear, price=Decimal("3.50"))
         b = member.get_json("/next-trip").json()
@@ -120,7 +121,7 @@ class TestNextTrip:
 
     def test_accept_creates_the_list_and_the_trip(self, member):
         stock(product("Eggs"), qty=1, minimum=4)
-        s = Store.objects.create(name="Nord")
+        s = make_store(name="Nord")
         PriceReading.objects.create(product=Product.objects.get(), store=s, price=Decimal("2"))
         r = member.post_json("/next-trip/accept", {"name": "Next trip"})
         assert r.status_code == 201
@@ -179,33 +180,33 @@ class TestIntegrations:
 
     def test_the_token_is_shown_once_and_stored_hashed(self, admin):
         token = admin.post_json("/integrations/token").json()["token"]
-        i = Integration.solo()
+        i = Integration.of(home())
         assert len(token) > 30 and token not in i.api_token_hash
         assert admin.get_json("/integrations").json()["has_token"] is True
 
 
 class TestCalendar:
     def enable(self):
-        i = Integration.solo()
+        i = Integration.of(home())
         i.ics_enabled, i.ics_token = True, "secret"
         i.save()
 
-    def test_refuses_without_the_right_token(self, anon):
+    def test_refuses_without_the_right_token(self, anon, household):
         self.enable()
         assert anon.get("/api/calendar.ics", {"token": "nope"}).status_code == 404
         assert anon.get("/api/calendar.ics").status_code == 404
 
-    def test_disabled(self, anon):
-        i = Integration.solo()
+    def test_disabled(self, anon, household):
+        i = Integration.of(home())
         i.ics_token = "secret"
         i.save()
         assert anon.get("/api/calendar.ics", {"token": "secret"}).status_code == 404
 
-    def test_lists_meals_and_trips(self, anon):
+    def test_lists_meals_and_trips(self, anon, household):
         self.enable()
         day = TODAY + timedelta(days=1)
-        MealSlot.objects.create(day=day, meal="evening", label="Pizza, salad; home", people=2)
-        PlannedTrip.objects.create(day=day, store=Store.objects.create(name="Nord"))
+        MealSlot.objects.create(household=home(), day=day, meal="evening", label="Pizza, salad; home", people=2)
+        PlannedTrip.objects.create(household=home(), day=day, store=make_store(name="Nord"))
         r = anon.get("/api/calendar.ics", {"token": "secret"})
         text = r.content.decode()
         assert r["Content-Type"].startswith("text/calendar")
@@ -219,7 +220,7 @@ class TestWebhooks:
     def sent(self, monkeypatch):
         calls = []
         monkeypatch.setattr(webhooks, "_dispatch", lambda url, body: calls.append((url, body)))
-        i = Integration.solo()
+        i = Integration.of(home())
         i.n8n_enabled, i.n8n_url = True, "https://n8n.example.com/webhook/x"
         i.save()
         return calls
@@ -257,7 +258,7 @@ class TestApiToken:
         return t
 
     def test_incoming_item_goes_to_the_latest_list(self, anon, token):
-        lst = ShoppingList.objects.create(name="L")
+        lst = ShoppingList.objects.create(household=home(), name="L")
         r = anon.call("post", "/hooks/list-items", {"label": "Bread"}, **bearer(anon, token))
         assert r.status_code == 201 and lst.items.get().label == "Bread"
 
@@ -279,7 +280,7 @@ class TestApiToken:
 
     def test_mcp_reads_stock_and_writes_to_a_list(self, anon, token):
         stock(product("Eggs"), qty=2)
-        lst = ShoppingList.objects.create(name="L")
+        lst = ShoppingList.objects.create(household=home(), name="L")
         text = self.rpc(anon, token, "tools/call", {"name": "get_stock", "arguments": {}}).json()["result"]["content"][0]["text"]
         assert "Eggs" in text
         self.rpc(anon, token, "tools/call", {"name": "add_to_list", "arguments": {"list_id": lst.id, "label": "Bread"}})
@@ -303,4 +304,4 @@ class TestApiToken:
 
 
 def test_household_fixture_is_the_solo(household):
-    assert Household.get_solo() == household
+    assert Household.objects.order_by("id").first() == household

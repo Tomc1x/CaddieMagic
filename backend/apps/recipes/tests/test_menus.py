@@ -6,7 +6,9 @@ import pytest
 from apps.accounts.models import Household
 from apps.catalog.models import PriceReading, Product
 from apps.catalog.providers.openfacts import ready_meal_from
+from apps.core.testing import home
 from apps.foods import services as foods
+from apps.foods.models import FoodSetting
 from apps.recipes import menus
 from apps.recipes.models import MealSlot, Recipe, RecipeIngredient, RecipeVote, Utensil
 from apps.shopping.models import ShoppingList
@@ -17,6 +19,7 @@ START = "2026-11-09"  # un lundi
 
 
 def recipe(name, protein="poultry", kcal=500, ingredients=(), servings=2, area="", category="", **over):
+    over.setdefault("household", home())
     r = Recipe.objects.create(name=name, protein=protein, kcal=kcal, servings=servings, area=area, category=category, **over)
     for food, quantity, unit in ingredients:
         RecipeIngredient.objects.create(recipe=r, name=food.name, quantity=Decimal(str(quantity)), unit=unit, food=food)
@@ -129,10 +132,11 @@ class TestPropose:
 
     def test_excludes_avoided_foods_and_missing_utensils(self, member):
         pool()
-        f = foods.create_food("Coriandre", avoid=True)
+        f = foods.create_food("Coriandre")
+        FoodSetting.objects.create(household=home(), food=f, avoid=True)
         a = recipe("Coriandre", ingredients=[(f, 10, "g")])
         b = recipe("Au four")
-        b.utensils.add(Utensil.objects.get_or_create(name="Four spécial", defaults={"owned": False})[0])
+        b.utensils.add(Utensil.objects.get_or_create(name="Four spécial")[0])
         ids = [s["recipe_id"] for s in propose(member).json()["slots"]]
         assert a.id not in ids and b.id not in ids
 
@@ -143,7 +147,7 @@ class TestPropose:
 
     def test_keeps_meals_already_planned(self, member):
         pool()
-        MealSlot.objects.create(day=START, meal="noon", label="Restaurant", people=2)
+        MealSlot.objects.create(household=home(), day=START, meal="noon", label="Restaurant", people=2)
         assert (START, "noon") not in [(s["day"], s["meal"]) for s in propose(member).json()["slots"]]
 
     def test_uses_what_is_going_to_waste_first(self, member):
@@ -152,7 +156,7 @@ class TestPropose:
         p = priced(f, 2)
         from apps.inventory.models import StockItem
 
-        StockItem.objects.create(product=p, quantity=3, expires_on=date.today() + timedelta(days=2))
+        StockItem.objects.create(household=home(), product=p, quantity=3, expires_on=date.today() + timedelta(days=2))
         r = recipe("Gratin", "vegetarian", ingredients=[(f, 200, "g")])
         assert r.id in [s["recipe_id"] for s in propose(member).json()["slots"]]
 
@@ -290,7 +294,7 @@ class TestQuality:
         f = foods.create_food("Carbonara")
         good, bad = priced(f, 3, name="Bon"), priced(f, 1, name="Pot", ready_meal=True, made_in="Italie")
         for p in (good, bad):
-            StockMovement.objects.create(item=StockItem.objects.create(product=p, quantity=0), delta=1, reason="added")
+            StockMovement.objects.create(item=StockItem.objects.create(household=home(), product=p, quantity=0), delta=1, reason="added")
         r = recipe("Pâtes", ingredients=[(f, 2000, "g")])
         assert [p["name"] for p in member.get_json(f"/recipes/{r.id}/missing").json()[0]["products"]] == ["Bon"]
 
@@ -329,7 +333,7 @@ class TestApply:
 
     def test_never_replaces_a_planned_meal(self, member):
         a = recipe("A")
-        MealSlot.objects.create(day=START, meal="noon", label="Restaurant", people=2)
+        MealSlot.objects.create(household=home(), day=START, meal="noon", label="Restaurant", people=2)
         member.post_json("/menus/apply", {"start": START, "period": "week", "people": 2, "name": "S", "slots": [{"day": START, "meal": "noon", "recipe_id": a.id}]})
         assert MealSlot.objects.get().label == "Restaurant"
 
@@ -375,14 +379,14 @@ class TestCalories:
 
     def test_the_planner_adds_up_each_day(self, member):
         a, b = recipe("A", kcal=600), recipe("B", kcal=700)
-        MealSlot.objects.create(day=START, meal="noon", recipe=a, people=2)
-        MealSlot.objects.create(day=START, meal="evening", recipe=b, people=2)
-        MealSlot.objects.create(day=START, meal="morning", label="Tartines", people=2)
+        MealSlot.objects.create(household=home(), day=START, meal="noon", recipe=a, people=2)
+        MealSlot.objects.create(household=home(), day=START, meal="evening", recipe=b, people=2)
+        MealSlot.objects.create(household=home(), day=START, meal="morning", label="Tartines", people=2)
         w = member.get_json("/planner", start=START).json()
         assert w["kcal_target"] == 2000
         assert w["kcal_by_day"][START] == {"kcal": 1300, "unknown": 1}
 
     def test_a_portion_of_leftovers_does_not_change_the_person_count(self, member):
         a = recipe("A", kcal=600)
-        MealSlot.objects.create(day=START, meal="noon", recipe=a, people=2, leftovers=1)
+        MealSlot.objects.create(household=home(), day=START, meal="noon", recipe=a, people=2, leftovers=1)
         assert member.get_json("/planner", start=START).json()["kcal_by_day"][START]["kcal"] == 600

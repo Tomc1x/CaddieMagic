@@ -9,6 +9,8 @@ export function createQueryClient() {
       queries: {
         staleTime: 30_000,
         refetchOnWindowFocus: false,
+        // Hors ligne, on tente quand même : le service worker répond avec les dernières données connues.
+        networkMode: "offlineFirst",
         retry: (count, error) => !isTest && count < 1 && !(error instanceof ApiError && error.status >= 400 && error.status < 500),
       },
     },

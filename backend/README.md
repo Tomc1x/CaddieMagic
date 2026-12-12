@@ -1,6 +1,8 @@
 # CaddieMagic — backend
 
-Django 5.2 + Django Ninja. Une instance = un foyer.
+Django 5.2 + Django Ninja. Un foyer par instance, ou plusieurs avec `MULTI_HOUSEHOLD=true`.
+
+Déploiement (Dokploy), Mailpit et tâches planifiées : voir [`docs/DEPLOIEMENT.md`](../docs/DEPLOIEMENT.md).
 
 ## Démarrer
 
@@ -25,9 +27,22 @@ python -m ruff check .
 
 ## Règles de l'instance
 
+**Un seul foyer** (par défaut) :
 - **Le premier compte** créé devient admin et crée le foyer.
 - Ensuite, on n'entre que par **invitation** (jeton à usage unique, valable 7 jours, lié à l'e-mail, stocké haché).
   `ALLOW_OPEN_SIGNUP=true` ouvre l'inscription à tous (désactivé par défaut).
+
+**Multi-foyer** (`MULTI_HOUSEHOLD=true`) :
+- L'inscription est libre ; le compte crée ensuite son foyer (il en devient admin) ou demande à en rejoindre un avec
+  le **code du foyer** (Réglages › Foyer) : un admin accepte ou refuse, chacun est prévenu par e-mail et notification.
+- Une invitation par e-mail fait toujours entrer directement dans le foyer.
+- Retirer la variable plus tard ne supprime rien : les foyers existants restent, on n'en crée simplement plus.
+
+**Données** : listes, stock, tickets, dépenses, planning, recettes personnelles, habitudes, intégrations et réglages
+d'aliments sont **privés au foyer** (`request.household`, toutes les routes l'exigent). Produits, aliments, magasins,
+rayons, prix relevés et recettes importées forment une **base commune** à tous les foyers ; « mes magasins », favoris et
+ustensiles possédés restent propres à chaque foyer.
+
 - Le foyer doit toujours avoir au moins un admin.
 - Connexion : 5 échecs par e-mail → blocage de 15 minutes.
 

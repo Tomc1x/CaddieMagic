@@ -27,6 +27,8 @@ export type Receipt = {
   amount: number;
   lines: ReceiptLine[];
   checked_not_on_receipt: { id: number; name: string }[];
+  /** Le texte tel que lu sur la photo (vide pour un ticket saisi à la main). */
+  raw_text?: string;
 };
 export type ReceiptSummary = { id: number; store_name: string | null; purchased_on: string; status: Receipt["status"]; amount: number };
 export type Spending = {
@@ -37,6 +39,10 @@ export type Spending = {
   budget: number | null;
   months: { month: string; total: number }[];
   by_store: { store_id: number | null; name: string | null; total: number }[];
+  /** Les rayons servent de catégories ; `name` vide : rayon inconnu. */
+  by_category?: { name: string | null; total: number }[];
+  savings?: number;
+  savings_lines?: number;
 };
 export type LinePatch = { label?: string; quantity?: number; price?: number; product_id?: number | null; list_item_id?: number | null; decision?: ReceiptLine["decision"] };
 
@@ -49,9 +55,9 @@ export const useReceipts = () => useQuery({ queryKey: [...receiptsKey, "all"], q
 export const useSpending = (month: string | undefined) =>
   useQuery({ queryKey: [...spendingKey, month ?? "current"], queryFn: () => api<Spending>("GET", "/spending", undefined, month ? { month } : undefined) });
 
-export function scanReceipt(listId: number | string, image: File) {
+export function scanReceipt(listId: number | string, image: Blob) {
   const form = new FormData();
-  form.append("image", image);
+  form.append("image", image, image instanceof File ? image.name : "receipt.jpg");
   return api<Receipt>("POST", `/lists/${listId}/receipts`, form);
 }
 export const manualReceipt = (listId: number | string) => api<Receipt>("POST", `/lists/${listId}/receipts/manual`);

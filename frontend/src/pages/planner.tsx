@@ -7,6 +7,7 @@ import { ChooseListSheet } from "@/components/ChooseList";
 import { Button, Card, Chip, Field, IconButton, LinkButton, PageHeader, ProductThumb, Row, Segmented, Select, Skeleton, Switch, cx, useToast } from "@/components/ui";
 import { useErrorText } from "@/lib/errors";
 import { addDays, longDate, shortDate, todayIso, weekdayLabel } from "@/lib/format";
+import { useHousehold } from "@/lib/household";
 import { generateList, habitsKey, plannerKey, removeMeal, saveHabits, setMeal, useHabits, useLeftovers, useRecipes, useWeek, type Habits as HabitsData, type MealName, type Slot } from "@/lib/recipes";
 import { listsKey } from "@/lib/shopping";
 
@@ -29,6 +30,7 @@ export function Planner() {
   const errorText = useErrorText();
   const [start, setStart] = useState<string | undefined>();
   const week = useWeek(start);
+  const habits = useHabits();
   const [choosing, setChoosing] = useState(false);
   const [error, setError] = useState("");
   const today = todayIso();
@@ -38,6 +40,8 @@ export function Planner() {
   const w = week.data;
   const find = (d: string, m: MealName) => w.slots.find((s) => s.day === d && s.meal === m);
   const shown = (s: Slot) => s.name;
+  // Habitude du foyer : ce repas se prend ailleurs (cantine, travail…) ; on peut quand même en prévoir un.
+  const away = (m: MealName) => habits.data?.meals_home?.[m] === false;
   const dayKcal = (d: string) => {
     const day = w.kcal_by_day?.[d];
     return day?.kcal ? <span className="ml-auto block font-body text-xs font-normal text-ink-2">{day.unknown ? `≈ ${day.kcal} kcal +` : `≈ ${day.kcal} kcal`}</span> : null;
@@ -84,7 +88,8 @@ export function Planner() {
                       <span className="min-w-0 flex-1"><span className="block truncate font-semibold">{shown(s)}</span>
                         <span className="flex items-center gap-1 text-xs text-ink-2">{t("{{n}} people", { n: s.people })}{s.leftovers > 0 && <><Recycle size={12} aria-hidden /> {s.leftovers}</>}{s.from_leftovers && <Recycle size={12} aria-label={t("Leftovers")} />}</span></span>
                     </>
-                  ) : <span className="flex flex-1 items-center gap-1 text-ink-2"><Plus size={16} aria-hidden />{t("Add a meal")}</span>}
+                  ) : away(m) ? <span className="flex-1 text-sm italic text-ink-2">{t("Not at home")}</span>
+                    : <span className="flex flex-1 items-center gap-1 text-ink-2"><Plus size={16} aria-hidden />{t("Add a meal")}</span>}
                 </Link>
               );
             })}
@@ -105,7 +110,8 @@ export function Planner() {
                       <Link to={`/planner/${d}/${m}`} aria-label={`${weekdayLabel(d)} ${t(mealLabel[m])}${s ? ` ${shown(s)}` : ""}`}
                         className={cx("block min-h-24 rounded-field border-2 p-2 text-sm transition hover:shadow-lift", s ? "border-transparent bg-surface shadow-soft" : "border-dashed border-line text-ink-2")}>
                         {s ? (<><span className="block font-semibold leading-tight">{shown(s)}</span>
-                          <span className="mt-1 flex items-center gap-1 text-xs text-ink-2">{s.people}{(s.leftovers > 0 || s.from_leftovers) && <Recycle size={12} aria-label={t("Leftovers")} />}</span></>) : <Plus size={18} className="mx-auto mt-6" aria-hidden />}
+                          <span className="mt-1 flex items-center gap-1 text-xs text-ink-2">{s.people}{(s.leftovers > 0 || s.from_leftovers) && <Recycle size={12} aria-label={t("Leftovers")} />}</span></>)
+                          : away(m) ? <span className="mt-6 block text-center text-xs italic">{t("Not at home")}</span> : <Plus size={18} className="mx-auto mt-6" aria-hidden />}
                       </Link>
                     </td>
                   );
@@ -126,12 +132,14 @@ export function MealEdit() {
   const { day = todayIso(), meal = "evening" } = useParams();
   const week = useWeek(mondayOf(day));
   const recipes = useRecipes();
-  if (week.isPending || recipes.isPending) return <div role="status" aria-label={t("Loading")}><Skeleton className="h-40" /></div>;
+  const household = useHousehold();
+  if (week.isPending || recipes.isPending || household.isPending) return <div role="status" aria-label={t("Loading")}><Skeleton className="h-40" /></div>;
   const slot = week.data?.slots.find((s) => s.day === day && s.meal === meal);
-  return <MealForm key={`${day}-${meal}-${slot?.name ?? ""}`} day={day} meal={meal as MealName} slot={slot} recipes={recipes.data ?? []} />;
+  const people = household.data?.people_count ?? 2;
+  return <MealForm key={`${day}-${meal}-${slot?.name ?? ""}`} day={day} meal={meal as MealName} slot={slot} recipes={recipes.data ?? []} defaultPeople={people} />;
 }
 
-function MealForm({ day, meal, slot, recipes }: { day: string; meal: MealName; slot?: Slot; recipes: { id: number; name: string }[] }) {
+function MealForm({ day, meal, slot, recipes, defaultPeople }: { day: string; meal: MealName; slot?: Slot; recipes: { id: number; name: string }[]; defaultPeople: number }) {
   const { t } = useTranslation();
   const nav = useNavigate();
   const qc = useQueryClient();
@@ -143,7 +151,7 @@ function MealForm({ day, meal, slot, recipes }: { day: string; meal: MealName; s
   const [source, setSource] = useState<"recipe" | "free">(slot && !slot.recipe_id ? "free" : "recipe");
   const [recipeId, setRecipeId] = useState(slot?.recipe_id ? String(slot.recipe_id) : preset);
   const [label, setLabel] = useState(slot && !slot.recipe_id ? slot.name : "");
-  const [people, setPeople] = useState(slot?.people ?? 2);
+  const [people, setPeople] = useState(slot?.people ?? defaultPeople);
   const [extra, setExtra] = useState((slot?.leftovers ?? 0) > 0);
   const [fromLeftovers, setFromLeftovers] = useState(slot?.from_leftovers ?? false);
   const [repeat, setRepeat] = useState(false);

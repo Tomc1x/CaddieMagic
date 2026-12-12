@@ -22,7 +22,8 @@ export function fakeServer(routes: Record<string, Handler>) {
     }
     const h = table[key];
     if (!h) return new Response(JSON.stringify({ detail: `No fake route for ${key}` }), { status: 599 });
-    const reply = typeof h === "function" ? h({ body, query: url.searchParams, headers }) : h;
+    // Une route peut répondre plus tard (promesse) : on attend sa réponse, comme un vrai serveur.
+    const reply = await (typeof h === "function" ? h({ body, query: url.searchParams, headers }) : h);
     const status = reply.status ?? 200;
     if (status === 204) return new Response(null, { status });
     return new Response(JSON.stringify(reply.body ?? {}), { status, headers: { "Content-Type": "application/json" } });

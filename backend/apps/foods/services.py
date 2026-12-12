@@ -12,7 +12,7 @@ from apps.receipts.matching import normalize, similarity, tokens
 
 from . import measures
 from .measures import Amount
-from .models import Food
+from .models import Food, FoodSetting
 
 CERTAIN = 0.8  # au-dessus : on rattache sans rien demander
 POSSIBLE = 0.55  # au-dessus : proposé parmi les choix quand on doute
@@ -121,6 +121,12 @@ def merge_foods(drop: Food, keep: Food) -> Food:
     for model in (Product, RecipeIngredient, ListItem):
         model.objects.filter(food=drop).update(food=keep)
     Food.objects.filter(parent=drop).update(parent=keep)
+    for setting in FoodSetting.objects.filter(food=drop):  # les réglages des foyers suivent l'aliment gardé
+        if FoodSetting.objects.filter(household=setting.household_id, food=keep).exists():
+            setting.delete()
+        else:
+            setting.food = keep
+            setting.save(update_fields=["food"])
     keep.aliases = list(dict.fromkeys([*keep.aliases, drop.name, *drop.aliases]))
     keep.substitutes.add(*drop.substitutes.exclude(id=keep.id))
     drop_id = drop.id
@@ -142,7 +148,7 @@ def merge_products(drop: Product, keep: Product) -> Product:
     from apps.stores.models import ProductAisle
 
     for line in StockItem.objects.filter(product=drop):
-        target = StockItem.objects.filter(product=keep, place=line.place).first()
+        target = StockItem.objects.filter(household_id=line.household_id, product=keep, place=line.place).first()
         if target is None:
             line.product = keep
             line.save(update_fields=["product"])
@@ -182,30 +188,32 @@ def merge_products(drop: Product, keep: Product) -> Product:
     return keep
 
 
-def purchases() -> dict[int, date]:
-    """Dernier achat connu par produit : entrées au stock et tickets validés."""
+def purchases(household) -> dict[int, date]:
+    """Dernier achat connu par produit dans ce foyer : entrées au stock et tickets validés."""
     from apps.inventory.models import Reason, StockMovement
     from apps.receipts.models import ReceiptLine, Status
 
     last: dict[int, date] = {}
-    moves = StockMovement.objects.filter(reason__in=[Reason.ADDED, Reason.FROM_LIST, Reason.RECEIPT], delta__gt=0).values_list(
-        "item__product_id", "created_at"
-    )
+    moves = StockMovement.objects.filter(
+        item__household=household, reason__in=[Reason.ADDED, Reason.FROM_LIST, Reason.RECEIPT], delta__gt=0
+    ).values_list("item__product_id", "created_at")
     for product_id, when in moves:
         day = when.date()
         last[product_id] = max(day, last.get(product_id, day))
-    lines = ReceiptLine.objects.filter(receipt__status=Status.CONFIRMED, product__isnull=False, decision="accepted")
+    lines = ReceiptLine.objects.filter(
+        receipt__household=household, receipt__status=Status.CONFIRMED, product__isnull=False, decision="accepted"
+    )
     for product_id, day in lines.values_list("product_id", "receipt__purchased_on"):
         last[product_id] = max(day, last.get(product_id, day))
     return last
 
 
-def bought(food: Food) -> list[Product]:
-    """Les produits de cet aliment déjà achetés, même épuisés, du plus récent au plus ancien."""
+def bought(household, food: Food) -> list[Product]:
+    """Les produits de cet aliment déjà achetés par le foyer, même épuisés, du plus récent au plus ancien."""
     from apps.recipes.menus import acceptable, country
 
-    known = purchases()
-    home = country()
+    known = purchases(household)
+    home = country(household)
     products = [p for p in Product.objects.filter(Q(food=food) | Q(food__parent=food), id__in=known) if acceptable(p, home)]
     return sorted(products, key=lambda p: (known[p.id], p.id), reverse=True)
 
@@ -219,13 +227,24 @@ class Level:
     products: int
     low: bool
     to_buy: Amount | None  # de quoi revenir au seuil
+    min_amount: Decimal | None = None  # seuil choisi par le foyer, en g, ml ou pièces
+    min_kind: str = ""
 
 
-def _quantities() -> dict[int, tuple[dict[str, Decimal], set[int]]]:
+def setting_of(household, food: Food) -> FoodSetting | None:
+    return FoodSetting.objects.filter(household=household, food=food).first()
+
+
+def avoided_ids(household) -> set[int]:
+    return set(FoodSetting.objects.filter(household=household, avoid=True).values_list("food_id", flat=True))
+
+
+def _quantities(household) -> dict[int, tuple[dict[str, Decimal], set[int]]]:
     from apps.inventory.models import StockItem
 
     totals: dict[int, tuple[dict[str, Decimal], set[int]]] = {}
-    for item in StockItem.objects.filter(quantity__gt=0, product__food__isnull=False).select_related("product"):
+    rows = StockItem.objects.filter(household=household, quantity__gt=0, product__food__isnull=False).select_related("product")
+    for item in rows:
         size = measures.size_of(item.product)
         if size is None:
             continue
@@ -235,19 +254,32 @@ def _quantities() -> dict[int, tuple[dict[str, Decimal], set[int]]]:
     return totals
 
 
-def levels() -> list[Level]:
-    totals = _quantities()
-    foods = Food.objects.filter(Q(id__in=totals) | Q(min_amount__isnull=False))
+def levels(household) -> list[Level]:
+    """Ce que le foyer a de chaque aliment en stock, et ceux qui passent sous le seuil qu'il a choisi."""
+    totals = _quantities(household)
+    minimums = {
+        s.food_id: s for s in FoodSetting.objects.filter(household=household, min_amount__isnull=False)
+    }
+    foods = Food.objects.filter(Q(id__in=totals) | Q(id__in=minimums))
     out = []
     for food in foods:
         kinds, products = totals.get(food.id, ({}, set()))
-        kind = food.min_kind or next(iter(kinds), "mass")
+        setting = minimums.get(food.id)
+        minimum = setting.min_amount if setting else None
+        kind = (setting.min_kind if setting else "") or next(iter(kinds), "mass")
         value = kinds.get(kind, Decimal(0))
-        low = food.min_amount is not None and value <= food.min_amount
-        short = food.min_amount - value if low and food.min_amount > value else food.min_amount if low else None
-        out.append(Level(food, Amount(kind, value), len(products), low, Amount(kind, short) if short else None))
+        low = minimum is not None and value <= minimum
+        short = minimum - value if low and minimum > value else minimum if low else None
+        out.append(
+            Level(food, Amount(kind, value), len(products), low, Amount(kind, short) if short else None, minimum,
+                  setting.min_kind if setting else "")
+        )  # fmt: skip
     return out
 
 
-def level_of(food: Food) -> Level:
-    return next((x for x in levels() if x.food.id == food.id), Level(food, None, 0, False, None))
+def level_of(household, food: Food) -> Level:
+    found = next((x for x in levels(household) if x.food.id == food.id), None)
+    if found:
+        return found
+    setting = setting_of(household, food)
+    return Level(food, None, 0, False, None, setting.min_amount if setting else None, setting.min_kind if setting else "")

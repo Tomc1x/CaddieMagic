@@ -69,7 +69,7 @@ export function ProductPage() {
 
   return (
     <div>
-      <PageHeader back title={p.name} subtitle={[p.brand, qtyLabel(p.quantity, p.unit)].filter(Boolean).join(" · ")}
+      <PageHeader back title={p.name} subtitle={[p.brand, (p.bulk ? t("Bulk") : qtyLabel(p.quantity, p.unit, p.pack_count))].filter(Boolean).join(" · ")}
         actions={<LinkButton variant="ghost" to={`/products/${p.id}/edit`}><PencilSimple size={18} aria-hidden />{t("Edit")}</LinkButton>} />
 
       {p.confidence < LOW_CONFIDENCE && (

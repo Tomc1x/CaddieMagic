@@ -61,7 +61,7 @@ export function SearchPage() {
                     <ProductPic emoji="🛒" size={52} />
                     <div className="min-w-0 flex-1">
                       <p className="truncate font-semibold">{p.name}</p>
-                      <p className="text-sm text-ink-2">{[p.brand, qtyLabel(p.quantity, p.unit)].filter(Boolean).join(" · ")}</p>
+                      <p className="text-sm text-ink-2">{[p.brand, (p.bulk ? t("Bulk") : qtyLabel(p.quantity, p.unit, p.pack_count))].filter(Boolean).join(" · ")}</p>
                     </div>
                     <Chip className="hidden sm:inline-flex">{t(SOURCE_NAMES[p.source] ?? p.source)}</Chip>
                     {p.nutri_score && <NutriScore grade={p.nutri_score} />}

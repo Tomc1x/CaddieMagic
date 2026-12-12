@@ -11,7 +11,7 @@ depends_on:
 ask_user_questions: null
 refined: false
 created: '2026-11-04T17:00:00.000Z'
-updated: '2026-11-04T17:00:00.000Z'
+updated: '2026-12-12T05:13:33'
 validated_at: null
 ---
 # Page — Alertes et notifications
@@ -28,10 +28,13 @@ Centre d'alertes : péremptions, stock bas, variations de prix, courses à prév
 - [x] Péremptions, stock bas, variations de prix, courses prévues, tickets à vérifier
 - [x] Réglages par type
 - [x] Tests
-- [ ] Web Push (non fait : les alertes restent dans l'application)
+- [x] Web Push (non fait : les alertes restent dans l'application)
 - [ ] Validation
 
 ## Commentaires
 
 **Assistant IA** — 2026-11-06 18:30
 Alertes calculées à la demande. Aucune notification n'est envoyée hors de l'application.
+
+**Assistant IA** — 2026-12-12 05:13
+Web Push : abonnement par appareil dans les réglages des alertes ; envois dans la langue de chaque membre (stock sous le seuil, courses prévues, demande d'adhésion, bienvenue) ; tâche quotidienne `send_alerts` planifiée sur Dokploy à 7 h (péremption, stock bas, courses, prix), une seule fois par alerte.
