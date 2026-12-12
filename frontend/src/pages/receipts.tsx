@@ -330,6 +330,14 @@ function Draft({ receipt: r }: { receipt: Receipt }) {
         </section>
       )}
 
+      {!!r.raw_text?.trim() && (
+        <details className="rounded-card border border-line bg-surface p-3">
+          <summary className="tap cursor-pointer font-semibold">{t("Text read on the photo")}</summary>
+          <p className="mt-2 text-sm text-ink-2">{t("A line is missing? Compare with what was read, then add it by hand.")}</p>
+          <pre className="mt-2 max-h-72 overflow-auto whitespace-pre-wrap rounded-field bg-surface-2 p-3 font-mono text-sm">{r.raw_text}</pre>
+        </details>
+      )}
+
       {good.length > 0 && <Group title={t("All good")}>{good.map((l) => <LineRow key={l.id} line={l} onEdit={() => setEditing(l)} />)}</Group>}
 
       {secondary.length > 0 && (

@@ -27,6 +27,8 @@ export type Receipt = {
   amount: number;
   lines: ReceiptLine[];
   checked_not_on_receipt: { id: number; name: string }[];
+  /** Le texte tel que lu sur la photo (vide pour un ticket saisi à la main). */
+  raw_text?: string;
 };
 export type ReceiptSummary = { id: number; store_name: string | null; purchased_on: string; status: Receipt["status"]; amount: number };
 export type Spending = {

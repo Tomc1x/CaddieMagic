@@ -118,6 +118,11 @@ export function Checkbox({ checked, onChange, label }: { checked: boolean; onCha
 
 /* ───────── Nutri-Score : segments francs, le grade actif grandit et dépasse du cadre ───────── */
 const nutriBg = { A: "bg-[var(--nutri-a)] text-white", B: "bg-[var(--nutri-b)]", C: "bg-[var(--nutri-c)]", D: "bg-[var(--nutri-d)]", E: "bg-[var(--nutri-e)] text-white" };
+/** Texte clair sur les fonds foncés (A, E), foncé sur les autres : contraste d'au moins 4,5:1 sur chaque lettre. */
+const nutriText: Record<"A" | "B" | "C" | "D" | "E", string> = {
+  A: "text-white", B: "text-[oklch(18%_0.02_50)]", C: "text-[oklch(18%_0.02_50)]", D: "text-[oklch(18%_0.02_50)]", E: "text-white",
+};
+
 export function NutriScore({ grade }: { grade: "A" | "B" | "C" | "D" | "E" }) {
   const { t } = useTranslation();
   return (
@@ -125,8 +130,8 @@ export function NutriScore({ grade }: { grade: "A" | "B" | "C" | "D" | "E" }) {
       {(["A", "B", "C", "D", "E"] as const).map((g, i) => {
         const on = g === grade;
         return (
-          <span key={g} className={cx("grid place-items-center font-bold text-[oklch(18%_0.02_50)]", nutriBg[g],
-            on ? "relative z-10 h-[42px] w-[46px] rounded font-heading text-[1.35rem] font-extrabold shadow-lift ring-2 ring-surface" : cx("h-[26px] w-7 text-[0.8rem] opacity-60", i === 0 && "rounded-l", i === 4 && "rounded-r"))}>
+          <span key={g} className={cx("grid place-items-center font-bold", nutriBg[g], nutriText[g],
+            on ? "relative z-10 h-[42px] w-[46px] rounded font-heading text-[1.35rem] font-extrabold shadow-lift ring-2 ring-surface" : cx("h-[26px] w-7 text-[0.8rem]", i === 0 && "rounded-l", i === 4 && "rounded-r"))}>
             {g}
           </span>
         );

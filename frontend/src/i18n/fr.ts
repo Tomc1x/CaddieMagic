@@ -756,4 +756,6 @@ export const fr: Record<string, string> = {
   "Rotate": "Pivoter",
   "Use the whole photo": "Utiliser la photo entière",
   "Read the receipt": "Lire le ticket",
+  "Text read on the photo": "Texte lu sur la photo",
+  "A line is missing? Compare with what was read, then add it by hand.": "Une ligne manque ? Comparez avec ce qui a été lu, puis ajoutez-la à la main.",
 };

@@ -67,6 +67,7 @@ class ReceiptOut(Schema):
     amount: float
     lines: list[LineOut]
     checked_not_on_receipt: list[MissingItem]
+    raw_text: str = ""  # le texte tel que lu sur la photo, pour vérifier une ligne manquante
 
 
 class ReceiptSummary(Schema):
@@ -182,7 +183,7 @@ def _out(r: m.Receipt) -> ReceiptOut:
         id=r.id, list_id=r.list_id, list_name=r.list.name if r.list_id else None, store_id=r.store_id,
         store_name=r.store.name if r.store_id else None, purchased_on=r.purchased_on.isoformat(), status=r.status,
         total=float(r.total) if r.total is not None else None, lines_total=float(sum((x.price for x in lines), Decimal("0"))),
-        amount=float(r.amount), lines=[_line_out(x) for x in lines], checked_not_on_receipt=missing,
+        amount=float(r.amount), lines=[_line_out(x) for x in lines], checked_not_on_receipt=missing, raw_text=r.raw_text,
     )  # fmt: skip
 
 
