@@ -4,7 +4,7 @@ from decimal import Decimal
 
 import httpx
 
-from ..units import parse_quantity
+from ..units import parse_pack
 from .base import TIMEOUT_SECONDS, USER_AGENT, ProductData, ProviderError
 
 URL = "https://api.upcitemdb.com/prod/trial/lookup"
@@ -32,10 +32,11 @@ class UpcItemDbProvider:
         if not items or not (items[0].get("title") or "").strip():
             return None
         it = items[0]
-        parsed = parse_quantity(it.get("size")) or parse_quantity(it.get("title")) or None
-        quantity, unit = parsed if parsed else (Decimal(1), "pc")
+        parsed = parse_pack(it.get("size")) or parse_pack(it.get("title")) or None
+        quantity, unit, pack_count = parsed if parsed else (Decimal(1), "pc", 1)
         return ProductData(
-            barcode=barcode, name=it["title"].strip(), brand=(it.get("brand") or "").strip(), quantity=quantity, unit=unit,
+            barcode=barcode, name=it["title"].strip(), brand=(it.get("brand") or "").strip(),
+            quantity=quantity, unit=unit, pack_count=pack_count,
             image_url=(it.get("images") or [""])[0], source=self.name, confidence=0.6 if parsed else 0.5,
             quantity_known=bool(parsed),
         )  # fmt: skip

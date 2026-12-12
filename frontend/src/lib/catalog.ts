@@ -20,6 +20,10 @@ export type Product = {
   brand: string;
   quantity: number;
   unit: Unit;
+  /** Portions du lot (3 briques de 200 ml : `quantity` 600, `pack_count` 3). */
+  pack_count?: number;
+  /** Vrac ou sans emballage : au stock, on suit le poids ou le nombre de pièces. */
+  bulk?: boolean;
   kcal: number | null;
   fat: number | null;
   sugars: number | null;
@@ -38,7 +42,7 @@ export type Product = {
   made_in?: string;
 };
 
-export type ProductListItem = Pick<Product, "id" | "barcode" | "name" | "brand" | "quantity" | "unit" | "nutri_score" | "image_url" | "source">;
+export type ProductListItem = Pick<Product, "id" | "barcode" | "name" | "brand" | "quantity" | "unit" | "pack_count" | "bulk" | "nutri_score" | "image_url" | "source">;
 export type ProductPage = { items: ProductListItem[]; total: number };
 
 export type PriceReading = { id: number; store_id: number; price: number; observed_on: string; source: string; unit_price: number; unit_label: string; can_delete: boolean };
@@ -50,6 +54,8 @@ export type ProductInput = {
   brand: string;
   quantity: number;
   unit: Unit;
+  pack_count?: number;
+  bulk?: boolean;
   barcode: string | null;
   kcal: number | null;
   fat: number | null;

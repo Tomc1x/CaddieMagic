@@ -40,7 +40,7 @@ describe("Nouveau produit", () => {
     await submit();
     expect(await screen.findByRole("heading", { name: "Skyr" })).toBeInTheDocument();
     expect(s.called("POST /api/products")[0].body).toEqual({
-      name: "Skyr", brand: "Arla", quantity: 0.5, unit: "kg", barcode: null,
+      name: "Skyr", brand: "Arla", quantity: 0.5, unit: "kg", pack_count: 1, bulk: false, barcode: null,
       kcal: 63, fat: null, sugars: null, protein: 11.5, salt: null, nutri_score: "A", allergens: ["Milk", "Nuts"], image_url: "",
     });
   });
@@ -149,5 +149,39 @@ describe("Correction d'un produit", () => {
     signedInServer({ "GET /api/products/9": { status: 404, body: { detail: "Product not found." } } });
     renderApp("/products/9/edit");
     expect(await screen.findByText("Product not found")).toBeInTheDocument();
+  });
+});
+
+describe("Lots de plusieurs portions et vrac", () => {
+  it("3 briques de 200 ml : envoie le total et le nombre de portions", async () => {
+    const s = signedInServer({
+      "POST /api/products": ({ body }) => ({ status: 201, body: product({ id: 8, ...body }) }),
+      "GET /api/products/8": { body: product({ id: 8, name: "Sauce tomate", quantity: 600, unit: "ml", pack_count: 3 }) },
+    });
+    renderApp("/products/new");
+    await fill("Name", "Sauce tomate");
+    await fill("Portions", "3");
+    await fill("Per portion", "200");
+    await userEvent.selectOptions(screen.getByLabelText("Unit"), "ml");
+    await submit();
+    await waitFor(() => expect(s.called("POST /api/products")[0].body).toMatchObject({ quantity: 600, unit: "ml", pack_count: 3, bulk: false }));
+    expect(await screen.findByText(/3 × 200 ml/)).toBeInTheDocument();
+  });
+
+  it("à la modification, affiche le contenu d'une portion et la case vrac", async () => {
+    const s = signedInServer({
+      "GET /api/products/8": { body: product({ id: 8, name: "Crème fraîche", quantity: 80, unit: "ml", pack_count: 4 }) },
+      "PUT /api/products/8": ({ body }) => ({ body: product({ id: 8, ...body }) }),
+    });
+    renderApp("/products/8/edit");
+    expect(await screen.findByLabelText("Per portion")).toHaveValue("20");
+    expect(screen.getByLabelText("Portions")).toHaveValue("4");
+    await userEvent.click(screen.getByRole("switch", { name: /Sold loose/ }));
+    await fill("Portions", "0");
+    await submit();
+    expect(await screen.findByText("Enter a whole number from 1 to 99")).toBeInTheDocument();
+    await fill("Portions", "4");
+    await submit();
+    await waitFor(() => expect(s.called("PUT /api/products/8")[0].body).toMatchObject({ quantity: 80, pack_count: 4, bulk: true }));
   });
 });

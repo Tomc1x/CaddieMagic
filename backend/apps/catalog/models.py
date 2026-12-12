@@ -33,6 +33,8 @@ class Product(models.Model):
     brand = models.CharField(max_length=120, blank=True)
     quantity = models.DecimalField(max_digits=10, decimal_places=3)  # conditionnement : 500 (g), 1 (L), 6 (pc)…
     unit = models.CharField(max_length=2, choices=Unit.choices)
+    pack_count = models.PositiveSmallIntegerField(default=1)  # lot de 3 briques : 3 portions de quantity / 3
+    bulk = models.BooleanField(default=False)  # vrac ou sans emballage : au stock, on suit le poids ou le nombre de pièces
     kcal = models.DecimalField(max_digits=7, decimal_places=1, null=True, blank=True)
     fat = models.DecimalField(max_digits=6, decimal_places=2, null=True, blank=True)
     sugars = models.DecimalField(max_digits=6, decimal_places=2, null=True, blank=True)

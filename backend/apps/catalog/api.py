@@ -31,8 +31,10 @@ DUPLICATE = "A product with this barcode already exists."
 class ProductIn(Schema):
     name: str = Field(max_length=200)
     brand: str = Field("", max_length=120)
-    quantity: float = Field(gt=0, lt=1_000_000)
+    quantity: float = Field(gt=0, lt=1_000_000)  # contenu total du lot : 3 briques de 200 ml → 600
     unit: UnitName
+    pack_count: int = Field(1, ge=1, le=99)  # nombre de portions du lot
+    bulk: bool = False  # vrac ou sans emballage
     barcode: str | None = None
     kcal: float | None = Field(None, ge=0, le=10000)
     fat: float | None = Field(None, ge=0, le=100)
@@ -62,6 +64,8 @@ class ProductOut(Schema):
     brand: str
     quantity: float
     unit: str
+    pack_count: int = 1
+    bulk: bool = False
     kcal: float | None
     fat: float | None
     sugars: float | None
@@ -87,6 +91,8 @@ class ProductListItem(Schema):
     brand: str
     quantity: float
     unit: str
+    pack_count: int = 1
+    bulk: bool = False
     nutri_score: str
     image_url: str
     source: str
@@ -134,7 +140,7 @@ def _out(p: Product) -> ProductOut:
     rows, cheapest = pricing.summarize(p)
     return ProductOut(
         id=p.id, barcode=p.barcode, name=p.name, brand=p.brand, quantity=float(p.quantity), unit=p.unit,
-        kcal=_f(p.kcal), fat=_f(p.fat), sugars=_f(p.sugars), protein=_f(p.protein), salt=_f(p.salt),
+        pack_count=p.pack_count, bulk=p.bulk, kcal=_f(p.kcal), fat=_f(p.fat), sugars=_f(p.sugars), protein=_f(p.protein), salt=_f(p.salt),
         nutri_score=p.nutri_score, allergens=p.allergens, image_url=p.image_url, source=p.source, confidence=p.confidence,
         prices_by_store=rows, cheapest_store_id=cheapest, food=FoodRef(id=p.food_id, name=p.food.label) if p.food_id else None,
         food_certain=p.food_certain, ready_meal=p.ready_meal, made_in=p.made_in,
@@ -150,6 +156,7 @@ def _fields(data: ProductIn) -> dict:
         raise HttpError(422, "A barcode has 4 to 14 digits.")
     return {
         "name": name, "brand": data.brand.strip(), "quantity": Decimal(str(round(data.quantity, 3))), "unit": data.unit, "barcode": barcode,
+        "pack_count": data.pack_count, "bulk": data.bulk,
         "kcal": _dec(data.kcal), "fat": _dec(data.fat), "sugars": _dec(data.sugars), "protein": _dec(data.protein), "salt": _dec(data.salt),
         "nutri_score": data.nutri_score, "allergens": [a.strip() for a in data.allergens if a.strip()], "image_url": data.image_url.strip(),
     }  # fmt: skip
@@ -217,7 +224,7 @@ def search(request, params: Query[SearchParams]):
     items = [
         ProductListItem(
             id=p.id, barcode=p.barcode, name=p.name, brand=p.brand, quantity=float(p.quantity), unit=p.unit,
-            nutri_score=p.nutri_score, image_url=p.image_url, source=p.source,
+            pack_count=p.pack_count, bulk=p.bulk, nutri_score=p.nutri_score, image_url=p.image_url, source=p.source,
         )
         for p in qs[params.offset : params.offset + params.limit]
     ]  # fmt: skip

@@ -4,7 +4,7 @@ from decimal import Decimal, InvalidOperation
 
 import httpx
 
-from ..units import parse_quantity
+from ..units import parse_pack
 from .base import TIMEOUT_SECONDS, USER_AGENT, ProductData, ProviderError
 
 FIELDS = ",".join(
@@ -87,7 +87,8 @@ class OpenFactsProvider:
             return None  # fiche inexploitable sans nom
         brand = (p.get("brands") or "").split(",")[0].strip()
 
-        parsed = parse_quantity(p.get("quantity"))
+        pack = parse_pack(p.get("quantity"))
+        parsed, pack_count = ((pack[0], pack[1]), pack[2]) if pack else (None, 1)
         if parsed is None and p.get("product_quantity") and p.get("product_quantity_unit") in ("g", "ml", "kg", "l"):
             unit = {"l": "L"}.get(p["product_quantity_unit"], p["product_quantity_unit"])
             q = _dec(p["product_quantity"])
@@ -103,7 +104,7 @@ class OpenFactsProvider:
         grade = str(p.get("nutriscore_grade") or "").upper()
         allergens = [a.split(":", 1)[-1].replace("-", " ").title() for a in p.get("allergens_tags") or []]
         return ProductData(
-            barcode=barcode, name=name, brand=brand, quantity=parsed[0], unit=parsed[1],
+            barcode=barcode, name=name, brand=brand, quantity=parsed[0], unit=parsed[1], pack_count=pack_count,
             kcal=_dec(n.get("energy-kcal_100g")), fat=_dec(n.get("fat_100g")), sugars=_dec(n.get("sugars_100g")),
             protein=_dec(n.get("proteins_100g")), salt=_dec(n.get("salt_100g")),
             nutri_score=grade if grade in "ABCDE" and len(grade) == 1 else "",

@@ -2,7 +2,7 @@ import { useState, type FormEvent } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import { Button, Card, EmptyState, Field, LinkButton, PageHeader, SectionTitle, Select, Skeleton } from "@/components/ui";
+import { Button, Card, EmptyState, Field, LinkButton, PageHeader, SectionTitle, Select, Skeleton, Switch } from "@/components/ui";
 import { ApiError } from "@/lib/api";
 import { createProduct, productKey, updateProduct, useProduct, type Product, type ProductInput } from "@/lib/catalog";
 import { useErrorText } from "@/lib/errors";
@@ -12,7 +12,7 @@ import { PhotoField } from "@/components/PhotoField";
 import type { Unit } from "@/lib/format";
 
 type Values = {
-  barcode: string; name: string; brand: string; quantity: string; unit: Unit;
+  barcode: string; name: string; brand: string; quantity: string; unit: Unit; portions: string; bulk: boolean;
   kcal: string; fat: string; sugars: string; protein: string; salt: string; nutri_score: Product["nutri_score"]; allergens: string;
   image_url: string;
 };
@@ -21,7 +21,9 @@ const NUTRITION = ["kcal", "fat", "sugars", "protein", "salt"] as const;
 
 const s = (n: number | null | undefined) => (n === null || n === undefined ? "" : String(n));
 const fromProduct = (p: Product): Values => ({
-  barcode: p.barcode ?? "", name: p.name, brand: p.brand, quantity: s(p.quantity), unit: p.unit,
+  // le formulaire parle de portions : 3 portions de 200 ml (le serveur garde le total, 600 ml)
+  barcode: p.barcode ?? "", name: p.name, brand: p.brand, quantity: s(Math.round((p.quantity / (p.pack_count ?? 1)) * 1000) / 1000), unit: p.unit,
+  portions: s(p.pack_count ?? 1), bulk: !!p.bulk,
   kcal: s(p.kcal), fat: s(p.fat), sugars: s(p.sugars), protein: s(p.protein), salt: s(p.salt), nutri_score: p.nutri_score, allergens: p.allergens.join(", "),
   image_url: p.image_url ?? "",
 });
@@ -46,7 +48,7 @@ export function ProductForm() {
   }
   const initial: Values = id && existing.data
     ? fromProduct(existing.data)
-    : { barcode: params.get("barcode") ?? "", name: params.get("name") ?? "", brand: "", quantity: "1", unit: "pc", kcal: "", fat: "", sugars: "", protein: "", salt: "", nutri_score: "", allergens: "", image_url: "" };
+    : { barcode: params.get("barcode") ?? "", name: params.get("name") ?? "", brand: "", quantity: "1", unit: "pc", portions: "1", bulk: false, kcal: "", fat: "", sugars: "", protein: "", salt: "", nutri_score: "", allergens: "", image_url: "" };
   return <Form key={id ?? "new"} id={id} initial={initial} />;
 }
 
@@ -69,6 +71,8 @@ function Form({ id, initial }: { id?: string; initial: Values }) {
     if (!v.name.trim()) e.name = t("A name is required");
     const qty = num(v.quantity);
     if (qty === null || Number.isNaN(qty) || qty <= 0) e.quantity = t("Enter a quantity greater than 0");
+    const portions = num(v.portions);
+    if (portions === null || !Number.isInteger(portions) || portions < 1 || portions > 99) e.portions = t("Enter a whole number from 1 to 99");
     if (v.barcode.trim() && !/^\d{4,14}$/.test(v.barcode.trim())) e.barcode = t("A barcode has 4 to 14 digits");
     const nutrition: Record<string, number | null> = {};
     for (const k of NUTRITION) {
@@ -80,7 +84,8 @@ function Form({ id, initial }: { id?: string; initial: Values }) {
     return {
       errors: e,
       input: {
-        name: v.name.trim(), brand: v.brand.trim(), quantity: qty!, unit: v.unit, barcode: v.barcode.trim() || null,
+        name: v.name.trim(), brand: v.brand.trim(), quantity: Math.round(qty! * portions! * 1000) / 1000, unit: v.unit, pack_count: portions!, bulk: v.bulk,
+        barcode: v.barcode.trim() || null,
         kcal: nutrition.kcal, fat: nutrition.fat, sugars: nutrition.sugars, protein: nutrition.protein, salt: nutrition.salt,
         nutri_score: v.nutri_score, allergens: v.allergens.split(",").map((a) => a.trim()).filter(Boolean), image_url: v.image_url, // garder la photo existante
       },
@@ -126,10 +131,13 @@ function Form({ id, initial }: { id?: string; initial: Values }) {
         <Field label={t("Barcode")} inputMode="numeric" value={v.barcode} onChange={(e) => set("barcode", e.target.value)} error={errors.barcode} hint={t("Optional. 4 to 14 digits.")} />
         <Field label={t("Name")} value={v.name} onChange={(e) => set("name", e.target.value)} error={errors.name} />
         <Field label={t("Brand")} value={v.brand} onChange={(e) => set("brand", e.target.value)} />
-        <div className="grid grid-cols-2 gap-3">
-          <Field label={t("Package quantity")} inputMode="decimal" value={v.quantity} onChange={(e) => set("quantity", e.target.value)} error={errors.quantity} hint={t("e.g. 500 for 500 ml")} />
+        <div className="grid grid-cols-[minmax(0,7rem)_1fr_auto] items-start gap-3">
+          <Field label={t("Portions")} inputMode="numeric" value={v.portions} onChange={(e) => set("portions", e.target.value)} error={errors.portions} hint={t("3 for a pack of 3 cartons")} />
+          <Field label={num(v.portions) !== null && num(v.portions)! > 1 ? t("Per portion") : t("Package quantity")} inputMode="decimal" value={v.quantity}
+            onChange={(e) => set("quantity", e.target.value)} error={errors.quantity} hint={t("e.g. 200 for 200 ml")} />
           <Select label={t("Unit")} value={v.unit} onChange={(e) => set("unit", e.target.value as Unit)}>{(["g", "kg", "ml", "L", "pc"] as Unit[]).map((u) => <option key={u} value={u}>{u}</option>)}</Select>
         </div>
+        <Switch checked={v.bulk} onChange={(b) => set("bulk", b)} label={t("Sold loose or kept without its packaging: the stock follows the weight")} />
         <SectionTitle>{t("Nutrition per 100 g / 100 ml")}</SectionTitle>
         <Card className="grid grid-cols-2 gap-3 sm:grid-cols-3">
           <Field label={t("Energy (kcal)")} inputMode="decimal" value={v.kcal} onChange={(e) => set("kcal", e.target.value)} error={errors.kcal} />

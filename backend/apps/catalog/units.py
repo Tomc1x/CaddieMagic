@@ -57,6 +57,12 @@ def _dec(text: str) -> Decimal:
 
 def parse_quantity(text: str | None) -> tuple[Decimal, str] | None:
     """Lit le texte libre d'une base ouverte : « 33 cl » → (330, "ml") ; « 6 x 1 L » → (6, "L")."""
+    pack = parse_pack(text)
+    return (pack[0], pack[1]) if pack else None
+
+
+def parse_pack(text: str | None) -> tuple[Decimal, str, int] | None:
+    """Comme `parse_quantity`, avec le nombre de portions du lot : « 3 x 200 ml » → (600, "ml", 3)."""
     if not text or not text.strip():
         return None
     t = text.strip()
@@ -70,4 +76,4 @@ def parse_quantity(text: str | None) -> tuple[Decimal, str] | None:
         count, amount, unit = 1, _dec(m.group(1)), m.group(2).lower()
     factor, stored = _READ[unit]
     total = amount * factor * count
-    return (total, stored) if total > 0 else None
+    return (total, stored, count) if total > 0 and 1 <= count <= 99 else None
