@@ -12,6 +12,7 @@ from apps.catalog.models import Product
 from apps.foods import measures
 from apps.foods import services as foods
 from apps.foods.api import FoodRef, ref
+from apps.foods.models import Food
 from apps.inventory.models import Reason, StockMovement
 from apps.shopping.models import ShoppingList
 from apps.shopping.needs import add_need
@@ -35,6 +36,7 @@ class IngredientIn(Schema):
     quantity: float | None = Field(None, gt=0, lt=100000)
     unit: str = Field("", max_length=20)
     product_id: int | None = None
+    food_id: int | None = None  # choisi à la main ; sinon deviné d'après le nom (ou l'aliment du produit)
 
 
 class RecipeIn(Schema):
@@ -53,6 +55,8 @@ class IngredientOut(Schema):
     quantity: float | None
     unit: str
     product_id: int | None
+    product_name: str | None = None
+    food: FoodRef | None = None
     have: bool
     missing_amount: float | None = None
     missing_unit: str | None = None
@@ -248,7 +252,8 @@ class HabitsIO(Schema):
 
 # ───────── Aides ─────────
 def _get(request, recipe_id: int) -> Recipe:
-    r = visible_recipes(request.household).prefetch_related("ingredients__food", "utensils").filter(id=recipe_id).first()
+    rows = visible_recipes(request.household).prefetch_related("ingredients__food", "ingredients__product", "utensils")
+    r = rows.filter(id=recipe_id).first()
     if r is None:
         raise HttpError(404, "Recipe not found.")
     return r
@@ -308,6 +313,8 @@ def _detail(household, r: Recipe, people: int | None = None) -> RecipeOut:
                 quantity=float((i.quantity * ratio).quantize(Decimal("0.01"))) if i.quantity is not None else None,
                 unit=i.unit,
                 product_id=i.product_id,
+                product_name=i.product.name if i.product_id else None,
+                food=ref(i.food) if i.food_id else None,
                 have=a.have,
                 missing_amount=float(a.missing.value) if a.missing else None,
                 missing_unit=a.missing.unit if a.missing else None,
@@ -331,13 +338,15 @@ def _save(r: Recipe, data: RecipeIn) -> None:
     r.save()
     r.ingredients.all().delete()
     for i in data.ingredients:
+        product = Product.objects.filter(id=i.product_id).first() if i.product_id else None
+        chosen = Food.objects.filter(id=i.food_id).first() if i.food_id else None
         RecipeIngredient.objects.create(
             recipe=r,
             name=i.name.strip(),
             quantity=Decimal(str(i.quantity)) if i.quantity is not None else None,
             unit=i.unit.strip(),
-            product_id=i.product_id if i.product_id and Product.objects.filter(id=i.product_id).exists() else None,
-            food=foods.food_for(i.name),
+            product=product,
+            food=chosen or (product.food if product and product.food_id else None) or foods.food_for(i.name),
         )
     r.utensils.set([_utensil(n) for n in data.utensils if n.strip()])
 

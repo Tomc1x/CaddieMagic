@@ -179,7 +179,7 @@ describe("Créer ou modifier une recette", () => {
     await userEvent.type(screen.getByLabelText("Step 1"), "Simmer.");
     await userEvent.click(await screen.findByRole("button", { name: "Oven" }));
     await userEvent.click(screen.getByRole("button", { name: "Save recipe" }));
-    await waitFor(() => expect(s.called("POST /api/recipes")[0].body).toEqual({ name: "Soup", servings: 4, minutes: 25, kcal: null, steps: ["Simmer."], ingredients: [{ name: "Tomatoes", quantity: 0.5, unit: "kg", product_id: null }], utensils: ["Oven"], image_url: "" }));
+    await waitFor(() => expect(s.called("POST /api/recipes")[0].body).toEqual({ name: "Soup", servings: 4, minutes: 25, kcal: null, steps: ["Simmer."], ingredients: [{ name: "Tomatoes", quantity: 0.5, unit: "kg", product_id: null, food_id: null }], utensils: ["Oven"], image_url: "" }));
     await waitFor(() => expect(screen.getByTestId("location")).toHaveTextContent("/recipes/5"));
   });
 
@@ -190,6 +190,29 @@ describe("Créer ou modifier une recette", () => {
     expect(await screen.findByText("A name is required")).toBeInTheDocument();
     expect(screen.getByText("Add at least one ingredient")).toBeInTheDocument();
     expect(s.called("POST /api/recipes")).toHaveLength(0);
+  });
+
+  it("relie un ingrédient à un aliment, puis à un produit précis", async () => {
+    const s = signedInServer({
+      "POST /api/recipes": ({ body }) => ({ status: 201, body: detail({ id: 5, ...body }) }), "GET /api/recipes/5": { body: detail({ id: 5 }) },
+      "GET /api/utensils": { body: [] },
+      "GET /api/foods": { body: [{ id: 3, name: "Beurre", staple: false, product_count: 2 }] },
+      "GET /api/products": { body: { items: [{ id: 8, barcode: "1", name: "Beurre doux", brand: "Président", quantity: 250, unit: "g", nutri_score: null, image_url: "", source: "manual" }], total: 1 } },
+    });
+    renderApp("/recipes/new");
+    await userEvent.type(await screen.findByLabelText("Recipe name"), "Gâteau");
+    await userEvent.type(screen.getByLabelText("Ingredient 1"), "Beurre");
+    await userEvent.click(screen.getByRole("button", { name: "Link ingredient 1 to a food or a product" }));
+    const sheet = await screen.findByRole("dialog", { name: "Link “Beurre”" });
+    await userEvent.click(await within(sheet).findByRole("button", { name: "Beurre" }));
+    expect(await screen.findByText("Food: Beurre")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Change" }));
+    const again = await screen.findByRole("dialog", { name: "Link “Beurre”" });
+    await userEvent.click(within(again).getByRole("radio", { name: "A product" }));
+    await userEvent.click(await within(again).findByRole("button", { name: /Beurre doux/ }));
+    expect(await screen.findByText("Product: Beurre doux")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Save recipe" }));
+    await waitFor(() => expect(s.called("POST /api/recipes")[0].body.ingredients).toEqual([{ name: "Beurre", quantity: null, unit: "", product_id: 8, food_id: null }]));
   });
 
   it("préremplit la modification", async () => {

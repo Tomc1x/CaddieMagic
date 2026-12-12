@@ -2,7 +2,9 @@ import { useState, type FormEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import { CalendarPlus, Check, Clock, CookingPot, DownloadSimple, Fire, PencilSimple, Plus, Trash, Users, WarningCircle, X } from "@phosphor-icons/react";
+import { CalendarPlus, Check, Clock, CookingPot, DownloadSimple, Fire, LinkSimple, PencilSimple, Plus, Trash, Users, WarningCircle, X } from "@phosphor-icons/react";
+import { IngredientLinkSheet, type LinkedProduct } from "@/components/IngredientLink";
+import type { FoodRef } from "@/lib/foods";
 import { ChooseListSheet } from "@/components/ChooseList";
 import { MissingSheet, type Choices } from "@/components/MissingSheet";
 import { Button, Card, Chip, EmptyState, Field, IconButton, LinkButton, PageHeader, ProductThumb, Row, SectionTitle, Segmented, Sheet, Skeleton, Switch, cx, useToast } from "@/components/ui";
@@ -214,8 +216,8 @@ export function RecipeDetail() {
 }
 
 /* ───────── Création et modification ───────── */
-type IngredientRow = { name: string; quantity: string; unit: string; product_id: number | null };
-const blank = (): IngredientRow => ({ name: "", quantity: "", unit: "", product_id: null });
+type IngredientRow = { name: string; quantity: string; unit: string; product_id: number | null; product: LinkedProduct | null; food: FoodRef | null };
+const blank = (): IngredientRow => ({ name: "", quantity: "", unit: "", product_id: null, product: null, food: null });
 
 export function RecipeForm() {
   const { t } = useTranslation();
@@ -236,12 +238,16 @@ function RecipeEditor({ recipe }: { recipe?: Recipe }) {
   const [name, setName] = useState(recipe?.name ?? "");
   const [servings, setServings] = useState(String(recipe?.servings ?? 4));
   const [minutes, setMinutes] = useState(recipe?.minutes != null ? String(recipe.minutes) : "");
-  const [ingredients, setIngredients] = useState<IngredientRow[]>(recipe?.ingredients.map((i) => ({ name: i.name, quantity: i.quantity !== null ? amount(i.quantity) : "", unit: i.unit, product_id: i.product_id })) ?? [blank()]);
+  const [ingredients, setIngredients] = useState<IngredientRow[]>(recipe?.ingredients.map((i) => ({
+    name: i.name, quantity: i.quantity !== null ? amount(i.quantity) : "", unit: i.unit, product_id: i.product_id,
+    product: i.product_id ? { id: i.product_id, name: i.product_name ?? i.name } : null, food: i.food ?? null,
+  })) ?? [blank()]);
   const [steps, setSteps] = useState<string[]>(recipe?.steps.length ? recipe.steps : [""]);
   const [picked, setPicked] = useState<string[]>(recipe?.utensils.map((u) => u.name) ?? []);
   const [errors, setErrors] = useState<{ name?: string; servings?: string; minutes?: string; ingredients?: string }>({});
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
+  const [linking, setLinking] = useState<number | null>(null);
   const setRow = (i: number, patch: Partial<IngredientRow>) => setIngredients(ingredients.map((r, j) => (j === i ? { ...r, ...patch } : r)));
 
   async function submit(e: FormEvent) {
@@ -259,7 +265,7 @@ function RecipeEditor({ recipe }: { recipe?: Recipe }) {
     if (Object.values(next).some(Boolean)) return;
     const input: RecipeInput = {
       name: name.trim(), servings: Number(servings), minutes: minutes.trim() ? Number(minutes) : null, kcal: recipe?.kcal ?? null,
-      steps: steps.filter((s) => s.trim()), ingredients: rows.map((r, i) => ({ name: r.name.trim(), quantity: quantities[i], unit: r.unit.trim(), product_id: r.product_id })),
+      steps: steps.filter((s) => s.trim()), ingredients: rows.map((r, i) => ({ name: r.name.trim(), quantity: quantities[i], unit: r.unit.trim(), product_id: r.product?.id ?? null, food_id: r.food?.id ?? null })),
       utensils: picked, image_url: recipe?.image_url ?? "",
     };
     setError("");
@@ -293,8 +299,23 @@ function RecipeEditor({ recipe }: { recipe?: Recipe }) {
             <div className="min-w-0"><Field label={t("Quantity {{n}}", { n: i + 1 })} inputMode="decimal" value={r.quantity} onChange={(e) => setRow(i, { quantity: e.target.value })} /></div>
             <div className="min-w-0"><Field label={t("Unit {{n}}", { n: i + 1 })} maxLength={20} value={r.unit} onChange={(e) => setRow(i, { unit: e.target.value })} /></div>
             <IconButton label={t("Remove ingredient {{n}}", { n: i + 1 })} onClick={() => setIngredients(ingredients.length > 1 ? ingredients.filter((_, j) => j !== i) : [blank()])}><Trash size={20} /></IconButton>
+            <div className="col-span-full -mt-1 flex flex-wrap items-center gap-2 text-sm">
+              {r.product || r.food ? (
+                <>
+                  <Chip tone="sage">{r.product ? t("Product: {{name}}", { name: r.product.name }) : t("Food: {{name}}", { name: r.food!.name })}</Chip>
+                  <button type="button" className="tap font-semibold text-clay underline" onClick={() => setLinking(i)}>{t("Change")}</button>
+                  <IconButton label={t("Unlink ingredient {{n}}", { n: i + 1 })} className="size-9" onClick={() => setRow(i, { product: null, product_id: null, food: null })}><X size={16} /></IconButton>
+                </>
+              ) : (
+                <button type="button" className="tap inline-flex items-center gap-1 font-semibold text-clay" onClick={() => setLinking(i)}>
+                  <LinkSimple size={16} aria-hidden />{t("Link ingredient {{n}} to a food or a product", { n: i + 1 })}
+                </button>
+              )}
+            </div>
           </div>
         ))}
+        <IngredientLinkSheet open={linking !== null} ingredient={linking !== null ? ingredients[linking]?.name ?? "" : ""} onClose={() => setLinking(null)}
+          onPick={(target) => { if (linking !== null) setRow(linking, { food: target.food, product: target.product, product_id: target.product?.id ?? null }); setLinking(null); }} />
         <Button variant="secondary" onClick={() => setIngredients([...ingredients, blank()])}><Plus size={18} aria-hidden />{t("Add an ingredient")}</Button>
         <SectionTitle>{t("Method")}</SectionTitle>
         {steps.map((s, i) => <Field key={i} label={t("Step {{n}}", { n: i + 1 })} value={s} onChange={(e) => setSteps(steps.map((y, j) => (j === i ? e.target.value : y)))} />)}

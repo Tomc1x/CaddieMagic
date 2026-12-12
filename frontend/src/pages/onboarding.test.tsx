@@ -1,4 +1,4 @@
-import { screen, waitFor } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { fakeServer, user } from "@/test/server";
@@ -12,8 +12,20 @@ const base = (extra: Parameters<typeof fakeServer>[0] = {}, u = user({ household
     "GET /api/household": { body: household() },
     "PUT /api/household": ({ body }) => ({ body: household(body) }),
     "POST /api/household/onboarded": { body: household({ onboarded: true }) },
+    "GET /api/utensils": { body: [{ id: 1, name: "Oven", owned: false }, { id: 2, name: "Wok", owned: false }] },
+    "GET /api/stores": { body: [] },
     ...extra,
   });
+
+/** Du foyer jusqu'aux invitations, en passant les étapes ustensiles et magasin. */
+async function toInvite() {
+  await screen.findByLabelText("Household name");
+  await userEvent.click(screen.getByRole("button", { name: "Continue" }));
+  await userEvent.click(await screen.findByRole("button", { name: "Continue" }));
+  await screen.findByRole("heading", { name: "Where do you shop?" });
+  await userEvent.click(screen.getByRole("button", { name: "Skip for now" }));
+  await screen.findByRole("heading", { name: "Invite your household" });
+}
 
 describe("Onboarding du foyer", () => {
   it("pré-remplit le nom du foyer et enregistre nom + nombre de personnes", async () => {
@@ -27,7 +39,7 @@ describe("Onboarding du foyer", () => {
     await userEvent.click(screen.getByRole("button", { name: "More" }));
     expect(screen.getByText("3")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Continue" }));
-    expect(await screen.findByRole("heading", { name: "Invite your household" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "What's in your kitchen?" })).toBeInTheDocument();
     expect(s.called("PUT /api/household")[0].body).toEqual({ name: "The Martins", people_count: 3 });
   });
 
@@ -66,8 +78,7 @@ describe("Onboarding du foyer", () => {
       "POST /api/household/invitations": ({ body }) => ({ status: 201, body: { id: 5, email: body.email, role: body.role, expires_at: "2026-11-11T00:00:00Z", accepted: false, token: "TOK-abc_123" } }),
     });
     renderApp("/onboarding");
-    await screen.findByLabelText("Household name");
-    await userEvent.click(screen.getByRole("button", { name: "Continue" }));
+    await toInvite();
     await userEvent.type(await screen.findByLabelText("Email"), "Sam@Example.com");
     await userEvent.click(screen.getByRole("button", { name: "Add" }));
     const link = await screen.findByDisplayValue(/\/signup\?invite=TOK-abc_123$/);
@@ -81,8 +92,7 @@ describe("Onboarding du foyer", () => {
   it("valide l'e-mail et affiche l'erreur du serveur (déjà un compte)", async () => {
     const s = base({ "POST /api/household/invitations": { status: 409, body: { detail: "This person already has an account." } } });
     renderApp("/onboarding");
-    await screen.findByLabelText("Household name");
-    await userEvent.click(screen.getByRole("button", { name: "Continue" }));
+    await toInvite();
     const email = await screen.findByLabelText("Email");
     await userEvent.type(email, "nope");
     await userEvent.click(screen.getByRole("button", { name: "Add" }));
@@ -97,8 +107,7 @@ describe("Onboarding du foyer", () => {
   it("termine le parcours : marque le foyer comme configuré puis ouvre l'accueil", async () => {
     const s = base();
     renderApp("/onboarding");
-    await screen.findByLabelText("Household name");
-    await userEvent.click(screen.getByRole("button", { name: "Continue" }));
+    await toInvite();
     await userEvent.click(await screen.findByRole("button", { name: "Skip for now" }));
     expect(await screen.findByRole("heading", { name: /Hello, Alex/ })).toBeInTheDocument();
     expect(s.called("POST /api/household/onboarded")).toHaveLength(1);
@@ -111,6 +120,39 @@ describe("Onboarding du foyer", () => {
     await userEvent.click(screen.getByRole("button", { name: "Continue" }));
     await userEvent.click(await screen.findByRole("button", { name: "Back" }));
     expect(await screen.findByRole("heading", { name: "Tell us about your household" })).toBeInTheDocument();
+  });
+
+  it("coche les ustensiles du foyer", async () => {
+    const s = base({ "PUT /api/utensils/2": ({ body }) => ({ body: { id: 2, name: "Wok", owned: body.owned } }) });
+    renderApp("/onboarding");
+    await screen.findByLabelText("Household name");
+    await userEvent.click(screen.getByRole("button", { name: "Continue" }));
+    await userEvent.click(await screen.findByRole("checkbox", { name: "Wok" }));
+    await waitFor(() => expect(s.called("PUT /api/utensils/2")[0].body).toEqual({ owned: true }));
+  });
+
+  it("propose les magasins connus les plus proches, puis en crée un", async () => {
+    Object.defineProperty(navigator, "geolocation", {
+      value: { getCurrentPosition: (ok: (p: unknown) => void) => ok({ coords: { latitude: 16.2411, longitude: -61.5331 } }) },
+      configurable: true,
+    });
+    const s = base({
+      "GET /api/stores/directory": { body: [{ id: 7, name: "Carrefour Destreland", address: "Baie-Mahault", latitude: 16.25, longitude: -61.58, opening_hours: "", favorite: false, distance_km: 1.8 }] },
+      "POST /api/stores/7/follow": { status: 201, body: {} },
+      "POST /api/stores": ({ body }) => ({ status: 201, body: { id: 8, ...body } }),
+    });
+    renderApp("/onboarding");
+    await screen.findByLabelText("Household name");
+    await userEvent.click(screen.getByRole("button", { name: "Continue" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Continue" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Find stores near me" }));
+    const near = (await screen.findByText("Carrefour Destreland")).closest("li")!;
+    expect(s.called("GET /api/stores/directory")[0].path).toContain("lat=16.2411");
+    await userEvent.click(within(near).getByRole("button", { name: "Add" }));
+    await waitFor(() => expect(s.called("POST /api/stores/7/follow")).toHaveLength(1));
+    await userEvent.type(screen.getByLabelText("Store name"), "Marché de Pointe-à-Pitre");
+    await userEvent.click(screen.getByRole("button", { name: "Add this store" }));
+    await waitFor(() => expect(s.called("POST /api/stores")[0].body).toMatchObject({ name: "Marché de Pointe-à-Pitre", latitude: 16.2411, longitude: -61.5331, favorite: true }));
   });
 
   it("renvoie vers l'accueil si le foyer est déjà configuré", async () => {

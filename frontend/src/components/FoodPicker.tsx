@@ -9,10 +9,11 @@ import { useDebounced } from "@/lib/useDebounced";
 /** Choisir un aliment : recherche dans toute la base, et création si on ne le trouve pas. */
 export function FoodPicker({ open, title, onClose, onPick }: { open: boolean; title?: string; onClose: () => void; onPick: (food: FoodRef) => Promise<unknown> | void }) {
   const { t } = useTranslation();
-  return <Sheet open={open} onClose={onClose} title={title ?? t("Choose the food")}><Content onPick={onPick} /></Sheet>;
+  return <Sheet open={open} onClose={onClose} title={title ?? t("Choose the food")}><FoodSearch onPick={onPick} /></Sheet>;
 }
 
-function Content({ onPick }: { onPick: (food: FoodRef) => Promise<unknown> | void }) {
+/** Recherche d'aliment, sans la feuille (pour l'intégrer ailleurs). */
+export function FoodSearch({ onPick }: { onPick: (food: FoodRef) => Promise<unknown> | void }) {
   const { t } = useTranslation();
   const errorText = useErrorText();
   const [text, setText] = useState("");

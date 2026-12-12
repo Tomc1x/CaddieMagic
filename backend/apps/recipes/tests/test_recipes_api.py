@@ -342,3 +342,29 @@ class TestHabits:
     def test_validation(self, member, over):
         base = {"meals_home": {"morning": True, "noon": True, "evening": True}, "shopping_days": [], "portions": 1}
         assert member.put_json("/habits", {**base, **over}).status_code == 422
+
+
+class TestIngredientLinks:
+    """Le formulaire relie un ingrédient à un aliment ou à un produit précis, au lieu de s'en remettre à la devinette."""
+
+    def test_a_chosen_food_wins_over_the_guess(self, member):
+        from apps.foods import services as food_rules
+
+        cream = food_rules.create_food("Crème fraîche")
+        payload = {**PAYLOAD, "ingredients": [{"name": "Un peu de crème", "food_id": cream.id}]}
+        r = member.post_json("/recipes", payload).json()
+        assert r["ingredients"][0]["food"] == {"id": cream.id, "name": "Crème fraîche"}
+
+    def test_a_product_brings_its_food_and_its_name(self, member):
+        from apps.catalog.models import Product
+        from apps.foods import services as food_rules
+
+        butter = food_rules.create_food("Beurre")
+        p = Product.objects.create(name="Beurre doux Président", brand="Président", quantity=250, unit="g", food=butter)
+        r = member.post_json("/recipes", {**PAYLOAD, "ingredients": [{"name": "Beurre", "product_id": p.id}]}).json()
+        ing = r["ingredients"][0]
+        assert ing["product_id"] == p.id and ing["product_name"] == "Beurre doux Président" and ing["food"]["id"] == butter.id
+
+    def test_unknown_ids_are_ignored(self, member):
+        r = member.post_json("/recipes", {**PAYLOAD, "ingredients": [{"name": "Sel", "food_id": 999999, "product_id": 999999}]})
+        assert r.status_code == 201 and r.json()["ingredients"][0]["product_id"] is None

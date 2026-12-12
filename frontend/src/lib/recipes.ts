@@ -3,13 +3,13 @@ import { api } from "@/lib/api";
 import type { Unit } from "@/lib/format";
 
 export type RecipeSummary = { id: number; name: string; servings: number; minutes: number | null; kcal: number | null; image_url: string; source: string; have: number; total: number; missing_utensils: string[]; mine?: boolean };
-export type Ingredient = { name: string; quantity: number | null; unit: string; product_id: number | null; have: boolean; missing_amount?: number | null; missing_unit?: Unit | null; uncertain?: boolean; staple?: boolean; substitutes?: string[] };
+export type Ingredient = { name: string; quantity: number | null; unit: string; product_id: number | null; product_name?: string | null; food?: { id: number; name: string } | null; have: boolean; missing_amount?: number | null; missing_unit?: Unit | null; uncertain?: boolean; staple?: boolean; substitutes?: string[] };
 export type MissingIngredient = {
   name: string; food: { id: number; name: string } | null; amount: number | null; unit: Unit | null; note: string; uncertain: boolean;
   products: { id: number; name: string; brand: string; quantity: number; unit: Unit; image_url: string; packs: number; uncertain: boolean; price: number | null; unit_price: number | null; unit_label: string | null }[];
 };
 export type Recipe = RecipeSummary & { people: number; steps: string[]; ingredients: Ingredient[]; utensils: { name: string; owned: boolean }[] };
-export type RecipeInput = { name: string; servings: number; minutes: number | null; kcal: number | null; steps: string[]; ingredients: { name: string; quantity: number | null; unit: string; product_id: number | null }[]; utensils: string[]; image_url: string };
+export type RecipeInput = { name: string; servings: number; minutes: number | null; kcal: number | null; steps: string[]; ingredients: { name: string; quantity: number | null; unit: string; product_id: number | null; food_id?: number | null }[]; utensils: string[]; image_url: string };
 export type OnlineRecipe = { source: string; external_id: string; name: string; image_url: string; imported_id: number | null };
 export type Utensil = { id: number; name: string; owned: boolean };
 export type MealName = "morning" | "noon" | "evening";

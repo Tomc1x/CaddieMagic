@@ -723,4 +723,16 @@ export const fr: Record<string, string> = {
   "Request not found.": "Demande introuvable.", "No pending request.": "Aucune demande en attente.",
   "This person already belongs to a household.": "Cette personne fait déjà partie d'un foyer.",
   "This recipe is shared by every household and can't be changed.": "Cette recette est commune à tous les foyers et ne peut pas être modifiée.",
+  // Premier lancement : ustensiles et premier magasin
+  "Recipes that need something you don't have won't be suggested. You can change this later in Settings.": "Les recettes qui demandent ce que vous n'avez pas ne seront pas proposées. Vous pourrez changer cela plus tard dans les Réglages.",
+  "Find stores near me": "Trouver les magasins près de moi", "Add this store": "Ajouter ce magasin", "Your stores": "Vos magasins",
+  "Your stores let you compare prices and sort lists by aisle.": "Vos magasins permettent de comparer les prix et de trier les listes par rayon.",
+  "Your position will be saved with the store.": "Votre position sera enregistrée avec le magasin.",
+  // Recettes : relier un ingrédient
+  "Link “{{name}}”": "Relier « {{name}} »", "ingredient": "l'ingrédient", "Link to": "Relier à", "A food": "Un aliment", "A product": "Un produit",
+  "Any brand will do: the stock of every product of this food counts.": "Toutes les marques conviennent : le stock de chaque produit de cet aliment compte.",
+  "This exact product will be added to your lists.": "Ce produit précis sera ajouté à vos listes.",
+  "No product found. Scan it first to add it to the catalogue.": "Aucun produit trouvé. Scannez-le d'abord pour l'ajouter au catalogue.",
+  "Food: {{name}}": "Aliment : {{name}}", "Product: {{name}}": "Produit : {{name}}",
+  "Link ingredient {{n}} to a food or a product": "Relier l'ingrédient {{n}} à un aliment ou un produit", "Unlink ingredient {{n}}": "Délier l'ingrédient {{n}}",
 };
