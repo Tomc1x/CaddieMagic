@@ -259,7 +259,7 @@ export function Sheet({ open, onClose, title, children }: { open: boolean; onClo
       {open && (
         <div className="fixed inset-0 z-50 flex items-end justify-center md:items-center" role="dialog" aria-modal="true" aria-label={title}>
           <motion.div className="absolute inset-0 bg-ink/40" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={onClose} />
-          <motion.div className="relative max-h-[88dvh] w-full max-w-lg overflow-auto rounded-t-card bg-surface p-5 shadow-float md:rounded-card"
+          <motion.div className="relative max-h-[88dvh] w-full max-w-lg overflow-auto rounded-t-card bg-surface p-5 text-ink shadow-float md:rounded-card"
             initial={{ y: "100%" }} animate={{ y: 0 }} exit={{ y: "100%" }} transition={{ type: "spring", damping: 28, stiffness: 320 }}>
             <div className="mb-3 flex items-center justify-between">
               <h2 className="text-xl">{title}</h2>

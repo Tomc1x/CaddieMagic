@@ -65,6 +65,12 @@ describe("Scanner — prix et quantité du produit trouvé", () => {
     expect(within(d).getByText("Cheapest at Supermarché Nord · €0.99/L")).toBeInTheDocument();
   });
 
+  it("les fenêtres ouvertes sur le scanner (fond sombre, texte blanc) gardent la couleur de texte du thème", async () => {
+    signedInServer({ "GET /api/products/lookup": { body: product({ id: 5 }) } });
+    const panel = (await found()).querySelector("h2")!.closest("div.relative")!;
+    expect(panel).toHaveClass("bg-surface", "text-ink");
+  });
+
   it("nomme simplement le magasin quand il n'y en a qu'un", async () => {
     signedInServer({ "GET /api/products/lookup": { body: product({ id: 5, cheapest_store_id: 1, prices_by_store: [storePrice()] }) } });
     expect(within(await found()).getByText("At Marché du Centre · €1.15/L")).toBeInTheDocument();
