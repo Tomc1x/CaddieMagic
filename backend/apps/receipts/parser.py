@@ -13,11 +13,11 @@ LEADING_QTY = re.compile(r"^\s*(?P<qty>\d{1,3})\s*[xX*]\s+(?=[^\d\s])")
 WEIGHT = re.compile(r"\d+[.,]\d{1,3}\s*kg\b.*$", re.IGNORECASE)
 DATE = re.compile(r"\b(\d{2})[/.-](\d{2})[/.-](\d{4}|\d{2})\b")
 
-# L'OCR confond souvent chiffres et lettres sur les tickets thermiques (zéro barré « Ø », « O,95 », « l,15 »).
+# L'OCR confond souvent chiffres et lettres sur les tickets thermiques (zéro barré lu « Ø » ou « @ », « O,95 », « l,15 »).
 # On ne corrige qu'un montant en fin de ligne : les libellés ne sont jamais touchés.
-_LOOKALIKE = str.maketrans({"O": "0", "o": "0", "Ø": "0", "ø": "0", "D": "0", "Q": "0", "I": "1", "l": "1", "|": "1"})
+_LOOKALIKE = str.maketrans({"O": "0", "o": "0", "Ø": "0", "ø": "0", "@": "0", "D": "0", "Q": "0", "I": "1", "l": "1", "|": "1"})
 _FUZZY_AMOUNT_AT_END = re.compile(
-    r"(?<![^\s\d-])(?P<int>[\dOoØøDQIl|]{1,4})\s?(?P<sep>[.,])\s?(?P<dec>[\dOoØøDQ]{2})(?P<tail>\s*(?:€|EUR|[A-Za-z]|\d)?\s*)$"
+    r"(?<![^\s\d-])(?P<int>[\dOoØø@DQIl|]{1,4})\s?(?P<sep>[.,])\s?(?P<dec>[\dOoØø@DQ]{2})(?P<tail>\s*(?:€|EUR|[A-Za-z]|\d)?\s*)$"
 )
 
 

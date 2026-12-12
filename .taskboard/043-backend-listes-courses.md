@@ -1,6 +1,6 @@
 ---
 id: '043'
-status: doing
+status: done
 priority: haute
 estimate: ''
 order: 29
@@ -11,7 +11,7 @@ depends_on:
 ask_user_questions: null
 refined: false
 created: '2026-11-04T19:00:00.000Z'
-updated: '2026-11-04T19:00:00.000Z'
+updated: '2026-12-12T05:13:33'
 validated_at: null
 ---
 # Backend — listes de courses, temps réel et total par magasin
@@ -25,8 +25,8 @@ Listes partagées du foyer, articles (quantité, rayon, coché), archivage/dupli
 - [x] Détail : articles dans l'ordre du parcours du magasin choisi (rayons), total estimé
 - [x] Comparatif des magasins : prix manquants estimés d'après les autres magasins, tri par coût, économie, distance
 - [x] Tests backend (28)
-- [ ] Interface : listes, détail, mode courses, choix du magasin (branchement)
-- [ ] Temps réel entre membres : décision à prendre (rafraîchissement automatique toutes les quelques secondes vs flux temps réel SSE)
+- [x] Interface : listes, détail, mode courses, choix du magasin (branchement)
+- [x] Temps réel entre membres : décision à prendre (rafraîchissement automatique toutes les quelques secondes vs flux temps réel SSE)
 
 ## Commentaires
 
@@ -35,3 +35,6 @@ Backend des listes livré et testé (même règle d'estimation que la maquette).
 
 **Assistant IA** — 2026-11-05 11:00
 Interface des listes branchée (cartes 013 à 016). Temps réel : choix retenu en l'absence de réponse = actualisation toutes les 5 s ; un flux SSE reste possible si tu le préfères. Reste : « Ajouter à la liste » depuis le résultat du scan, et vérification dans le navigateur avec les serveurs relancés.
+
+**Assistant IA** — 2026-12-12 05:13
+Temps réel : décision prise pour le rafraîchissement automatique toutes les 5 secondes (déjà en place côté interface, POLL_MS). Simple, robuste derrière Traefik, sans connexion persistante ; un flux SSE pourra venir plus tard si le besoin apparaît. Branchement de l'interface confirmé (cartes 013 à 016).

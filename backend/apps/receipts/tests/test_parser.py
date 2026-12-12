@@ -96,6 +96,13 @@ def test_ocr_lookalikes_in_amounts_are_fixed():
     assert r.total == Decimal("4.19")
 
 
+def test_the_real_tesseract_output_of_a_slashed_zero():
+    """Texte réellement renvoyé par Tesseract (serveur de test) pour un ticket imprimé avec un zéro barré."""
+    text = "COCA COLA 33CL\n\n2 X @,85 1,70 B\nSNICKERS 50G @,95 B\nTOTAL 2,65"
+    r = parse(text)
+    assert [(x.label, x.quantity, x.price) for x in r.lines] == [("COCA COLA 33CL", 2, Decimal("1.70")), ("SNICKERS 50G", 1, Decimal("0.95"))]
+
+
 def test_labels_are_never_rewritten():
     r = parse("COCA COLA 33CL          1,70 B\nOLIVES 200G             2,10")
     assert [x.label for x in r.lines] == ["COCA COLA 33CL", "OLIVES 200G"]

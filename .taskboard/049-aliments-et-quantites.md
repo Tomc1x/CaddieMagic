@@ -12,7 +12,7 @@ depends_on:
 ask_user_questions: null
 refined: true
 created: '2026-11-06T19:30:00.000Z'
-updated: '2026-11-06T19:30:00.000Z'
+updated: '2026-12-12T05:13:33'
 validated_at: null
 ---
 # Aliments et quantités nécessaires
@@ -36,8 +36,8 @@ Ajouter une notion d'aliment (« Beurre ») entre les recettes et les produits p
 - [x] Étape 4 : stock et seuils par aliment, recettes et ticket par aliment
 - [x] Étape 5 : prix entre marques, rayons hérités, basiques, substituts déclarés à la main
 - [x] Tests, et parcours recette, liste, scan vérifié dans Chrome à 360 px
-- [ ] Liaison d'un ingrédient à un produit ou un aliment depuis le formulaire de recette
-- [ ] Estimation du prix d'une ligne sans marque dans le comparatif des magasins
+- [x] Liaison d'un ingrédient à un produit ou un aliment depuis le formulaire de recette
+- [x] Estimation du prix d'une ligne sans marque dans le comparatif des magasins
 - [ ] Validation
 
 ## Commentaires
@@ -47,3 +47,6 @@ Carte créée à partir des décisions du foyer. Rien n'est développé. Taxonom
 
 **Assistant IA** — 2026-11-06 21:00
 Les cinq étapes sont faites. Ajout non demandé : un aliment précis répond à un ingrédient général (demi-écrémé pour « lait »), jamais l'inverse ni entre aliments voisins. Corrigé au passage : deux recettes de la semaine comptaient chacune le même stock. Limites : une ligne sans marque n'a pas de prix dans le comparatif des magasins, et un volume demandé pour un produit au poids est estimé et signalé « à vérifier ».
+
+**Assistant IA** — 2026-12-12 05:13
+Lien ingrédient → aliment/produit dans le formulaire de recette. Une ligne sans marque est chiffrée d'après le produit de l'aliment le moins cher relevé dans chaque magasin (au kilo/litre/pièce si la quantité est connue, sinon au conditionnement ; moyenne des autres magasins sinon).

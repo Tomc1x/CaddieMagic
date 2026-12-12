@@ -11,7 +11,7 @@ depends_on:
 ask_user_questions: null
 refined: false
 created: '2026-11-04T17:00:00.000Z'
-updated: '2026-11-04T17:00:00.000Z'
+updated: '2026-12-12T05:13:33'
 validated_at: null
 ---
 # Page — Design system et identité visuelle
@@ -33,7 +33,7 @@ Palette chaleureuse/organique, typographie, espacements, rayons, ombres, icônes
 - [x] Guide de style visuel (`design/styleguide.html`)
 - [ ] Jeu d'icônes
 - [ ] Composants restants (tableaux, onglets, menus, date, graphique complet, états vides)
-- [ ] Contraste du texte sur Nutri-Score
+- [x] Contraste du texte sur Nutri-Score
 - [ ] États : vide, chargement, erreur, hors-ligne
 - [ ] Accessibilité (contrastes, focus, lecteur d'écran)
 - [ ] Textes en anglais et français (i18n)
@@ -47,3 +47,6 @@ Palette chaleureuse/organique, typographie, espacements, rayons, ombres, icônes
 
 **Assistant IA** — 2026-11-04 18:00
 Tokens, thèmes clair/sombre, contrastes validés (0 échec) et guide de style livrés (`design/`). Nutri-Score revu : segments francs, le grade actif est agrandi et dépasse du cadre. Feuille « Y aller » retirée (gérée par le système, voir carte 020). Composants portés en React dans `frontend/src/components/ui.tsx` (icônes : Phosphor). Reste : tableaux, menus, sélecteur de date, états vides illustrés, contraste du texte sur Nutri-Score C/D.
+
+**Assistant IA** — 2026-12-12 05:13
+Contraste du Nutri-Score : texte clair sur A et E, foncé sur B, C, D, et plus d'opacité réduite sur les lettres inactives (la lettre active reste distincte par sa taille). Le reste de la checklist (icônes, composants restants, audit d'accessibilité) n'est pas traité ici.
