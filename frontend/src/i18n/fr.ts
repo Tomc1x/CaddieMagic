@@ -775,5 +775,5 @@ export const fr: Record<string, string> = {
   "Stock updated": "Stock mis à jour", "{{n}} portions": "{{n}} portions", "{{n}} packs": "{{n}} paquets", "1 pack": "1 paquet", "1 portion": "1 portion", "What's left": "Il reste",
   "I used ({{unit}})": "J'ai utilisé ({{unit}})", "Take out": "Retirer",
   "Opened portion: {{percent}}% left": "Portion entamée : il en reste {{percent}} %", "Opened pack: {{percent}}% left": "Paquet entamé : il en reste {{percent}} %",
-  "Left ({{unit}})": "Il reste ({{unit}})", "Alert below ({{unit}})": "Alerte sous ({{unit}})",
+  "Left ({{unit}})": "Il reste ({{unit}})", "Places already used": "Emplacements déjà utilisés", "Alert below ({{unit}})": "Alerte sous ({{unit}})",
 };

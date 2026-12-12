@@ -312,3 +312,24 @@ describe("Portions, paquets entamés et vrac", () => {
     await waitFor(() => expect(s.called("POST /api/stock")[0].body).toMatchObject({ product_id: 6, amount: 500 }));
   });
 });
+
+describe("Emplacements déjà utilisés", () => {
+  it("les propose sous le champ, filtrés pendant la saisie, et les remplit d'un appui", async () => {
+    const s = signedInServer({
+      "GET /api/stock": { body: [line({ id: 1, place: "Placard cuisine" }), line({ id: 2, place: "Placard cuisine" }), line({ id: 3, place: "Cave" })] },
+      "GET /api/stock/1": { body: line({ place: "" }) },
+      "GET /api/stock/1/movements": { body: [] },
+      "PUT /api/stock/1": ({ body }) => ({ body: line(body) }),
+    });
+    renderApp("/stock/1");
+    const places = await screen.findByRole("list", { name: "Places already used" });
+    await waitFor(() => expect(within(places).getAllByRole("button").map((b) => b.textContent)).toEqual(["Placard cuisine", "Cave", "Fridge", "Freezer", "Pantry"]));
+    await userEvent.type(screen.getByLabelText("Location"), "pla");
+    expect(within(places).getAllByRole("button").map((b) => b.textContent)).toEqual(["Placard cuisine"]);
+    await userEvent.click(within(places).getByRole("button", { name: "Placard cuisine" }));
+    expect(screen.getByLabelText("Location")).toHaveValue("Placard cuisine");
+    expect(screen.queryByRole("list", { name: "Places already used" })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(s.called("PUT /api/stock/1")[0].body).toMatchObject({ place: "Placard cuisine" }));
+  });
+});

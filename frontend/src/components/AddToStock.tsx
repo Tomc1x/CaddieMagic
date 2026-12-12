@@ -1,4 +1,4 @@
-import { useId, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
@@ -7,19 +7,15 @@ import { Button, Chip, Field, LinkButton, ProductThumb, Row, Select, Sheet, Skel
 import { useProductSearch, type ProductListItem } from "@/lib/catalog";
 import { useErrorText } from "@/lib/errors";
 import { useFoods } from "@/lib/foods";
+import { PlaceField } from "@/components/PlaceField";
 import { amount, qtyLabel } from "@/lib/format";
-import { addBulkToStock, addToStock, baseUnitOf, parseAmount, parseQuantity, stockKey, useStock, type BulkInput } from "@/lib/stock";
+import { addBulkToStock, addToStock, baseUnitOf, parseAmount, parseQuantity, stockKey, type BulkInput } from "@/lib/stock";
 import { useDebounced } from "@/lib/useDebounced";
 
 type Target = Pick<ProductListItem, "id" | "name" | "brand" | "quantity" | "unit" | "image_url" | "pack_count" | "bulk">;
 const packText = (p: Target, t: TFunction) =>
   [p.brand, p.bulk ? t("Bulk") : p.quantity ? qtyLabel(p.quantity, p.unit, p.pack_count) : ""].filter(Boolean).join(" · ");
 
-function usePlaces() {
-  const { t } = useTranslation();
-  const stock = useStock();
-  return [...new Set([...(stock.data ?? []).map((s) => s.place).filter(Boolean), t("Fridge"), t("Freezer"), t("Pantry")])];
-}
 
 /** Feuille « Ajouter au stock » : pour un produit donné, ou après l'avoir cherché dans le catalogue. */
 export function AddToStockSheet({ product, quantity = 1, open, onClose }: { product?: Target | null; quantity?: number; open: boolean; onClose: () => void }) {
@@ -33,8 +29,6 @@ function Content({ preset, initial, onClose }: { preset: Target | null; initial:
   const qc = useQueryClient();
   const toast = useToast();
   const errorText = useErrorText();
-  const placesId = useId();
-  const places = usePlaces();
   const [picked, setPicked] = useState<Target | null>(preset);
   const [loose, setLoose] = useState(false);
   const [quantity, setQuantity] = useState(preset?.bulk ? "" : amount(initial));
@@ -83,8 +77,7 @@ function Content({ preset, initial, onClose }: { preset: Target | null; initial:
           onChange={(e) => setQuantity(e.target.value)} error={quantityError} />
         <Field label={t("Expiry date")} type="date" value={expires} onChange={(e) => setExpires(e.target.value)} />
       </div>
-      <Field label={t("Location")} list={placesId} maxLength={60} placeholder={t("e.g. Fridge")} value={place} onChange={(e) => setPlace(e.target.value)} />
-      <datalist id={placesId}>{places.map((p) => <option key={p} value={p} />)}</datalist>
+      <PlaceField value={place} onChange={setPlace} />
       <Button type="submit" disabled={pending}>{t("Add")}</Button>
     </form>
   );
@@ -128,8 +121,6 @@ function BulkForm({ onBack, onDone }: { onBack: () => void; onDone: () => void }
   const qc = useQueryClient();
   const toast = useToast();
   const errorText = useErrorText();
-  const placesId = useId();
-  const places = usePlaces();
   const [name, setName] = useState("");
   const [food, setFood] = useState<{ id: number; name: string } | null>(null);
   const [quantity, setQuantity] = useState("");
@@ -188,10 +179,9 @@ function BulkForm({ onBack, onDone }: { onBack: () => void; onDone: () => void }
         </Select>
       </div>
       <div className="grid items-start gap-3 sm:grid-cols-2">
-        <Field label={t("Location")} list={placesId} maxLength={60} placeholder={t("e.g. Fridge")} value={place} onChange={(e) => setPlace(e.target.value)} />
+        <PlaceField value={place} onChange={setPlace} />
         <Field label={t("Expiry date")} type="date" value={expires} onChange={(e) => setExpires(e.target.value)} />
       </div>
-      <datalist id={placesId}>{places.map((p) => <option key={p} value={p} />)}</datalist>
       <div className="flex flex-wrap gap-3">
         <Button type="submit" disabled={pending}>{t("Add")}</Button>
         <Button variant="ghost" onClick={onBack}>{t("Back")}</Button>

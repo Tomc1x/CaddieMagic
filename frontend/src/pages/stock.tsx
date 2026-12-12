@@ -6,6 +6,7 @@ import { useTranslation } from "react-i18next";
 import { ArrowSquareOut, Clock, Minus, Plus, Trash, WarningCircle } from "@phosphor-icons/react";
 import { AddToListSheet } from "@/components/AddToList";
 import { AddToStockSheet } from "@/components/AddToStock";
+import { PlaceField } from "@/components/PlaceField";
 import { Button, Card, Chip, EmptyState, Field, IconButton, LinkButton, Money, PageHeader, ProductThumb, Row, SectionTitle, Segmented, Sheet, Skeleton, useToast } from "@/components/ui";
 import { ApiError } from "@/lib/api";
 import { useErrorText } from "@/lib/errors";
@@ -287,7 +288,7 @@ function StockDetail({ item }: { item: StockItem }) {
             <Field label={t("Alert below ({{unit}})", { unit })} inputMode="decimal" value={minimum} onChange={(e) => setMinimum(e.target.value)} error={errors.minimum} />
           </div>
           <div className="grid items-start gap-3 sm:grid-cols-2">
-            <Field label={t("Location")} maxLength={60} value={place} onChange={(e) => setPlace(e.target.value)} />
+            <PlaceField value={place} onChange={setPlace} />
             <Field label={t("Expiry date")} type="date" value={expires} onChange={(e) => setExpires(e.target.value)} />
           </div>
           <div className="flex flex-wrap gap-3">
