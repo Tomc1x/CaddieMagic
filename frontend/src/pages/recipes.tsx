@@ -13,7 +13,7 @@ import { Button, Card, Chip, EmptyState, Field, IconButton, LinkButton, PageHead
 import { ApiError } from "@/lib/api";
 import { useErrorText } from "@/lib/errors";
 import { amount, amountLabel, todayIso } from "@/lib/format";
-import { addUtensil, cookRecipe, createRecipe, deleteRecipe, deleteUtensil, importRecipe, recipesKey, recipeToList, setUtensil, updateRecipe, useOnlineRecipes, useRecipe, useRecipes, useUtensils, utensilsKey, type Recipe, type RecipeInput } from "@/lib/recipes";
+import { addUtensil, cookRecipe, createRecipe, deleteRecipe, deleteUtensil, importRecipe, recipesKey, recipeToList, setUtensil, updateRecipe, useOnlineRecipes, useRecipe, useRecipes, useUtensils, utensilsKey, type Recipe, type RecipeInput, type RecipeSummary } from "@/lib/recipes";
 import { listKey, listsKey } from "@/lib/shopping";
 import { parseQuantity, stockKey } from "@/lib/stock";
 import { useDebounced } from "@/lib/useDebounced";
@@ -31,6 +31,9 @@ export function Recipes() {
   const [error, setError] = useState("");
   const q = useDebounced(text.trim());
   const recipes = useRecipes({ q, cookable: mode === "can" && !q, quick });
+  // rien de cuisinable avec le stock actuel : on montre plutôt les recettes les plus proches de ce qu'on a
+  const fallback = mode === "can" && !q && recipes.data?.length === 0;
+  const closest = useRecipes({ q: "", cookable: false, quick }, fallback);
   const online = useOnlineRecipes(q);
 
   async function add(source: string, external_id: string) {
@@ -54,11 +57,45 @@ export function Recipes() {
       {error && <div className="mb-3"><Alert text={error} /></div>}
       {recipes.isPending ? <div role="status" aria-label={t("Loading")} className="grid gap-3"><Skeleton className="h-28" /><Skeleton className="h-28" /></div> : recipes.isError ? (
         <div role="alert" className="grid justify-items-start gap-3 rounded-card bg-clay-soft p-4"><p className="font-semibold">{t("We couldn't load your recipes")}</p><Button onClick={() => void recipes.refetch()}>{t("Try again")}</Button></div>
+      ) : fallback && closest.data?.length ? (
+        <>
+          <div role="status" className="mb-4 grid justify-items-start gap-2 rounded-card bg-surface-2 p-4">
+            <p className="font-semibold">{t("Not enough at home yet to cook a recipe.")}</p>
+            <p className="text-sm text-ink-2">{t("Here are the closest to what you have. Add your groceries to the stock to see more.")}</p>
+            <Button variant="secondary" onClick={() => setMode("all")}>{t("See all recipes")}</Button>
+          </div>
+          <RecipeCards recipes={closest.data.slice(0, 20)} />
+        </>
+      ) : fallback && closest.isPending ? (
+        <div role="status" aria-label={t("Loading")} className="grid gap-3"><Skeleton className="h-28" /><Skeleton className="h-28" /></div>
       ) : recipes.data.length === 0 ? (
         !online.data?.length && <EmptyState emoji="🍳" title={t("No recipe matches")} text={t("Search online, add your own, or restock a few basics.")} />
       ) : (
-        <div className="grid gap-4 md:grid-cols-2">
-          {recipes.data.map((r) => {
+        <RecipeCards recipes={recipes.data} />
+      )}
+      {!!online.data?.length && (
+        <>
+          <SectionTitle>{t("Found online")}</SectionTitle>
+          <Card className="py-1">
+            {online.data.map((r) => (
+              <Row key={`${r.source}-${r.external_id}`}>
+                <ProductThumb src={r.image_url} size={48} emoji="🍳" />
+                <span className="min-w-0 flex-1 font-semibold">{r.name}</span>
+                {r.imported_id ? <LinkButton variant="ghost" className="min-h-11 px-4 text-sm" to={`/recipes/${r.imported_id}`}>{t("Open")}</LinkButton> : <IconButton label={t("Import {{name}}", { name: r.name })} className="size-11" onClick={() => void add(r.source, r.external_id)}><DownloadSimple size={20} /></IconButton>}
+              </Row>
+            ))}
+          </Card>
+        </>
+      )}
+    </div>
+  );
+}
+
+function RecipeCards({ recipes }: { recipes: RecipeSummary[] }) {
+  const { t } = useTranslation();
+  return (
+    <div className="grid gap-4 md:grid-cols-2">
+          {recipes.map((r) => {
             const pct = r.total ? Math.round((r.have / r.total) * 100) : 0;
             return (
               <Link key={r.id} to={`/recipes/${r.id}`}>
@@ -83,22 +120,6 @@ export function Recipes() {
               </Link>
             );
           })}
-        </div>
-      )}
-      {!!online.data?.length && (
-        <>
-          <SectionTitle>{t("Found online")}</SectionTitle>
-          <Card className="py-1">
-            {online.data.map((r) => (
-              <Row key={`${r.source}-${r.external_id}`}>
-                <ProductThumb src={r.image_url} size={48} emoji="🍳" />
-                <span className="min-w-0 flex-1 font-semibold">{r.name}</span>
-                {r.imported_id ? <LinkButton variant="ghost" className="min-h-11 px-4 text-sm" to={`/recipes/${r.imported_id}`}>{t("Open")}</LinkButton> : <IconButton label={t("Import {{name}}", { name: r.name })} className="size-11" onClick={() => void add(r.source, r.external_id)}><DownloadSimple size={20} /></IconButton>}
-              </Row>
-            ))}
-          </Card>
-        </>
-      )}
     </div>
   );
 }

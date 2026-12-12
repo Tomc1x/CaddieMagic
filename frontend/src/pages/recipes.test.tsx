@@ -22,6 +22,18 @@ describe("Recettes", () => {
     expect(s.called("GET /api/recipes")[0].path).toContain("cookable=true");
   });
 
+  it("rien de cuisinable : montre les recettes les plus proches plutôt qu'une page vide", async () => {
+    signedInServer({
+      "GET /api/recipes": ({ query }) => ({ body: query.get("cookable") === "true" ? [] : [summary({ id: 2, name: "Riz cantonais", have: 1, total: 6 })] }),
+    });
+    renderApp("/recipes");
+    expect(await screen.findByText("Not enough at home yet to cook a recipe.")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Riz cantonais/ })).toHaveTextContent("1 of 6 ingredients at home");
+    expect(screen.queryByText("No recipe matches")).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "See all recipes" }));
+    expect(screen.getByRole("radio", { name: "All recipes" })).toBeChecked();
+  });
+
   it("filtre par rapidité et affiche toutes les recettes à la demande", async () => {
     const s = signedInServer({ "GET /api/recipes": { body: [summary()] } });
     renderApp("/recipes");

@@ -23,8 +23,9 @@ export const plannerKey = ["planner"] as const;
 export const utensilsKey = ["utensils"] as const;
 export const habitsKey = ["habits"] as const;
 
-export const useRecipes = (f: { q?: string; cookable?: boolean; quick?: boolean } = {}) =>
+export const useRecipes = (f: { q?: string; cookable?: boolean; quick?: boolean } = {}, enabled = true) =>
   useQuery({
+    enabled,
     queryKey: [...recipesKey, "list", f.q ?? "", !!f.cookable, !!f.quick],
     queryFn: () => api<RecipeSummary[]>("GET", "/recipes", undefined, { q: f.q ?? "", cookable: String(!!f.cookable), quick: String(!!f.quick) }),
     placeholderData: keepPreviousData,
