@@ -5,7 +5,7 @@
  * - Écritures (POST, PUT, DELETE) : jamais mises en cache ; hors ligne, l'interface prévient qu'il faut se reconnecter.
  * Les données d'un compte ne survivent pas à la déconnexion : le cache de l'API est vidé au logout (message "logout").
  */
-const VERSION = "v2";
+const VERSION = "v3";
 const SHELL = `caddiemagic-shell-${VERSION}`;
 const API = `caddiemagic-api-${VERSION}`;
 const PRECACHE = ["/", "/favicon.svg", "/manifest.webmanifest"];
