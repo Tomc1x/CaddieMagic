@@ -19,6 +19,8 @@ export type StockItem = {
   low: boolean;
   expired: boolean;
   expiring_soon: boolean;
+  /** Fiche détaillée seulement : le dernier prix payé, d'après les tickets validés du foyer. */
+  last_paid?: { unit_price: number; purchased_on: string; store_name: string | null; receipt_id: number } | null;
 };
 export type StockFilter = "all" | "soon" | "low";
 export type StockMovement = { id: number; delta: number; reason: "added" | "used" | "adjust" | "from_list"; created_at: string };

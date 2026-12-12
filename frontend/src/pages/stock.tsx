@@ -5,7 +5,7 @@ import { useTranslation } from "react-i18next";
 import { ArrowSquareOut, Clock, Minus, Plus, Trash, WarningCircle } from "@phosphor-icons/react";
 import { AddToListSheet } from "@/components/AddToList";
 import { AddToStockSheet } from "@/components/AddToStock";
-import { Button, Card, Chip, EmptyState, Field, IconButton, LinkButton, PageHeader, ProductThumb, Row, SectionTitle, Segmented, Sheet, Skeleton, useToast } from "@/components/ui";
+import { Button, Card, Chip, EmptyState, Field, IconButton, LinkButton, Money, PageHeader, ProductThumb, Row, SectionTitle, Segmented, Sheet, Skeleton, useToast } from "@/components/ui";
 import { ApiError } from "@/lib/api";
 import { useErrorText } from "@/lib/errors";
 import { useStockFoods } from "@/lib/foods";
@@ -186,6 +186,19 @@ function StockDetail({ item }: { item: StockItem }) {
             <ProductThumb src={item.image_url} size={72} />
             <div className="flex flex-wrap gap-1.5"><StatusChips item={item} /></div>
           </div>
+          {item.last_paid ? (
+            <p className="text-sm">
+              <span className="font-semibold">{t("Price paid")}</span>{" "}
+              <Money value={item.last_paid.unit_price} className="font-semibold" />{" · "}
+              <Link className="text-clay underline" to={`/receipts/${item.last_paid.receipt_id}`}>
+                {item.last_paid.store_name
+                  ? t("{{store}}, {{date}}", { store: item.last_paid.store_name, date: shortDate(item.last_paid.purchased_on) })
+                  : shortDate(item.last_paid.purchased_on)}
+              </Link>
+            </p>
+          ) : (
+            item.last_paid === null && <p className="text-sm text-ink-2">{t("Price paid: scan the receipt of your next shopping to see it here.")}</p>
+          )}
           <div className="grid grid-cols-2 items-start gap-3">
             <Field label={t("Quantity")} inputMode="decimal" value={quantity} onChange={(e) => setQuantity(e.target.value)} error={errors.quantity} />
             <Field label={t("Minimum before alert")} inputMode="decimal" value={minimum} onChange={(e) => setMinimum(e.target.value)} error={errors.minimum} />

@@ -163,12 +163,13 @@ def _key(ingredient: RecipeIngredient) -> str:
 def week_needs(household, start: date, days: int = 7) -> list[Need]:
     """Ce qu'il manque pour la semaine : les besoins s'additionnent d'abord, le stock n'est déduit qu'une fois."""
     needs: dict[str, Need] = {}
+    portions = Decimal(str((household.habits or {}).get("portions") or 1))  # appétit moyen du foyer (habitudes)
     slots = MealSlot.objects.filter(
         household=household, day__gte=start, day__lt=start + timedelta(days=days), recipe__isnull=False, from_leftovers=False
     )
     for slot in slots:
         recipe = Recipe.objects.prefetch_related("ingredients__food").get(id=slot.recipe_id)
-        ratio = Decimal(slot.people + slot.leftovers) / Decimal(recipe.servings)
+        ratio = Decimal(slot.people + slot.leftovers) * portions / Decimal(recipe.servings)
         for ingredient in recipe.ingredients.all():
             need = needs.setdefault(_key(ingredient), Need(ingredient.name, ingredient, None))
             amount = measures.parse(ingredient.quantity * ratio if ingredient.quantity is not None else None, ingredient.unit)

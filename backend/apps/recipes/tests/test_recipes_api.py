@@ -323,6 +323,17 @@ class TestPlanner:
         assert lst.items.get(product=tomato).quantity == 4  # 2 + 1 × 2 personnes
         assert pasta.product.list_items.count() == 0
 
+    def test_hearty_eaters_need_more(self, member, household):
+        """Habitudes : 1,5 portion par personne en moyenne → 1,5 fois plus à acheter."""
+        household.habits = {"portions": 1.5}
+        household.save()
+        tomato = product("Tomato")
+        a = recipe("A", servings=2, ingredients=(("Tomato", "2", ""),))
+        RecipeIngredient.objects.filter(name="Tomato").update(product=tomato)
+        MealSlot.objects.create(household=home(), day="2026-11-03", meal="evening", recipe=a, people=4)
+        member.post_json("/planner/shopping-list", {"start": "2026-11-02", "name": "Big"})
+        assert ShoppingList.objects.get(name="Big").items.get(product=tomato).quantity == 6  # 2 × 4 personnes ÷ 2 × 1,5
+
     def test_generates_into_an_existing_list(self, member):
         lst = ShoppingList.objects.create(household=home(), name="Saturday shop")
         MealSlot.objects.create(household=home(), day="2026-11-03", meal="evening", recipe=recipe(ingredients=(("Basil", "", ""),)), people=2)

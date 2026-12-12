@@ -217,6 +217,7 @@ def propose(request, data: ProposeIn):
         days=menus.DAYS[data.period],
         people=_people(request.household, data.people),
         meals=_meals(request.household),
+        portions=float((request.household.habits or {}).get("portions") or 1),
         mode=data.mode,
         budget=data.budget,
         seed=data.seed,

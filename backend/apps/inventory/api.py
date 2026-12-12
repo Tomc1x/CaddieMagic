@@ -53,6 +53,17 @@ class StockOut(Schema):
     expiring_soon: bool
 
 
+class PaidOut(Schema):
+    unit_price: float  # prix d'un conditionnement, d'après le ticket
+    purchased_on: str
+    store_name: str | None
+    receipt_id: int
+
+
+class StockDetail(StockOut):
+    last_paid: PaidOut | None = None
+
+
 class MovementOut(Schema):
     id: int
     delta: float
@@ -150,9 +161,30 @@ def create_stock(request, data: StockIn):
     return Status(201, _out(StockItem.objects.select_related("product").get(id=it.id)))
 
 
-@router.get("/stock/{item_id}", response=StockOut)
+def last_paid(household, product_id: int) -> PaidOut | None:
+    """Ce que le foyer a payé ce produit la dernière fois, d'après ses tickets validés."""
+    from apps.receipts.models import Decision, ReceiptLine, Status
+
+    line = (
+        ReceiptLine.objects.select_related("receipt__store")
+        .filter(receipt__household=household, receipt__status=Status.CONFIRMED, product_id=product_id)
+        .exclude(decision=Decision.PENDING)
+        .order_by("-receipt__purchased_on", "-id")
+        .first()
+    )
+    if line is None:
+        return None
+    r = line.receipt
+    return PaidOut(
+        unit_price=float((line.price / line.quantity).quantize(Decimal("0.01"))), purchased_on=r.purchased_on.isoformat(),
+        store_name=r.store.name if r.store_id else None, receipt_id=r.id,
+    )  # fmt: skip
+
+
+@router.get("/stock/{item_id}", response=StockDetail)
 def stock_detail(request, item_id: int):
-    return _out(_get(request, item_id))
+    it = _get(request, item_id)
+    return StockDetail(**_out(it).dict(), last_paid=last_paid(request.household, it.product_id))
 
 
 @router.put("/stock/{item_id}", response=StockOut)

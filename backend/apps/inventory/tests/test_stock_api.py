@@ -220,3 +220,39 @@ class TestDetail:
 
     def test_summary_route_is_not_shadowed_by_the_detail_route(self, member):
         assert member.get_json("/stock/summary").json()["total"] == 0
+
+
+class TestLastPaid:
+    """« Prix payé » : le dernier ticket validé du foyer où figure ce produit."""
+
+    def _receipt(self, product, price, qty, day, household, status="confirmed", store=None):
+        from decimal import Decimal
+
+        from apps.receipts.models import Receipt, ReceiptLine
+
+        r = Receipt.objects.create(household=household, purchased_on=day, status=status, store=store)
+        ReceiptLine.objects.create(receipt=r, label=product.name, quantity=Decimal(qty), price=Decimal(price), product=product, decision="accepted")
+        return r
+
+    def test_shows_the_latest_confirmed_purchase(self, member, household):
+        from datetime import date
+
+        from apps.core.testing import make_store
+
+        p = product()
+        it = member.post_json("/stock", {"product_id": p.id}).json()
+        self._receipt(p, "3.00", "2", date(2026, 11, 1), household)
+        latest = self._receipt(p, "1.80", "1", date(2026, 12, 1), household, store=make_store(name="Nord"))
+        self._receipt(p, "9.99", "1", date(2026, 12, 5), household, status="draft")
+        paid = member.get_json(f"/stock/{it['id']}").json()["last_paid"]
+        assert paid == {"unit_price": 1.8, "purchased_on": "2026-12-01", "store_name": "Nord", "receipt_id": latest.id}
+
+    def test_none_without_receipt_or_from_another_household(self, member, household):
+        from datetime import date
+
+        from apps.accounts.models import Household
+
+        p = product()
+        it = member.post_json("/stock", {"product_id": p.id}).json()
+        self._receipt(p, "2.00", "1", date(2026, 12, 1), Household.objects.create(name="Voisins"))
+        assert member.get_json(f"/stock/{it['id']}").json()["last_paid"] is None

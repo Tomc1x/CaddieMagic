@@ -190,6 +190,7 @@ class Options:
     people: int
     meals: list[str]
     mode: str = "balanced"
+    portions: float = 1.0  # appétit moyen du foyer (habitudes) : le coût suit ce qu'on cuisine vraiment
     budget: float | None = None
     seed: int = 0
 
@@ -247,7 +248,7 @@ def _fill(options: Options, dishes: list[Dish], taken: set[tuple[date, str]], co
             focused = [d for d in pool if d.recipe.protein == required] if required else pool
             dish = max(focused or pool, key=rank)
             plan.slots.append(Placed(day, meal, dish))
-            plan.total += dish.cost * options.people
+            plan.total += dish.cost * options.people * options.portions
             used[dish.recipe.id] += 1
             food_uses.update(dish.foods)
             areas[dish.recipe.area] += 1

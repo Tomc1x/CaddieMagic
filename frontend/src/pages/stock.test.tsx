@@ -146,6 +146,23 @@ describe("Détail d'un article", () => {
       ...extra,
     });
 
+  it("montre le dernier prix payé, avec un lien vers le ticket", async () => {
+    signedInServer({
+      "GET /api/stock/1": { body: line({ last_paid: { unit_price: 1.15, purchased_on: "2026-12-01", store_name: "Marché du Centre", receipt_id: 9 } }) },
+      "GET /api/stock/1/movements": { body: [] },
+    });
+    renderApp("/stock/1");
+    expect(await screen.findByText("Price paid")).toBeInTheDocument();
+    expect(screen.getByText(/1[.,]15/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Marché du Centre/ })).toHaveAttribute("href", "/receipts/9");
+  });
+
+  it("invite à scanner un ticket quand aucun prix n'est connu", async () => {
+    signedInServer({ "GET /api/stock/1": { body: line({ last_paid: null }) }, "GET /api/stock/1/movements": { body: [] } });
+    renderApp("/stock/1");
+    expect(await screen.findByText(/scan the receipt of your next shopping/)).toBeInTheDocument();
+  });
+
   it("affiche l'article et son historique", async () => {
     base();
     renderApp("/stock/1");

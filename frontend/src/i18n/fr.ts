@@ -735,4 +735,7 @@ export const fr: Record<string, string> = {
   "No product found. Scan it first to add it to the catalogue.": "Aucun produit trouvé. Scannez-le d'abord pour l'ajouter au catalogue.",
   "Food: {{name}}": "Aliment : {{name}}", "Product: {{name}}": "Produit : {{name}}",
   "Link ingredient {{n}} to a food or a product": "Relier l'ingrédient {{n}} à un aliment ou un produit", "Unlink ingredient {{n}}": "Délier l'ingrédient {{n}}",
+  "Price paid": "Prix payé", "{{store}}, {{date}}": "{{store}}, {{date}}",
+  "Price paid: scan the receipt of your next shopping to see it here.": "Prix payé : scannez le ticket de vos prochaines courses pour le voir ici.",
+  "Not at home": "Pas à la maison",
 };
