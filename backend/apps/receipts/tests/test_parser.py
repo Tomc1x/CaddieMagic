@@ -85,3 +85,17 @@ def test_empty_or_unreadable_text():
     r = parse("")
     assert r.lines == [] and r.total is None and r.purchased_on is None
     assert parse("~~~ ##\n  \n").lines == []
+
+
+def test_ocr_lookalikes_in_amounts_are_fixed():
+    """Zéro barré lu « Ø », « O » ou « D », un « 1 » lu « l » : seuls les montants en fin de ligne sont corrigés."""
+    r = parse("SNICKERS 50G            Ø,95 B\nLAIT 1/2 ECR 1L         l,15 A\nOEUFS BIO X6            2,O9\nTOTAL                   4,19")
+    assert [(x.label, x.price) for x in r.lines] == [
+        ("SNICKERS 50G", Decimal("0.95")), ("LAIT 1/2 ECR 1L", Decimal("1.15")), ("OEUFS BIO X6", Decimal("2.09")),
+    ]
+    assert r.total == Decimal("4.19")
+
+
+def test_labels_are_never_rewritten():
+    r = parse("COCA COLA 33CL          1,70 B\nOLIVES 200G             2,10")
+    assert [x.label for x in r.lines] == ["COCA COLA 33CL", "OLIVES 200G"]
