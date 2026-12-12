@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { signedInServer, store } from "@/test/server";
 import { renderApp } from "@/test/render";
 
@@ -45,6 +45,28 @@ describe("Fin des courses : le ticket", () => {
     await userEvent.click(screen.getByRole("button", { name: "Enter it by hand" }));
     await waitFor(() => expect(s.called("POST /api/lists/1/receipts/manual")).toHaveLength(1));
     await waitFor(() => expect(screen.getByTestId("location")).toHaveTextContent("/receipts/7"));
+  });
+});
+
+describe("Recadrage de la photo du ticket", () => {
+  it("propose de recadrer, puis envoie la photo entière si on le demande", async () => {
+    const created = vi.fn(() => "blob:receipt");
+    Object.defineProperty(URL, "createObjectURL", { value: created, configurable: true });
+    Object.defineProperty(URL, "revokeObjectURL", { value: vi.fn(), configurable: true });
+    const s = signedInServer({
+      "GET /api/lists/1": { body: { id: 1, name: "Courses", store_id: null, archived: false, item_count: 0, checked_count: 0, updated_at: "2026-11-05T10:00:00Z", items: [] } },
+      "POST /api/lists/1/receipts": { status: 201, body: receipt() }, "GET /api/receipts/7": { body: receipt() }, "GET /api/stores": { body: [] },
+    });
+    renderApp("/lists/1/receipt");
+    const photo = new File([new Uint8Array([0xff, 0xd8, 0xff])], "ticket.jpg", { type: "image/jpeg" });
+    await userEvent.upload(await screen.findByLabelText("Take a photo"), photo);
+    expect(await screen.findByText("Frame only the receipt: drag the corners, or move the frame.")).toBeInTheDocument();
+    expect(s.called("POST /api/lists/1/receipts")).toHaveLength(0);
+    await userEvent.click(screen.getByRole("button", { name: "Use the whole photo" }));
+    await waitFor(() => expect(s.called("POST /api/lists/1/receipts")).toHaveLength(1));
+    expect((s.called("POST /api/lists/1/receipts")[0].body as FormData).get("image")).toBeInstanceOf(File);
+    Reflect.deleteProperty(URL, "createObjectURL");
+    Reflect.deleteProperty(URL, "revokeObjectURL");
   });
 });
 

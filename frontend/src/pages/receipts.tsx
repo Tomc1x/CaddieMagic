@@ -4,6 +4,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { Barcode, Camera, Check, PencilSimple, Plus, Trash, UploadSimple, Warning } from "@phosphor-icons/react";
 import { Button, Card, Chip, EmptyState, Field, IconButton, LinkButton, Money, PageHeader, ProductThumb, Row, SectionTitle, Select, Sheet, Skeleton, Stat, cx, useToast } from "@/components/ui";
+import { ReceiptCropper } from "@/components/ReceiptCropper";
 import { ApiError } from "@/lib/api";
 import { useStores } from "@/lib/catalog";
 import { useErrorText } from "@/lib/errors";
@@ -33,11 +34,20 @@ export function ScanReceipt() {
   const [reading, setReading] = useState(false);
   const [error, setError] = useState("");
   const [canType, setCanType] = useState(false);
+  const [framing, setFraming] = useState<File | null>(null);
 
-  async function upload(e: ChangeEvent<HTMLInputElement>) {
+  function pickPhoto(e: ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     e.target.value = ""; // pour pouvoir reprendre la même photo après une erreur
     if (!file) return;
+    setError("");
+    // Recadrer d'abord (si le navigateur sait afficher l'image), puis lire.
+    if (typeof URL.createObjectURL === "function") setFraming(file);
+    else void upload(file);
+  }
+
+  async function upload(file: Blob) {
+    setFraming(null);
     setError("");
     setCanType(false);
     setReading(true);
@@ -78,6 +88,7 @@ export function ScanReceipt() {
     <div className="mx-auto max-w-xl">
       <PageHeader back={`/lists/${id}/shop`} title={t("Your receipt")} subtitle={t("We compare it with your list: what you bought, what you forgot to check, what wasn't planned.")} />
       {error && <div className="mb-4"><Alert>{error}</Alert></div>}
+      {framing ? <Card><ReceiptCropper file={framing} onDone={(image) => void upload(image)} onCancel={() => setFraming(null)} /></Card> : (
       <Card className="grid justify-items-center gap-4 py-8 text-center">
         <div aria-hidden className="grid h-32 w-24 place-items-center rounded-soft border-2 border-dashed border-line bg-surface-2 text-4xl">🧾</div>
         {reading ? (
@@ -85,15 +96,16 @@ export function ScanReceipt() {
         ) : (
           <>
             <div className="flex flex-wrap justify-center gap-3">
-              <label className={cx(pick, "bg-clay text-on-clay")}><Camera size={20} aria-hidden />{t("Take a photo")}<input type="file" accept="image/*" capture="environment" className="sr-only" onChange={(e) => void upload(e)} /></label>
-              <label className={cx(pick, "border-2 border-line")}><UploadSimple size={20} aria-hidden />{t("Import an image")}<input type="file" accept="image/*" className="sr-only" onChange={(e) => void upload(e)} /></label>
+              <label className={cx(pick, "bg-clay text-on-clay")}><Camera size={20} aria-hidden />{t("Take a photo")}<input type="file" accept="image/*" capture="environment" className="sr-only" onChange={pickPhoto} /></label>
+              <label className={cx(pick, "border-2 border-line")}><UploadSimple size={20} aria-hidden />{t("Import an image")}<input type="file" accept="image/*" className="sr-only" onChange={pickPhoto} /></label>
             </div>
             <p className="max-w-sm text-sm text-ink-2">{t("Lay the receipt flat, in good light, with the whole length visible.")}</p>
             {canType && <Button variant="secondary" onClick={() => void byHand()}>{t("Enter it by hand")}</Button>}
           </>
         )}
       </Card>
-      {!reading && <Button variant="ghost" className="mt-3 w-full" disabled={list.isPending} onClick={() => void noReceipt()}>{t("Finish without a receipt")}</Button>}
+      )}
+      {!reading && !framing && <Button variant="ghost" className="mt-3 w-full" disabled={list.isPending} onClick={() => void noReceipt()}>{t("Finish without a receipt")}</Button>}
     </div>
   );
 }

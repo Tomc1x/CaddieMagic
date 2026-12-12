@@ -750,4 +750,10 @@ export const fr: Record<string, string> = {
   "Notifications aren't enabled on this server. Alerts stay in the app.": "Les notifications ne sont pas activées sur ce serveur. Les alertes restent dans l'application.",
   "Notifications are blocked for this site: allow them in your browser settings.": "Les notifications sont bloquées pour ce site : autorisez-les dans les réglages du navigateur.",
   "Notifications are not available on this server.": "Les notifications ne sont pas disponibles sur ce serveur.",
+  "Frame only the receipt: drag the corners, or move the frame.": "Ne cadrez que le ticket : faites glisser les coins, ou déplacez le cadre.",
+  "Photo of the receipt": "Photo du ticket",
+  "Area kept": "Zone conservée",
+  "Rotate": "Pivoter",
+  "Use the whole photo": "Utiliser la photo entière",
+  "Read the receipt": "Lire le ticket",
 };

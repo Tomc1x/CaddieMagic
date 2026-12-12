@@ -53,9 +53,9 @@ export const useReceipts = () => useQuery({ queryKey: [...receiptsKey, "all"], q
 export const useSpending = (month: string | undefined) =>
   useQuery({ queryKey: [...spendingKey, month ?? "current"], queryFn: () => api<Spending>("GET", "/spending", undefined, month ? { month } : undefined) });
 
-export function scanReceipt(listId: number | string, image: File) {
+export function scanReceipt(listId: number | string, image: Blob) {
   const form = new FormData();
-  form.append("image", image);
+  form.append("image", image, image instanceof File ? image.name : "receipt.jpg");
   return api<Receipt>("POST", `/lists/${listId}/receipts`, form);
 }
 export const manualReceipt = (listId: number | string) => api<Receipt>("POST", `/lists/${listId}/receipts/manual`);
