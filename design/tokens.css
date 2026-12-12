@@ -1,0 +1,136 @@
+/* CaddieMagic — design tokens (v0.1)
+   Direction : chaleureux / organique. Papier crème, encre brune, argile (terracotta), sauge, safran.
+   Toutes les couleurs sont en OKLCH. Les paires texte/fond sont vérifiées par design/check-contrast.py. */
+
+:root {
+  color-scheme: light dark;
+
+  /* ── Surfaces ── */
+  --paper:      oklch(97.5% 0.012 85);   /* fond d'app */
+  --surface:    oklch(99%   0.006 85);   /* cartes */
+  --surface-2:  oklch(94.5% 0.02  80);   /* zones en retrait, champs */
+  --line:       oklch(86%   0.02  75);   /* filets */
+
+  /* ── Texte ── */
+  --ink:        oklch(25% 0.03 45);      /* texte principal */
+  --ink-2:      oklch(42% 0.03 50);      /* texte secondaire */
+
+  /* ── Marque ── */
+  --clay:       oklch(52% 0.15 38);      /* action principale */
+  --clay-hover: oklch(47% 0.15 38);
+  --on-clay:    oklch(98% 0.01 85);
+  --clay-soft:  oklch(92% 0.04 45);
+  --sage:       oklch(46% 0.07 150);     /* succès, stock OK, accents calmes */
+  --sage-soft:  oklch(93% 0.035 140);
+  --saffron:    oklch(84% 0.15 88);      /* étincelle « magic » : scan, suggestions IA */
+  --on-saffron: oklch(25% 0.03 45);
+
+  /* ── Sémantique prix (toujours doublé d'une flèche et d'un libellé) ── */
+  --price-up:   oklch(46% 0.16 28);
+  --price-down: oklch(44% 0.10 155);
+  --price-flat: var(--ink-2);
+
+  /* ── Nutri-Score ── */
+  --nutri-a: oklch(52% 0.13 150);
+  --nutri-b: oklch(62% 0.15 130);
+  --nutri-c: oklch(82% 0.16 95);
+  --nutri-d: oklch(68% 0.16 60);
+  --nutri-e: oklch(55% 0.18 30);
+
+  /* ── Focus ── */
+  --focus: oklch(45% 0.17 260);
+
+  /* ── Typographie ── */
+  --font-display: "Fraunces", "Iowan Old Style", Georgia, serif;
+  --font-ui: "Instrument Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+
+  --text-xs:   clamp(0.75rem,  0.73rem + 0.1vw, 0.8125rem);
+  --text-sm:   clamp(0.875rem, 0.85rem + 0.1vw, 0.9375rem);
+  --text-base: clamp(1rem,     0.97rem + 0.15vw, 1.0625rem);
+  --text-lg:   clamp(1.125rem, 1.07rem + 0.3vw,  1.3125rem);
+  --text-xl:   clamp(1.375rem, 1.25rem + 0.6vw,  1.75rem);
+  --text-2xl:  clamp(1.75rem,  1.5rem + 1.2vw,   2.5rem);
+  --text-3xl:  clamp(2.25rem,  1.8rem + 2.2vw,   3.5rem);
+
+  /* ── Espacements (base 4 px) ── */
+  --space-1: 0.25rem; --space-2: 0.5rem; --space-3: 0.75rem; --space-4: 1rem;
+  --space-5: 1.5rem;  --space-6: 2rem;   --space-7: 3rem;    --space-8: 4.5rem;
+
+  /* ── Formes : généreuses, légèrement organiques ── */
+  --radius-sm: 10px;
+  --radius-md: 16px;
+  --radius-lg: 24px;
+  --radius-blob: 62% 38% 55% 45% / 48% 58% 42% 52%;
+  --radius-pill: 999px;
+
+  /* ── Élévation (ombres chaudes, jamais noires pures) ── */
+  --shadow-1: 0 1px 2px oklch(30% 0.04 50 / 0.10);
+  --shadow-2: 0 4px 14px oklch(30% 0.04 50 / 0.12);
+  --shadow-3: 0 14px 36px oklch(30% 0.04 50 / 0.18);
+
+  /* ── Mouvement ── */
+  --dur-fast: 150ms; --dur-normal: 250ms; --dur-slow: 400ms;
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+
+  /* ── Cibles tactiles ── */
+  --touch: 48px;
+}
+
+/* Thème sombre : suit le système, ou forcé via [data-theme] */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --paper:     oklch(20% 0.02 50);
+    --surface:   oklch(24% 0.022 50);
+    --surface-2: oklch(28% 0.024 50);
+    --line:      oklch(36% 0.025 50);
+    --ink:       oklch(94% 0.015 85);
+    --ink-2:     oklch(76% 0.02 80);
+    --clay:      oklch(72% 0.13 45);
+    --clay-hover:oklch(77% 0.13 45);
+    --on-clay:   oklch(20% 0.03 45);
+    --clay-soft: oklch(32% 0.06 40);
+    --sage:      oklch(76% 0.09 150);
+    --sage-soft: oklch(30% 0.04 150);
+    --price-up:  oklch(75% 0.13 30);
+    --price-down:oklch(76% 0.10 155);
+    --focus:     oklch(78% 0.12 260);
+    --shadow-1: 0 1px 2px oklch(0% 0 0 / 0.4);
+    --shadow-2: 0 4px 14px oklch(0% 0 0 / 0.45);
+    --shadow-3: 0 14px 36px oklch(0% 0 0 / 0.55);
+  }
+}
+:root[data-theme="dark"] {
+  --paper:     oklch(20% 0.02 50);
+  --surface:   oklch(24% 0.022 50);
+  --surface-2: oklch(28% 0.024 50);
+  --line:      oklch(36% 0.025 50);
+  --ink:       oklch(94% 0.015 85);
+  --ink-2:     oklch(76% 0.02 80);
+  --clay:      oklch(72% 0.13 45);
+  --clay-hover:oklch(77% 0.13 45);
+  --on-clay:   oklch(20% 0.03 45);
+  --clay-soft: oklch(32% 0.06 40);
+  --sage:      oklch(76% 0.09 150);
+  --sage-soft: oklch(30% 0.04 150);
+  --price-up:  oklch(75% 0.13 30);
+  --price-down:oklch(76% 0.10 155);
+  --focus:     oklch(78% 0.12 260);
+  --shadow-1: 0 1px 2px oklch(0% 0 0 / 0.4);
+  --shadow-2: 0 4px 14px oklch(0% 0 0 / 0.45);
+  --shadow-3: 0 14px 36px oklch(0% 0 0 / 0.55);
+}
+
+/* Accessibilité : mouvement réduit */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Focus visible partout */
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; border-radius: 6px; }

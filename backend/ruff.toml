@@ -1,0 +1,10 @@
+line-length = 140
+target-version = "py312"
+extend-exclude = [".venv", "migrations"]
+
+[lint]
+select = ["E", "F", "I", "B", "UP", "DJ"]
+
+[lint.per-file-ignores]
+"**/tests/*" = ["E501"]
+"conftest.py" = ["E501"]

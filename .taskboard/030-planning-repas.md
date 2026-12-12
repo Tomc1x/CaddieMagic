@@ -1,0 +1,36 @@
+---
+id: '030'
+status: done
+priority: moyenne
+estimate: ''
+order: 300
+wi: null
+skills: []
+depends_on:
+  - '002'
+ask_user_questions: null
+refined: false
+created: '2026-11-04T17:00:00.000Z'
+updated: '2026-11-04T17:00:00.000Z'
+validated_at: null
+---
+# Page — Planning des repas
+
+## Description
+**Phase** : V1 · **Route** : `/planner`
+
+Vue semaine (jours × matin/midi/soir), plat et nombre de personnes par case, restes à réutiliser, bouton « Générer la liste de courses ».
+
+### Fonctionnalités à brancher (étape 2, après l'interface)
+- CRUD planning, restes, génération de liste
+
+## Checklist
+- [x] Vue semaine mobile et ordinateur, navigation entre semaines
+- [x] Génération de la liste dans une liste existante ou nouvelle
+- [x] Tests + vérifié dans Chrome
+- [ ] Validation
+
+## Commentaires
+
+**Assistant IA** — 2026-11-06 18:30
+Branchée sur l'API.

@@ -1,0 +1,60 @@
+@import "tailwindcss";
+
+/* Les tokens (couleurs, thèmes) viennent de design/tokens.css — source de vérité unique. */
+@theme inline {
+  --color-paper: var(--paper);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-line: var(--line);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-clay: var(--clay);
+  --color-clay-hover: var(--clay-hover);
+  --color-on-clay: var(--on-clay);
+  --color-clay-soft: var(--clay-soft);
+  --color-sage: var(--sage);
+  --color-sage-soft: var(--sage-soft);
+  --color-saffron: var(--saffron);
+  --color-on-saffron: var(--on-saffron);
+  --color-up: var(--price-up);
+  --color-down: var(--price-down);
+  --color-focus: var(--focus);
+
+  --font-heading: "Fraunces Variable", "Fraunces", Georgia, serif;
+  --font-body: "Instrument Sans Variable", "Instrument Sans", system-ui, sans-serif;
+
+  --radius-soft: var(--radius-sm);
+  --radius-field: var(--radius-md);
+  --radius-card: var(--radius-lg);
+  --radius-galet: var(--radius-blob);
+
+  --shadow-soft: var(--shadow-1);
+  --shadow-lift: var(--shadow-2);
+  --shadow-float: var(--shadow-3);
+
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+@layer base {
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0;
+    background-color: var(--paper);
+    background-image: radial-gradient(oklch(50% 0.03 60 / 0.045) 1px, transparent 1.2px);
+    background-size: 5px 5px;
+    color: var(--ink);
+    font-family: var(--font-body);
+    font-size: 1rem;
+    line-height: 1.55;
+    -webkit-tap-highlight-color: transparent;
+  }
+  h1, h2, h3 { font-family: var(--font-heading); font-weight: 600; letter-spacing: -0.01em; line-height: 1.1; }
+  button, a { -webkit-touch-callout: none; }
+  input, select, textarea { font: inherit; color: inherit; }
+  .tnum { font-variant-numeric: tabular-nums; }
+  /* Colonne unique par défaut : évite qu'un champ ou un texte long élargisse toute la page sur mobile. */
+  .grid { grid-template-columns: minmax(0, 1fr); }
+  /* Lien de texte avec une vraie zone tactile (44 px) */
+  .tap { display: inline-flex; min-height: 2.75rem; align-items: center; }
+  .pb-safe { padding-bottom: max(env(safe-area-inset-bottom), 0.5rem); }
+}

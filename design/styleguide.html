@@ -1,0 +1,312 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CaddieMagic — Design system</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght,SOFT@0,9..144,400..800,0..100;1,9..144,400..600,0..100&family=Instrument+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="tokens.css">
+<style>
+  *, *::before, *::after { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--paper); color: var(--ink);
+    font: 400 var(--text-base)/1.55 var(--font-ui);
+    /* grain très léger : texture papier */
+    background-image: radial-gradient(oklch(50% 0.03 60 / 0.045) 1px, transparent 1.2px);
+    background-size: 5px 5px;
+  }
+  h1, h2, h3 { font-family: var(--font-display); font-variation-settings: "SOFT" 80, "opsz" 72; font-weight: 600; line-height: 1.1; margin: 0; letter-spacing: -0.01em; }
+  h1 { font-size: var(--text-3xl); }
+  h2 { font-size: var(--text-2xl); }
+  h3 { font-size: var(--text-xl); }
+  p { margin: 0; }
+  .wrap { max-width: 1100px; margin: 0 auto; padding: var(--space-6) var(--space-4) var(--space-8); }
+  header.top { display: flex; justify-content: space-between; align-items: flex-start; gap: var(--space-4); flex-wrap: wrap; margin-bottom: var(--space-7); }
+  .lede { color: var(--ink-2); max-width: 52ch; margin-top: var(--space-3); }
+  section { margin-top: var(--space-7); }
+  section > h2 { margin-bottom: var(--space-2); }
+  section > .sub { color: var(--ink-2); margin-bottom: var(--space-5); }
+  .grid { display: grid; gap: var(--space-4); }
+  .g-swatch { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+  .g-comp { grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); align-items: start; }
+  .row { display: flex; gap: var(--space-3); flex-wrap: wrap; align-items: center; }
+
+  /* Swatches */
+  .sw { border-radius: var(--radius-md); overflow: hidden; border: 1px solid var(--line); background: var(--surface); }
+  .sw i { display: block; height: 64px; }
+  .sw span { display: block; padding: var(--space-2) var(--space-3); font-size: var(--text-xs); }
+  .sw b { display: block; font-size: var(--text-sm); }
+
+  /* Boutons */
+  .btn {
+    font: 600 var(--text-base)/1 var(--font-ui); min-height: var(--touch); padding: 0 var(--space-5);
+    border: 2px solid transparent; border-radius: var(--radius-pill); cursor: pointer;
+    display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2);
+    transition: transform var(--dur-fast) var(--ease-spring), background var(--dur-fast), box-shadow var(--dur-fast);
+  }
+  .btn:active { transform: scale(0.96); }
+  .btn-primary { background: var(--clay); color: var(--on-clay); box-shadow: var(--shadow-1); }
+  .btn-primary:hover { background: var(--clay-hover); box-shadow: var(--shadow-2); transform: translateY(-1px); }
+  .btn-secondary { background: var(--surface); color: var(--ink); border-color: var(--line); }
+  .btn-secondary:hover { border-color: var(--ink-2); }
+  .btn-ghost { background: transparent; color: var(--clay); }
+  .btn-ghost:hover { background: var(--clay-soft); }
+  .btn-spark { background: var(--saffron); color: var(--on-saffron); }
+  .btn[disabled] { opacity: .5; cursor: not-allowed; transform: none; }
+
+  /* Champs */
+  .field { display: grid; gap: var(--space-1); }
+  .field label { font-weight: 600; font-size: var(--text-sm); }
+  .field input, .field select {
+    min-height: var(--touch); padding: 0 var(--space-4); font: inherit; color: var(--ink);
+    background: var(--surface-2); border: 2px solid transparent; border-radius: var(--radius-md);
+    transition: border-color var(--dur-fast), background var(--dur-fast);
+  }
+  .field input:hover { border-color: var(--line); }
+  .field input:focus-visible { border-color: var(--focus); outline: none; background: var(--surface); }
+  .field .hint { font-size: var(--text-xs); color: var(--ink-2); }
+  .field.err input { border-color: var(--price-up); }
+  .field.err .hint { color: var(--price-up); font-weight: 600; }
+
+  /* Pastilles */
+  .chip { display: inline-flex; align-items: center; gap: var(--space-1); padding: 0.25rem 0.75rem; border-radius: var(--radius-pill); font-size: var(--text-sm); font-weight: 600; background: var(--surface-2); color: var(--ink); border: 1px solid var(--line); }
+  .chip.clay { background: var(--clay-soft); border-color: transparent; }
+  .chip.sage { background: var(--sage-soft); color: var(--sage); border-color: transparent; }
+  .chip.spark { background: var(--saffron); color: var(--on-saffron); border-color: transparent; }
+
+  /* Nutri-Score : segments francs, l'actif grandit et dépasse du cadre */
+  .nutri { display: inline-flex; align-items: center; border-radius: 6px; border: 1px solid var(--line); background: var(--surface); padding: 2px; height: 30px; }
+  .nutri span { width: 28px; height: 26px; display: grid; place-items: center; font: 700 0.8rem var(--font-ui); color: oklch(18% 0.02 50); opacity: .6; }
+  .nutri span:first-child { border-radius: 4px 0 0 4px; } .nutri span:last-child { border-radius: 0 4px 4px 0; }
+  .nutri span.on { opacity: 1; width: 46px; height: 42px; font: 800 1.35rem var(--font-display); border-radius: 4px; position: relative; z-index: 1; box-shadow: var(--shadow-2), 0 0 0 2px var(--surface); }
+  .nutri .a { background: var(--nutri-a); color: oklch(99% 0 0); } .nutri .b { background: var(--nutri-b); }
+  .nutri .c { background: var(--nutri-c); } .nutri .d { background: var(--nutri-d); } .nutri .e { background: var(--nutri-e); color: oklch(99% 0 0); }
+
+  /* Carte produit */
+  .card { background: var(--surface); border-radius: var(--radius-lg); padding: var(--space-4); box-shadow: var(--shadow-1); border: 1px solid var(--line); }
+  .product { display: grid; grid-template-columns: 76px 1fr; gap: var(--space-4); }
+  .product .pic { width: 76px; height: 76px; background: var(--clay-soft); border-radius: var(--radius-blob); display: grid; place-items: center; font-size: 2rem; }
+  .product h3 { font-size: var(--text-lg); }
+  .product .meta { color: var(--ink-2); font-size: var(--text-sm); }
+  .price { display: flex; align-items: baseline; gap: var(--space-2); margin-top: var(--space-2); flex-wrap: wrap; }
+  .price strong { font: 700 var(--text-xl)/1 var(--font-display); font-variant-numeric: tabular-nums; }
+  .price small { color: var(--ink-2); font-size: var(--text-xs); }
+  .trend { font-size: var(--text-sm); font-weight: 700; display: inline-flex; gap: 0.25rem; align-items: center; }
+  .trend.up { color: var(--price-up); } .trend.down { color: var(--price-down); } .trend.flat { color: var(--price-flat); }
+  .trend-chart { margin-top: var(--space-3); width: 100%; height: 40px; }
+
+  /* Liste de courses */
+  .aisle { font: 600 var(--text-xs) var(--font-ui); text-transform: uppercase; letter-spacing: .08em; color: var(--ink-2); margin: var(--space-4) 0 var(--space-2); }
+  .item { display: flex; align-items: center; gap: var(--space-3); min-height: var(--touch); padding: var(--space-2) 0; border-bottom: 1px dashed var(--line); }
+  .item input { appearance: none; width: 28px; height: 28px; flex: none; border: 2px solid var(--ink-2); border-radius: 50%; cursor: pointer; display: grid; place-items: center; transition: background var(--dur-fast), transform var(--dur-fast) var(--ease-spring); }
+  .item input:checked { background: var(--sage); border-color: var(--sage); transform: scale(1.1); }
+  .item input:checked::after { content: ""; width: 6px; height: 12px; border: solid var(--paper); border-width: 0 3px 3px 0; transform: rotate(45deg) translate(-1px,-1px); }
+  .item input:checked + span { text-decoration: line-through; color: var(--ink-2); }
+  .item .qty { margin-left: auto; color: var(--ink-2); font-size: var(--text-sm); font-variant-numeric: tabular-nums; }
+
+  /* Comparatif magasins */
+  .store { display: grid; grid-template-columns: 1fr auto; gap: var(--space-1) var(--space-3); padding: var(--space-3) 0; border-bottom: 1px dashed var(--line); align-items: center; }
+  .store.best { background: var(--sage-soft); margin: 0 calc(var(--space-4) * -1); padding: var(--space-3) var(--space-4); border-radius: var(--radius-md); border-bottom: 0; }
+  .store b { font-variant-numeric: tabular-nums; font-family: var(--font-display); font-size: var(--text-lg); text-align: right; }
+  .store small { color: var(--ink-2); }
+
+  /* Barre d'onglets */
+  .phone { width: 340px; max-width: 100%; border: 1px solid var(--line); border-radius: 32px; background: var(--paper); overflow: hidden; box-shadow: var(--shadow-3); }
+  .phone .screen { padding: var(--space-5) var(--space-4); min-height: 180px; }
+  .tabbar { display: grid; grid-template-columns: repeat(5, 1fr); background: var(--surface); border-top: 1px solid var(--line); padding: var(--space-2) var(--space-2) var(--space-3); position: relative; }
+  .tab { display: grid; justify-items: center; gap: 2px; font-size: 0.7rem; font-weight: 600; color: var(--ink-2); padding: var(--space-1); min-height: var(--touch); }
+  .tab[aria-current="page"] { color: var(--clay); }
+  .tab .ico { font-size: 1.3rem; line-height: 1; }
+  .tab.scan { transform: translateY(-18px); }
+  .tab.scan .ico { width: 56px; height: 56px; display: grid; place-items: center; background: var(--saffron); color: var(--on-saffron); border-radius: var(--radius-blob); box-shadow: var(--shadow-2); }
+
+  /* Toast + squelette */
+  .toast { display: flex; gap: var(--space-3); align-items: center; background: var(--ink); color: var(--paper); padding: var(--space-3) var(--space-4); border-radius: var(--radius-md); box-shadow: var(--shadow-3); }
+  .skel { height: 14px; border-radius: 8px; background: linear-gradient(90deg, var(--surface-2) 25%, var(--line) 50%, var(--surface-2) 75%); background-size: 200% 100%; animation: shimmer 1.4s linear infinite; }
+  @keyframes shimmer { to { background-position: -200% 0; } }
+
+  /* Typo */
+  .type-sample { display: grid; gap: var(--space-3); }
+  .type-sample div { display: flex; justify-content: space-between; gap: var(--space-4); align-items: baseline; border-bottom: 1px solid var(--line); padding-bottom: var(--space-2); }
+  .type-sample code { font: var(--text-xs) var(--font-mono); color: var(--ink-2); white-space: nowrap; }
+
+  /* Formes & ombres */
+  .shapes .box { height: 84px; background: var(--surface); border: 1px solid var(--line); display: grid; place-items: center; font-size: var(--text-xs); color: var(--ink-2); }
+
+  .theme-toggle { min-height: 40px; }
+  .skip { position: absolute; left: -999px; } .skip:focus { left: var(--space-3); top: var(--space-3); background: var(--ink); color: var(--paper); padding: var(--space-2) var(--space-3); border-radius: 8px; z-index: 10; }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .reveal { animation: rise var(--dur-slow) var(--ease-out) both; }
+    @keyframes rise { from { opacity: 0; transform: translateY(12px); } }
+  }
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Aller au contenu</a>
+<div class="wrap">
+  <header class="top reveal">
+    <div>
+      <p class="chip spark" style="margin-bottom: var(--space-3); width: fit-content">✦ Design system v0.1</p>
+      <h1>CaddieMagic</h1>
+      <p class="lede">Un carnet de courses chaleureux, pas une application de plus. Papier crème, encre brune, argile et sauge ; une étincelle de safran pour tout ce qui est « magique ».</p>
+    </div>
+    <button class="btn btn-secondary theme-toggle" id="theme" type="button" aria-pressed="false">Thème sombre</button>
+  </header>
+
+  <main id="main">
+  <section>
+    <h2>Couleurs</h2>
+    <p class="sub">OKLCH, contrastes validés par <code>design/check-contrast.py</code> (AAA pour le texte courant).</p>
+    <div class="grid g-swatch" id="swatches"></div>
+  </section>
+
+  <section>
+    <h2>Typographie</h2>
+    <p class="sub">Fraunces (titres, chiffres de prix) pour la chaleur ; Instrument Sans (interface) pour la lisibilité.</p>
+    <div class="type-sample">
+      <div><span style="font: 600 var(--text-3xl)/1 var(--font-display)">Les courses</span><code>3xl · Fraunces</code></div>
+      <div><span style="font: 600 var(--text-2xl)/1.1 var(--font-display)">Liste du samedi</span><code>2xl · Fraunces</code></div>
+      <div><span style="font: 600 var(--text-xl)/1.2 var(--font-display)">Fruits et légumes</span><code>xl · Fraunces</code></div>
+      <div><span style="font: 500 var(--text-lg) var(--font-ui)">Lait demi-écrémé, 1 L</span><code>lg · Instrument Sans</code></div>
+      <div><span style="font: 400 var(--text-base) var(--font-ui)">Texte courant, 16 px minimum sur mobile.</span><code>base</code></div>
+      <div><span style="font: 400 var(--text-sm) var(--font-ui); color: var(--ink-2)">Texte secondaire et métadonnées</span><code>sm</code></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Boutons et champs</h2>
+    <p class="sub">Cibles de 48 px, formes en pilule, retour tactile par ressort.</p>
+    <div class="grid g-comp">
+      <div class="card">
+        <div class="row">
+          <button class="btn btn-primary" type="button">Ajouter à la liste</button>
+          <button class="btn btn-secondary" type="button">Annuler</button>
+          <button class="btn btn-ghost" type="button">Voir plus</button>
+          <button class="btn btn-spark" type="button">✦ Suggérer</button>
+          <button class="btn btn-primary" type="button" disabled>Désactivé</button>
+        </div>
+      </div>
+      <div class="card grid" style="gap: var(--space-4)">
+        <div class="field"><label for="q">Quantité du conditionnement</label><input id="q" value="500 ml" inputmode="decimal"><span class="hint">Ex. 500 ml, 250 g, 6 × 1 L</span></div>
+        <div class="field err"><label for="p">Prix</label><input id="p" value="abc" aria-invalid="true" aria-describedby="p-h"><span class="hint" id="p-h">Entre un prix valide, par exemple 1,89</span></div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Composants métier</h2>
+    <p class="sub">Les briques qui reviennent partout : produit, prix et tendance, Nutri-Score, liste, comparatif.</p>
+    <div class="grid g-comp">
+
+      <article class="card" aria-label="Exemple de fiche produit">
+        <div class="product">
+          <div class="pic" aria-hidden="true">🥛</div>
+          <div>
+            <h3>Lait demi-écrémé</h3>
+            <p class="meta">Marque Verte · <b>1 L</b></p>
+            <div class="price">
+              <strong>1,15 €</strong><small>1,15 €/L</small>
+              <span class="trend up"><span aria-hidden="true">▲</span> +6 % <span class="sr" style="position:absolute;left:-999px">hausse de 6 pour cent</span></span>
+            </div>
+          </div>
+        </div>
+        <svg class="trend-chart" viewBox="0 0 200 40" role="img" aria-label="Évolution du prix sur 6 mois : en hausse">
+          <path d="M0 30 C25 28 40 31 60 26 S100 24 120 18 S170 12 200 6" fill="none" stroke="var(--price-up)" stroke-width="2.5" stroke-linecap="round"/>
+          <circle cx="200" cy="6" r="4" fill="var(--price-up)"/>
+        </svg>
+        <div class="row" style="margin-top: var(--space-3); justify-content: space-between">
+          <div class="nutri" role="img" aria-label="Nutri-Score B"><span class="a">A</span><span class="b on">B</span><span class="c">C</span><span class="d">D</span><span class="e">E</span></div>
+          <span class="chip">≈ 46 kcal / 100 ml</span>
+        </div>
+      </article>
+
+      <article class="card" aria-label="Exemple de liste de courses">
+        <h3>Liste du samedi</h3>
+        <p class="aisle">Fruits et légumes</p>
+        <label class="item"><input type="checkbox" checked><span>Pommes</span><span class="qty">1,2 kg</span></label>
+        <label class="item"><input type="checkbox"><span>Courgettes</span><span class="qty">3</span></label>
+        <p class="aisle">Crémerie</p>
+        <label class="item"><input type="checkbox"><span>Lait demi-écrémé</span><span class="qty">2 × 1 L</span></label>
+        <div class="row" style="justify-content: space-between; margin-top: var(--space-4)">
+          <span class="chip sage">12/15 produits chiffrés</span><strong style="font: 700 var(--text-lg) var(--font-display)">≈ 38,40 €</strong>
+        </div>
+      </article>
+
+      <article class="card" aria-label="Comparatif de magasins">
+        <h3>Où faire les courses ?</h3>
+        <div class="store best"><div><span style="font-weight:600">Marché du Centre</span><br><small>1,2 km · 12/15 chiffrés</small></div><b>38,40 €</b></div>
+        <div class="store"><div><span style="font-weight:600">Supermarché Nord</span><br><small>3,4 km · 15/15 chiffrés</small></div><b>41,05 €</b></div>
+        <div class="store"><div><span style="font-weight:600">Bio&nbsp;&amp;&nbsp;Co</span><br><small>0,6 km · 9/15 chiffrés</small></div><b>44,90 €</b></div>
+        <button class="btn btn-primary" type="button" style="width:100%; margin-top: var(--space-4)">Y aller</button>
+      </article>
+
+    </div>
+  </section>
+
+  <section>
+    <h2>Navigation mobile</h2>
+    <p class="sub">Le scan occupe la place centrale, en safran : c'est l'action signature.</p>
+    <div class="phone">
+      <div class="screen"><h3>Bonjour 👋</h3><p style="color: var(--ink-2); margin-top: var(--space-2)">3 produits bientôt périmés · le lait a baissé de 4 %.</p></div>
+      <nav class="tabbar" aria-label="Navigation principale">
+        <a class="tab" aria-current="page"><span class="ico" aria-hidden="true">⌂</span>Accueil</a>
+        <a class="tab"><span class="ico" aria-hidden="true">☰</span>Listes</a>
+        <a class="tab scan"><span class="ico" aria-hidden="true">▦</span>Scan</a>
+        <a class="tab"><span class="ico" aria-hidden="true">▣</span>Stock</a>
+        <a class="tab"><span class="ico" aria-hidden="true">⋯</span>Plus</a>
+      </nav>
+    </div>
+  </section>
+
+  <section>
+    <h2>États et retours</h2>
+    <p class="sub">Pastilles, toast, chargement : squelettes plutôt que roues.</p>
+    <div class="grid g-comp">
+      <div class="card grid" style="gap: var(--space-3)">
+        <div class="row"><span class="chip">Neutre</span><span class="chip clay">Argile</span><span class="chip sage">Stock OK</span><span class="chip spark">✦ Suggestion</span></div>
+        <div class="toast" role="status"><span aria-hidden="true">✓</span> Lait ajouté à la liste du samedi</div>
+      </div>
+      <div class="card grid" style="gap: var(--space-3)" aria-busy="true" aria-label="Chargement">
+        <div class="skel" style="width: 60%"></div><div class="skel"></div><div class="skel" style="width: 80%"></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="shapes">
+    <h2>Formes, ombres, mouvement</h2>
+    <p class="sub">Rayons généreux et une forme « galet » pour les éléments signature. Ombres chaudes à trois niveaux. Mouvement : 150 / 250 / 400 ms, ressort pour les retours tactiles, tout désactivé avec « mouvement réduit ».</p>
+    <div class="grid" style="grid-template-columns: repeat(auto-fit, minmax(130px, 1fr))">
+      <div class="box" style="border-radius: var(--radius-sm)">sm · 10</div>
+      <div class="box" style="border-radius: var(--radius-md); box-shadow: var(--shadow-1)">md · 16 · ombre 1</div>
+      <div class="box" style="border-radius: var(--radius-lg); box-shadow: var(--shadow-2)">lg · 24 · ombre 2</div>
+      <div class="box" style="border-radius: var(--radius-blob); box-shadow: var(--shadow-3)">galet · ombre 3</div>
+    </div>
+  </section>
+  </main>
+</div>
+
+<script>
+  const swatches = [
+    ["paper","Fond"],["surface","Carte"],["surface-2","Champ"],["ink","Texte"],["ink-2","Texte 2"],
+    ["clay","Argile (action)"],["clay-soft","Argile douce"],["sage","Sauge"],["sage-soft","Sauge douce"],["saffron","Safran (magic)"],
+    ["price-up","Prix ▲"],["price-down","Prix ▼"],["nutri-a","Nutri A"],["nutri-b","Nutri B"],["nutri-c","Nutri C"],["nutri-d","Nutri D"],["nutri-e","Nutri E"],["focus","Focus"]
+  ];
+  document.getElementById("swatches").innerHTML = swatches.map(([v, n]) =>
+    `<div class="sw"><i style="background:var(--${v})"></i><span><b>${n}</b>--${v}</span></div>`).join("");
+
+  const btn = document.getElementById("theme"), root = document.documentElement;
+  const sysDark = matchMedia("(prefers-color-scheme: dark)").matches;
+  const isDark = () => root.dataset.theme ? root.dataset.theme === "dark" : sysDark;
+  const sync = () => { btn.setAttribute("aria-pressed", isDark()); btn.textContent = isDark() ? "Thème clair" : "Thème sombre"; };
+  sync();
+  btn.addEventListener("click", () => {
+    const dark = !isDark();
+    root.dataset.theme = dark ? "dark" : "light";
+    sync();
+  });
+</script>
+</body>
+</html>
