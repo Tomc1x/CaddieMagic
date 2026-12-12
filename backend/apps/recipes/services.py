@@ -115,7 +115,7 @@ def related(wanted: int, have: int) -> bool:
 # Familles interchangeables en cuisine, pour les aliments isolés (créés à l'import, sans catégorie)
 FAMILIES = {
     "pasta": {
-        "pasta", "pates", "pate", "spaghetti", "fettuccine", "fettucine", "tagliatelle", "tagliatelles", "linguine", "penne",
+        "pasta", "pates", "spaghetti", "fettuccine", "fettucine", "tagliatelle", "tagliatelles", "linguine", "penne",
         "rigatoni", "fusilli", "farfalle", "macaroni", "tortiglioni", "coquillettes", "papardelle", "pappardelle",
     },
     "cream": {"cream", "creme"},

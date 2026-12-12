@@ -101,3 +101,17 @@ def test_house_recipes_are_loaded_once_and_cookable_with_a_usual_stock(foods, me
         StockItem.objects.create(household=home(), product=p, quantity=1)
     rows = member.get_json("/recipes", cookable="true").json()
     assert "Pâtes à la crème et aux lardons" in [x["name"] for x in rows]
+
+
+def test_shortcrust_pastry_is_not_pasta(foods):
+    assert not have("Pâte brisée", create_food("Pâte brisée"), ("Pates", foods["pasta"]))
+
+
+def test_a_box_of_12_eggs_counts_12_eggs(foods):
+    p = Product.objects.create(
+        name="12 OEUFS FRAIS de poules élevées en plein air", quantity=Decimal(1), unit="pc", food=foods["free_range"]
+    )
+    StockItem.objects.create(household=home(), product=p, quantity=1)
+    r = Recipe.objects.create(name="Omelette")
+    ing = RecipeIngredient.objects.create(recipe=r, name="Œufs", quantity=Decimal(3), unit="", food=foods["egg"])
+    assert availability(ing, Decimal(1), load_stock(home())).have
