@@ -221,3 +221,42 @@ class TestStoreComparison:
     def test_empty_list_or_no_store(self, member, shop):
         assert member.get_json(f"/lists/{shop.id}/stores").json() == []
         assert member.get_json("/lists/9999/stores").status_code == 404
+
+
+class TestUnbrandedLines:
+    """Une ligne « Beurre » sans marque est chiffrée d'après le beurre le moins cher relevé dans chaque magasin."""
+
+    @pytest.fixture
+    def butter(self, household):
+        from apps.foods import services as food_rules
+
+        food = food_rules.create_food("Beurre")
+        north, south = make_store(name="Nord"), make_store(name="Sud")
+        small = product("Beurre doux 250 g", quantity=Decimal("250"), unit="g", food=food)
+        big = product("Beurre 500 g", quantity=Decimal("500"), unit="g", food=food)
+        price(small, north, "2.00")  # 8 €/kg
+        price(big, north, "3.00")  # 6 €/kg : le moins cher au kilo
+        price(small, south, "2.50")  # 10 €/kg
+        lst = ShoppingList.objects.create(household=home(), name="Courses")
+        return food, north, south, lst
+
+    def test_by_the_kilo_when_the_amount_is_known(self, member, butter):
+        food, north, south, lst = butter
+        ListItem.objects.create(list=lst, food=food, label="Beurre", quantity=1, needed_amount=Decimal("750"), needed_kind="mass")
+        rows = {r["store_name"]: r for r in member.get_json(f"/lists/{lst.id}/stores").json()}
+        assert rows["Nord"]["total"] == 4.5 and rows["Nord"]["priced"] == 1  # 750 g × 6 €/kg
+        assert rows["Sud"]["total"] == 7.5 and rows["Sud"]["priced"] == 1  # 750 g × 10 €/kg
+        assert rows["Nord"]["unknown"] == 0
+
+    def test_by_the_pack_without_an_amount(self, member, butter):
+        food, north, south, lst = butter
+        ListItem.objects.create(list=lst, food=food, label="Beurre", quantity=2)
+        rows = {r["store_name"]: r["total"] for r in member.get_json(f"/lists/{lst.id}/stores").json()}
+        assert rows == {"Nord": 4.0, "Sud": 5.0}  # 2 × le conditionnement le moins cher
+
+    def test_estimated_from_other_stores_when_none_here(self, member, butter):
+        food, north, south, lst = butter
+        make_store(name="Est")
+        ListItem.objects.create(list=lst, food=food, label="Beurre", quantity=1)
+        east = next(r for r in member.get_json(f"/lists/{lst.id}/stores").json() if r["store_name"] == "Est")
+        assert east["estimated"] == 1 and east["total"] == 2.25  # moyenne de 2,00 et 2,50

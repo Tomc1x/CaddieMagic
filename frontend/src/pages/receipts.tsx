@@ -407,6 +407,8 @@ export function Spending() {
   const d = spending.data;
   const hasAny = d.months.some((m) => m.total > 0);
   const storeMax = Math.max(...d.by_store.map((s) => s.total), 1);
+  const categories = d.by_category ?? [];
+  const categoryMax = Math.max(...categories.map((c) => c.total), 1);
 
   return (
     <div>
@@ -418,6 +420,13 @@ export function Spending() {
             <Stat label={t("Previous month")} value={<Money value={d.previous_total} />} />
             <Stat label={t("Secondary products")} value={<Money value={d.secondary_total} />} hint={<span className="text-ink-2">{t("outside your stock")}</span>} />
           </div>
+          {!!d.savings_lines && (
+            <p className="mt-3 rounded-card bg-sage-soft p-3 text-sm">
+              {d.savings
+                ? t("By choosing your stores, you saved {{amount}} this month compared with your other stores.", { amount: money(d.savings) })
+                : t("This month, you didn't pay less than in your other stores.")}
+            </p>
+          )}
           <SectionTitle>{t("Monthly spending")}</SectionTitle>
           <Card><MonthBars data={d} onSelect={setMonth} /></Card>
           {d.by_store.length > 0 && (
@@ -428,6 +437,19 @@ export function Spending() {
                   <div key={s.store_id ?? "none"}>
                     <div className="mb-1 flex justify-between gap-3"><span className="min-w-0 truncate font-semibold">{s.name ?? t("Unknown store")}</span><Money value={s.total} /></div>
                     <div aria-hidden className="h-3 rounded-full bg-surface-2"><div className="h-full rounded-full bg-sage" style={{ width: `${(s.total / storeMax) * 100}%` }} /></div>
+                  </div>
+                ))}
+              </Card>
+            </>
+          )}
+          {categories.length > 0 && (
+            <>
+              <SectionTitle>{t("By aisle")}</SectionTitle>
+              <Card className="grid gap-3">
+                {categories.map((c) => (
+                  <div key={c.name ?? "none"}>
+                    <div className="mb-1 flex justify-between gap-3"><span className="min-w-0 truncate font-semibold">{c.name ?? t("Other")}</span><Money value={c.total} /></div>
+                    <div aria-hidden className="h-3 rounded-full bg-surface-2"><div className="h-full rounded-full bg-clay" style={{ width: `${(c.total / categoryMax) * 100}%` }} /></div>
                   </div>
                 ))}
               </Card>

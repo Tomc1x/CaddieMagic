@@ -738,4 +738,8 @@ export const fr: Record<string, string> = {
   "Price paid": "Prix payé", "{{store}}, {{date}}": "{{store}}, {{date}}",
   "Price paid: scan the receipt of your next shopping to see it here.": "Prix payé : scannez le ticket de vos prochaines courses pour le voir ici.",
   "Not at home": "Pas à la maison",
+  "By aisle": "Par rayon",
+  "Other": "Autres",
+  "By choosing your stores, you saved {{amount}} this month compared with your other stores.": "En choisissant vos magasins, vous avez économisé {{amount}} ce mois-ci par rapport à vos autres magasins.",
+  "This month, you didn't pay less than in your other stores.": "Ce mois-ci, vous n'avez pas payé moins cher que dans vos autres magasins.",
 };

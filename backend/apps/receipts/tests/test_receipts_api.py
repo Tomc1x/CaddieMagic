@@ -301,3 +301,45 @@ class TestSpending:
 
     def test_bad_month(self, member):
         assert member.get_json("/spending", month="2026-13").status_code == 422
+
+
+class TestSpendingInsights:
+    """Répartition par rayon et économies : à partir des tickets validés du mois."""
+
+    def _line(self, receipt, product, price, qty="1"):
+        from apps.receipts.models import ReceiptLine
+
+        return ReceiptLine.objects.create(receipt=receipt, label=product.name if product else "Divers", quantity=Decimal(qty),
+                                          price=Decimal(price), product=product, decision="accepted")  # fmt: skip
+
+    def test_by_aisle_with_a_fallback_and_unknown_last(self, member, household):
+        from apps.stores.models import Aisle, ProductAisle
+
+        north, south = make_store(name="Nord"), make_store(name="Sud")
+        milk, cola, soap = product("Lait"), product("Cola"), product("Savon")
+        dairy = Aisle.objects.create(store=north, name="Crèmerie", position=1)
+        drinks = Aisle.objects.create(store=south, name="Boissons", position=1)
+        ProductAisle.objects.create(store=north, product=milk, aisle=dairy)
+        ProductAisle.objects.create(store=south, product=cola, aisle=drinks)  # rayon connu ailleurs seulement
+        r = Receipt.objects.create(household=home(), store=north, purchased_on=date(2026, 11, 3), status="confirmed")
+        self._line(r, milk, "3.00"), self._line(r, cola, "2.00"), self._line(r, soap, "1.50"), self._line(r, None, "0.50")
+        rows = member.get_json("/spending", month="2026-11").json()["by_category"]
+        assert rows == [{"name": "Crèmerie", "total": 3.0}, {"name": "Boissons", "total": 2.0}, {"name": None, "total": 2.0}]
+
+    def test_savings_against_your_other_stores(self, member, household):
+        north, south, far = make_store(name="Nord"), make_store(name="Sud"), make_store(name="Loin")
+        pasta = product("Pâtes")
+        PriceReading.objects.create(product=pasta, store=south, price=Decimal("1.50"), observed_on=date(2026, 10, 30))
+        PriceReading.objects.create(product=pasta, store=far, price=Decimal("1.30"), observed_on=date(2026, 10, 30))
+        PriceReading.objects.create(product=pasta, store=south, price=Decimal("0.10"), observed_on=date(2026, 12, 1))  # après l'achat : ignoré
+        r = Receipt.objects.create(household=home(), store=north, purchased_on=date(2026, 11, 3), status="confirmed")
+        self._line(r, pasta, "2.00", qty="2")  # 1,00 € l'unité, contre 1,40 € en moyenne ailleurs
+        body = member.get_json("/spending", month="2026-11").json()
+        assert body["savings"] == 0.8 and body["savings_lines"] == 1
+
+    def test_no_savings_without_comparison(self, member, household):
+        north = make_store(name="Nord")
+        r = Receipt.objects.create(household=home(), store=north, purchased_on=date(2026, 11, 3), status="confirmed")
+        self._line(r, product("Riz"), "2.00")
+        body = member.get_json("/spending", month="2026-11").json()
+        assert body["savings"] == 0 and body["savings_lines"] == 0

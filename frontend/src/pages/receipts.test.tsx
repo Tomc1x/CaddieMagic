@@ -193,6 +193,18 @@ describe("Dépenses", () => {
   const spending = (over: Record<string, unknown> = {}) => ({ month: "2026-11", total: 80.5, previous_total: 150, secondary_total: 4.2, budget: 300, months, by_store: [{ store_id: 1, name: "Marché du Centre", total: 60 }, { store_id: null, name: null, total: 20.5 }], ...over });
   const base = (extra: Parameters<typeof signedInServer>[0] = {}) => signedInServer({ "GET /api/spending": ({ query }) => ({ body: spending(query.get("month") ? { month: query.get("month"), total: 150 } : {}) }), "GET /api/receipts": { body: [{ id: 7, store_name: "Marché du Centre", purchased_on: "2026-11-02", status: "confirmed", amount: 80.5 }, { id: 8, store_name: null, purchased_on: "2026-11-03", status: "draft", amount: 0 }] }, ...extra });
 
+  it("montre les économies et la répartition par rayon", async () => {
+    signedInServer({
+      "GET /api/spending": { body: spending({ savings: 4.2, savings_lines: 3, by_category: [{ name: "Crèmerie", total: 30 }, { name: null, total: 5 }] }) },
+      "GET /api/receipts": { body: [] },
+    });
+    renderApp("/spending");
+    expect(await screen.findByText(/you saved .*4[.,]20/)).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "By aisle" })).toBeInTheDocument();
+    expect(screen.getByText("Crèmerie")).toBeInTheDocument();
+    expect(screen.getByText("Other")).toBeInTheDocument();
+  });
+
   it("montre le mois, le budget, les produits secondaires et les magasins", async () => {
     base();
     renderApp("/spending");

@@ -37,6 +37,10 @@ export type Spending = {
   budget: number | null;
   months: { month: string; total: number }[];
   by_store: { store_id: number | null; name: string | null; total: number }[];
+  /** Les rayons servent de catégories ; `name` vide : rayon inconnu. */
+  by_category?: { name: string | null; total: number }[];
+  savings?: number;
+  savings_lines?: number;
 };
 export type LinePatch = { label?: string; quantity?: number; price?: number; product_id?: number | null; list_item_id?: number | null; decision?: ReceiptLine["decision"] };
 

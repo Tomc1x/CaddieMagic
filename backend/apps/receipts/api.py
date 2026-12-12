@@ -115,6 +115,11 @@ class StoreTotal(Schema):
     total: float
 
 
+class CategoryTotal(Schema):
+    name: str | None  # le rayon du produit ; vide : rayon inconnu ou ligne sans produit
+    total: float
+
+
 class SpendingOut(Schema):
     month: str
     total: float
@@ -123,6 +128,9 @@ class SpendingOut(Schema):
     budget: float | None
     months: list[MonthTotal]
     by_store: list[StoreTotal]
+    by_category: list[CategoryTotal] = []
+    savings: float = 0.0  # payé en moins qu'en moyenne dans vos autres magasins
+    savings_lines: int = 0  # lignes pour lesquelles une comparaison était possible
 
 
 class SpendingQuery(Schema):
@@ -449,6 +457,45 @@ def confirm_receipt(request, receipt_id: int):
 
 
 # ───────── Dépenses ─────────
+def _by_category(lines: list[m.ReceiptLine]) -> list[CategoryTotal]:
+    """Les rayons servent de catégories : celui du produit dans le magasin du ticket, sinon dans un autre magasin."""
+    from apps.stores.models import ProductAisle
+
+    product_ids = {x.product_id for x in lines if x.product_id}
+    here: dict[tuple[int, int], str] = {}
+    anywhere: dict[int, str] = {}
+    for link in ProductAisle.objects.select_related("aisle").filter(product_id__in=product_ids):
+        here[(link.product_id, link.store_id)] = link.aisle.name
+        anywhere.setdefault(link.product_id, link.aisle.name)
+    totals: dict[str | None, Decimal] = {}
+    for x in lines:
+        name = (here.get((x.product_id, x.receipt.store_id)) or anywhere.get(x.product_id)) if x.product_id else None
+        totals[name] = totals.get(name, Decimal(0)) + x.price
+    rows = sorted(totals.items(), key=lambda kv: (kv[0] is None, -kv[1]))
+    return [CategoryTotal(name=k, total=float(v)) for k, v in rows]
+
+
+def _savings(household, lines: list[m.ReceiptLine]) -> tuple[Decimal, int]:
+    """Pour chaque produit acheté : écart avec la moyenne des derniers prix relevés dans vos autres magasins (avant l'achat)."""
+    from apps.stores.api import household_store_ids
+
+    mine = household_store_ids(household)
+    saved, compared = Decimal(0), 0
+    for x in lines:
+        r = x.receipt
+        if not (x.product_id and r.store_id and x.price > 0 and x.quantity > 0):
+            continue
+        latest: dict[int, Decimal] = {}
+        readings = PriceReading.objects.filter(product_id=x.product_id, store_id__in=mine - {r.store_id}, observed_on__lte=r.purchased_on)
+        for reading in readings.order_by("observed_on", "id"):
+            latest[reading.store_id] = reading.price
+        if not latest:
+            continue
+        compared += 1
+        elsewhere = sum(latest.values()) / len(latest)
+        saved += max(Decimal(0), elsewhere - x.price / x.quantity) * x.quantity
+    return saved.quantize(Decimal("0.01")), compared
+
 def _shift(month: date, delta: int) -> date:
     index = month.year * 12 + month.month - 1 + delta
     return date(index // 12, index % 12 + 1, 1)
@@ -466,6 +513,8 @@ def spending(request, params: Query[SpendingQuery]):
     current = confirmed.filter(purchased_on__gte=month, purchased_on__lt=_shift(month, 1))
     stores = current.values("store_id", "store__name").annotate(t=Sum("amount")).order_by("-t")
     secondary = m.ReceiptLine.objects.filter(receipt__in=current, decision=m.Decision.SECONDARY).aggregate(t=Sum("price"))["t"]
+    lines = list(m.ReceiptLine.objects.select_related("receipt").filter(receipt__in=current))
+    saved, compared = _savings(request.household, lines)
     household = request.household
     previous = _shift(month, -1)
     return SpendingOut(
@@ -474,6 +523,7 @@ def spending(request, params: Query[SpendingQuery]):
         budget=float(household.monthly_budget) if household and household.monthly_budget is not None else None,
         months=[MonthTotal(month=k, total=float(by_month.get(k, 0))) for k in (_shift(month, i - 5).strftime("%Y-%m") for i in range(6))],
         by_store=[StoreTotal(store_id=s["store_id"], name=s["store__name"], total=float(s["t"])) for s in stores],
+        by_category=_by_category(lines), savings=float(saved), savings_lines=compared,
     )  # fmt: skip
 
 

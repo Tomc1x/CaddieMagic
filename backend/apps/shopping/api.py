@@ -175,7 +175,8 @@ def _detail(lst: ShoppingList) -> ListDetail:
         by_food = ProductAisle.objects.filter(store_id=lst.store_id, product__food_id__in=foods).select_related("aisle", "product")
         inherited = {link.product.food_id: (link.aisle.name, link.aisle.position) for link in by_food}
         prices = totals.latest_prices({i.product_id for i in items if i.product_id})
-        estimate = totals.estimate(items, lst.store_id, prices, _external(items, prices))
+        offers = totals.food_offers({i.food_id for i in items if i.food_id and not i.product_id})
+        estimate = totals.estimate(items, lst.store_id, prices, _external(items, prices), offers)
         here = {pid: p for (pid, sid), p in prices.items() if sid == lst.store_id}
     rows = (_item_out(i, aisles, here, inherited) for i in items)
     out = sorted(rows, key=lambda i: (i.aisle_position is None, i.aisle_position or 0, i.id))
@@ -368,12 +369,13 @@ def compare_stores(request, list_id: int, lat: float | None = None, lng: float |
         return []
     prices = totals.latest_prices({i.product_id for i in items if i.product_id})
     external = _external(items, prices)
+    offers = totals.food_offers({i.food_id for i in items if i.food_id and not i.product_id})
     rows = []
     for s in stores:
         dist = None
         if lat is not None and s.latitude is not None:
             dist = round(distance_km(lat, lng, float(s.latitude), float(s.longitude)), 2)
-        rows.append({**totals.estimate(items, s.id, prices, external), "store_id": s.id, "store_name": s.name, "distance_km": dist})
+        rows.append({**totals.estimate(items, s.id, prices, external, offers), "store_id": s.id, "store_name": s.name, "distance_km": dist})
     rows.sort(key=lambda r: (r["total"], r["store_name"]))
     top = max(r["total"] for r in rows)
     return [StoreRank(**r, savings_vs_most_expensive=round(top - r["total"], 2)) for r in rows]
