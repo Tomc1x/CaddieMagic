@@ -108,6 +108,10 @@ export const useTrackedProducts = (storeId: string | undefined) =>
 
 export const createStore = (d: StoreInput) => api<Store>("POST", "/stores", d);
 export const updateStore = (id: number | string, d: StoreInput) => api<Store>("PUT", `/stores/${id}`, d);
+/** Magasins connus des autres foyers, que ce foyer ne suit pas encore. */
+export const useStoreDirectory = (q: string, enabled: boolean) =>
+  useQuery({ queryKey: ["stores", "directory", q], queryFn: () => api<Store[]>("GET", "/stores/directory", undefined, { q }), enabled });
+export const followStore = (id: number) => api<Store>("POST", `/stores/${id}/follow`);
 export const deleteStore = (id: number | string) => api<void>("DELETE", `/stores/${id}`);
 export const createAisle = (storeId: number | string, name: string) => api<Aisle>("POST", `/stores/${storeId}/aisles`, { name });
 export const renameAisle = (id: number, name: string) => api<Aisle>("PUT", `/aisles/${id}`, { name });

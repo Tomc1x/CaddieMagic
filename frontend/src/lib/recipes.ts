@@ -2,7 +2,7 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import type { Unit } from "@/lib/format";
 
-export type RecipeSummary = { id: number; name: string; servings: number; minutes: number | null; kcal: number | null; image_url: string; source: string; have: number; total: number; missing_utensils: string[] };
+export type RecipeSummary = { id: number; name: string; servings: number; minutes: number | null; kcal: number | null; image_url: string; source: string; have: number; total: number; missing_utensils: string[]; mine?: boolean };
 export type Ingredient = { name: string; quantity: number | null; unit: string; product_id: number | null; have: boolean; missing_amount?: number | null; missing_unit?: Unit | null; uncertain?: boolean; staple?: boolean; substitutes?: string[] };
 export type MissingIngredient = {
   name: string; food: { id: number; name: string } | null; amount: number | null; unit: Unit | null; note: string; uncertain: boolean;

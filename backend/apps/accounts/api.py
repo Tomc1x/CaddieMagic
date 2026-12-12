@@ -199,7 +199,7 @@ def instance_status(request):
     from django.conf import settings
 
     return {
-        "initialized": Household.objects.exists(),
+        "initialized": User.objects.exists(),  # en multi-foyer, des comptes peuvent exister avant tout foyer
         "open_signup": settings.ALLOW_OPEN_SIGNUP or settings.MULTI_HOUSEHOLD,
         "multi_household": settings.MULTI_HOUSEHOLD,
         "can_create_household": services.can_create_household(),

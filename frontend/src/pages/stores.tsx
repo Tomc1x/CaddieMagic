@@ -2,10 +2,14 @@ import { useState, type FormEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import { ArrowDown, ArrowUp, Crosshair, MapPin, PencilSimple, Plus, SortAscending, Star, Trash } from "@phosphor-icons/react";
+import { ArrowDown, ArrowUp, Crosshair, MagnifyingGlass, MapPin, PencilSimple, Plus, SortAscending, Star, Trash } from "@phosphor-icons/react";
 import { Button, Card, Chip, EmptyState, Field, IconButton, LinkButton, Money, PageHeader, Row, SectionTitle, Sheet, Skeleton } from "@/components/ui";
 import { GoButton } from "@/components/GoButton";
-import { assignAisle, createAisle, createStore, deleteAisle, deleteStore, orderAisles, renameAisle, updateStore, useAisles, useStores, useTrackedProducts, type Store, type StoreInput } from "@/lib/catalog";
+import {
+  assignAisle, createAisle, createStore, deleteAisle, deleteStore, followStore, orderAisles, renameAisle, storesKey, updateStore, useAisles, useStoreDirectory, useStores,
+  useTrackedProducts, type Store, type StoreInput,
+} from "@/lib/catalog";
+import { useDebounced } from "@/lib/useDebounced";
 import { useUser } from "@/lib/auth";
 import { useErrorText } from "@/lib/errors";
 import { getPosition, type GeoFailure, type Position } from "@/lib/geo";
@@ -28,6 +32,7 @@ export function Stores() {
   const [position, setPosition] = useState<Position | null>(null);
   const [geoError, setGeoError] = useState("");
   const [open, setOpen] = useState(false);
+  const [finding, setFinding] = useState(false);
   const stores = useStores(position);
   const geoMessage = useGeoMessage();
 
@@ -42,7 +47,12 @@ export function Stores() {
 
   return (
     <div>
-      <PageHeader title={t("Stores")} actions={<Button onClick={() => setOpen(true)}><Plus size={18} aria-hidden />{t("Add a store")}</Button>} />
+      <PageHeader title={t("Stores")} actions={
+        <div className="flex flex-wrap gap-2">
+          <Button variant="secondary" onClick={() => setFinding(true)}><MagnifyingGlass size={18} aria-hidden />{t("Find a known store")}</Button>
+          <Button onClick={() => setOpen(true)}><Plus size={18} aria-hidden />{t("Add a store")}</Button>
+        </div>
+      } />
       {geoError && <p role="alert" className="mb-3 rounded-field bg-clay-soft p-3 text-sm font-semibold text-up">{geoError}</p>}
 
       {stores.isPending ? (
@@ -76,7 +86,54 @@ export function Stores() {
         </>
       )}
       <StoreSheet open={open} onClose={() => setOpen(false)} />
+      <DirectorySheet open={finding} onClose={() => setFinding(false)} />
     </div>
+  );
+}
+
+/* ───────── Magasins déjà connus (base commune à tous les foyers) ───────── */
+function DirectorySheet({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const { t } = useTranslation();
+  const qc = useQueryClient();
+  const msg = useErrorText();
+  const [q, setQ] = useState("");
+  const [error, setError] = useState("");
+  const query = useDebounced(q.trim());
+  const found = useStoreDirectory(query, open);
+
+  async function follow(s: Store) {
+    setError("");
+    try {
+      await followStore(s.id);
+      await qc.invalidateQueries({ queryKey: storesKey });
+      onClose();
+    } catch (e) {
+      setError(msg(e));
+    }
+  }
+
+  return (
+    <Sheet open={open} onClose={onClose} title={t("Find a known store")}>
+      <div className="grid gap-3">
+        <p className="text-sm text-ink-2">{t("Stores, aisles and prices are shared by every household: add one already known instead of creating it again.")}</p>
+        {error && <p role="alert" className="rounded-field bg-clay-soft p-3 text-sm font-semibold text-up">{error}</p>}
+        <Field label={t("Name or address")} value={q} onChange={(e) => setQ(e.target.value)} />
+        {found.isPending ? (
+          <div role="status" aria-label={t("Loading")} className="grid gap-2"><Skeleton className="h-12" /><Skeleton className="h-12" /></div>
+        ) : found.data && found.data.length === 0 ? (
+          <p className="text-ink-2">{t("No other store found. You can create it.")}</p>
+        ) : (
+          <ul className="grid gap-2">
+            {found.data?.map((s) => (
+              <li key={s.id} className="flex items-center gap-3 border-b border-dashed border-line py-2 last:border-0">
+                <div className="min-w-0 flex-1"><p className="truncate font-semibold">{s.name}</p>{s.address && <p className="truncate text-sm text-ink-2">{s.address}</p>}</div>
+                <Button variant="secondary" onClick={() => void follow(s)}><Plus size={18} aria-hidden />{t("Add")}</Button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </Sheet>
   );
 }
 

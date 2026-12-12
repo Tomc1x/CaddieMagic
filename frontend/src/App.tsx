@@ -12,6 +12,7 @@ const Login = page(() => import("@/pages/auth-forms"), "Login");
 const ForgotPassword = page(() => import("@/pages/password-reset"), "ForgotPassword");
 const ResetPassword = page(() => import("@/pages/password-reset"), "ResetPassword");
 const Onboarding = page(() => import("@/pages/onboarding"), "Onboarding");
+const Welcome = page(() => import("@/pages/welcome"), "Welcome");
 const Signup = page(() => import("@/pages/auth-forms"), "Signup");
 const Home = page(() => import("@/pages/home"), "Home");
 const More = page(() => import("@/pages/home"), "More");
@@ -80,6 +81,7 @@ export function App() {
             <Route element={<RequireAuth />}>
               <Route element={<Bare />}>
                 <Route path="/onboarding" element={<Onboarding />} />
+                <Route path="/welcome" element={<Welcome />} />
                 <Route path="/scan" element={<Scanner />} />
                 <Route path="/lists/:id/shop" element={<ShopMode />} />
               </Route>

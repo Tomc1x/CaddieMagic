@@ -699,4 +699,28 @@ export const fr: Record<string, string> = {
   "Ready-made dishes are only tolerated when made here.": "Les plats prêts ne sont tolérés que s'ils sont fabriqués ici.",
   "Guideline: {{kcal}} kcal per day": "Repère : {{kcal}} kcal par jour",
   "Cost unknown: scan or enter a few prices.": "Coût inconnu : scannez ou saisissez quelques prix.",
+
+  // Multi-foyer : créer ou rejoindre un foyer
+  "Welcome!": "Bienvenue !", "What do you want to do?": "Que voulez-vous faire ?",
+  "Create your household, or join the one of your family or flatmates.": "Créez votre foyer, ou rejoignez celui de votre famille ou de vos colocataires.",
+  "Create a household": "Créer un foyer", "Join a household": "Rejoindre un foyer", "You'll be its admin and can invite the others.": "Vous en serez l'admin et pourrez inviter les autres.",
+  "My household": "Mon foyer", "Number of people": "Nombre de personnes", "Household code": "Code du foyer", "Enter the household code": "Saisissez le code du foyer",
+  "Ask an admin of the household for its code (Settings › Household).": "Demandez son code à un admin du foyer (Réglages › Foyer).",
+  "Ask to join": "Demander à rejoindre", "Sending…": "Envoi…", "Request sent": "Demande envoyée",
+  "An admin of {{name}} needs to accept it.": "Un admin de {{name}} doit l'accepter.",
+  "This page opens your household as soon as your request is accepted.": "Cette page ouvre votre foyer dès que votre demande est acceptée.",
+  "Cancel the request": "Annuler la demande", "Next, create your household or join one with its code.": "Ensuite, créez votre foyer ou rejoignez-en un avec son code.",
+  "Requests to join": "Demandes pour rejoindre le foyer", "Refuse": "Refuser", "New code": "Nouveau code",
+  "Share this code: whoever enters it can ask to join. You accept or refuse each request.": "Partagez ce code : qui le saisit peut demander à rejoindre le foyer. Vous acceptez ou refusez chaque demande.",
+  "We emailed them this link. You can also share it — it's shown only once.": "Ce lien lui a été envoyé par e-mail. Vous pouvez aussi le transmettre — il n'est affiché qu'une fois.",
+  "Imported recipe, shared by every household: it can't be changed.": "Recette importée, commune à tous les foyers : elle ne peut pas être modifiée.",
+  "Find a known store": "Trouver un magasin connu", "Name or address": "Nom ou adresse",
+  "Stores, aisles and prices are shared by every household: add one already known instead of creating it again.": "Magasins, rayons et prix sont communs à tous les foyers : ajoutez un magasin déjà connu plutôt que de le recréer.",
+  "No other store found. You can create it.": "Aucun autre magasin trouvé. Vous pouvez le créer.",
+  // Messages du serveur
+  "You already belong to a household.": "Vous faites déjà partie d'un foyer.",
+  "This instance can't have another household.": "Cette instance ne peut pas avoir d'autre foyer.", "No household has this code.": "Aucun foyer n'a ce code.",
+  "Request not found.": "Demande introuvable.", "No pending request.": "Aucune demande en attente.",
+  "This person already belongs to a household.": "Cette personne fait déjà partie d'un foyer.",
+  "This recipe is shared by every household and can't be changed.": "Cette recette est commune à tous les foyers et ne peut pas être modifiée.",
 };

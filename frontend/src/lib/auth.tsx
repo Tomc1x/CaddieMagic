@@ -15,7 +15,13 @@ export type AuthUser = {
   household_id: number | null;
   household_onboarded: boolean | null;
 };
-export type InstanceStatus = { initialized: boolean; open_signup: boolean; password_reset_email: boolean };
+export type InstanceStatus = {
+  initialized: boolean;
+  open_signup: boolean;
+  multi_household?: boolean;
+  can_create_household?: boolean;
+  password_reset_email: boolean;
+};
 
 type State = "loading" | "error" | "uninitialized" | "anonymous" | "authenticated";
 type SignupInput = { name: string; email: string; password: string; language?: string; invite_token?: string };
@@ -147,6 +153,10 @@ export function RequireAuth() {
     const next = loc.pathname + loc.search;
     return <Navigate to={next === "/" ? "/login" : `/login?next=${encodeURIComponent(next)}`} replace />;
   }
+  // Sans foyer (mode multi-foyer) : d'abord en créer un ou en rejoindre un.
+  const noHousehold = a.user!.household_id === null;
+  if (noHousehold && loc.pathname !== "/welcome") return <Navigate to="/welcome" replace />;
+  if (!noHousehold && loc.pathname === "/welcome") return <Navigate to="/" replace />;
   // L'admin doit terminer la configuration du foyer avant d'utiliser l'application.
   if (a.user!.role === "admin" && a.user!.household_onboarded === false && loc.pathname !== "/onboarding") return <Navigate to="/onboarding" replace />;
   return <Outlet />;

@@ -193,10 +193,14 @@ export function RecipeDetail() {
           <ol className="grid gap-3">{r.steps.map((s, i) => <li key={i} className="flex gap-4"><span aria-hidden className="grid size-9 shrink-0 place-items-center rounded-galet bg-clay-soft font-heading text-lg font-semibold">{i + 1}</span><p className="min-w-0 pt-1">{s}</p></li>)}</ol>
         </>
       )}
-      <div className="mt-5 flex flex-wrap gap-2">
-        <LinkButton variant="ghost" to={`/recipes/${r.id}/edit`}><PencilSimple size={18} aria-hidden />{t("Edit")}</LinkButton>
-        <Button variant="ghost" onClick={() => setRemoving(true)}><Trash size={18} aria-hidden />{t("Delete")}</Button>
-      </div>
+      {r.mine !== false ? (
+        <div className="mt-5 flex flex-wrap gap-2">
+          <LinkButton variant="ghost" to={`/recipes/${r.id}/edit`}><PencilSimple size={18} aria-hidden />{t("Edit")}</LinkButton>
+          <Button variant="ghost" onClick={() => setRemoving(true)}><Trash size={18} aria-hidden />{t("Delete")}</Button>
+        </div>
+      ) : (
+        <p className="mt-5 text-sm text-ink-2">{t("Imported recipe, shared by every household: it can't be changed.")}</p>
+      )}
       <MissingSheet recipeId={r.id} people={portions} open={choosing} onClose={() => setChoosing(false)} onDone={(c) => { setChoices(c); setChoosing(false); setListing(true); }} />
       <ChooseListSheet open={listing} onClose={() => setListing(false)} onChoose={(l) => toList(l.id)} />
       <Sheet open={removing} onClose={() => setRemoving(false)} title={t("Delete {{name}}?", { name: r.name })}>

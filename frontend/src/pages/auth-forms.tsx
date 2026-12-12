@@ -102,7 +102,8 @@ export function Signup() {
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
 
-  const bootstrap = state === "uninitialized";
+  const multi = !!status?.multi_household;
+  const bootstrap = state === "uninitialized" && !multi; // en multi-foyer, le foyer se crée après l'inscription
   const invited = !!token;
   const mailValue = invited ? (invitation.data?.email ?? "") : email;
 
@@ -147,7 +148,11 @@ export function Signup() {
   }
 
   const title = invited ? t("Join {{name}}", { name: invitation.data!.household_name }) : bootstrap ? t("Set up your household") : t("Create your account");
-  const subtitle = bootstrap ? t("You'll be the admin. You can invite the others right after.") : t("Set up your account in a minute.");
+  const subtitle = bootstrap
+    ? t("You'll be the admin. You can invite the others right after.")
+    : multi && !invited
+      ? t("Next, create your household or join one with its code.")
+      : t("Set up your account in a minute.");
   const cta = invited ? t("Join") : bootstrap ? t("Create household") : t("Create account");
 
   return (
