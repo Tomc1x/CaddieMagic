@@ -165,6 +165,11 @@ MEDIA_ROOT = Path(env("MEDIA_ROOT", str(BASE_DIR / "media")))
 MEDIA_URL = "/media/"
 MEDIA_MAX_BYTES = int(env("MEDIA_MAX_BYTES", str(8 * 1024 * 1024)) or 8 * 1024 * 1024)
 
+# Magasins proposés autour de l'utilisateur : ceux de la base commune et ceux d'OpenStreetMap (Overpass).
+OVERPASS_URL = env("OVERPASS_URL", "https://overpass-api.de/api/interpreter") or ""
+NOMINATIM_URL = env("NOMINATIM_URL", "https://nominatim.openstreetmap.org/search") or ""
+STORES_NEARBY_RADIUS_KM = float(env("STORES_NEARBY_RADIUS_KM", "10") or 10)
+
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 # ── Sécurité ──

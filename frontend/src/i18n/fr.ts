@@ -724,7 +724,10 @@ export const fr: Record<string, string> = {
   "This recipe is shared by every household and can't be changed.": "Cette recette est commune à tous les foyers et ne peut pas être modifiée.",
   // Premier lancement : ustensiles et premier magasin
   "Recipes that need something you don't have won't be suggested. You can change this later in Settings.": "Les recettes qui demandent ce que vous n'avez pas ne seront pas proposées. Vous pourrez changer cela plus tard dans les Réglages.",
-  "Find stores near me": "Trouver les magasins près de moi", "Add this store": "Ajouter ce magasin", "Your stores": "Vos magasins",
+  "Find stores near me": "Trouver les magasins près de moi", "Looking for stores nearby": "Recherche des magasins proches", "We couldn't look for stores nearby": "Impossible de chercher les magasins proches",
+  "No store found nearby. You can create it.": "Aucun magasin trouvé à proximité. Vous pouvez le créer.", "Stores nearby": "Magasins proches",
+  "Show {{count}} more": "Voir {{count}} de plus", "Nearby stores come from OpenStreetMap.": "Les magasins proches viennent d'OpenStreetMap.",
+  "Add this store": "Ajouter ce magasin", "Your stores": "Vos magasins",
   "Your stores let you compare prices and sort lists by aisle.": "Vos magasins permettent de comparer les prix et de trier les listes par rayon.",
   "Your position will be saved with the store.": "Votre position sera enregistrée avec le magasin.",
   // Recettes : relier un ingrédient

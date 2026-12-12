@@ -91,6 +91,11 @@ export const usePriceHistory = (id: string | undefined, storeId?: number) =>
 
 export type StoreInput = {
   name: string; address: string; latitude: number | null; longitude: number | null; opening_hours?: string; favorite: boolean; default_aisles?: boolean;
+  osm_id?: string;
+};
+/** Un magasin proche : déjà connu (`id`), ou trouvé sur OpenStreetMap (`id` vide : il est créé à l'ajout). */
+export type NearbyStore = {
+  id: number | null; osm_id: string; name: string; address: string; latitude: number; longitude: number; opening_hours: string; distance_km: number;
 };
 export type Aisle = { id: number; name: string; position: number; product_count: number };
 export type TrackedProduct = { product_id: number; name: string; brand: string; quantity: number; unit: Unit; price: number | null; observed_on: string | null; aisle_id: number | null };
@@ -116,6 +121,19 @@ export const useStoreDirectory = (q: string, enabled: boolean, position?: { lati
     enabled,
   });
 export const followStore = (id: number) => api<Store>("POST", `/stores/${id}/follow`);
+/** Magasins d'alimentation autour de `position` que le foyer ne suit pas encore (base commune + OpenStreetMap). */
+export const useNearbyStores = (position: { latitude: number; longitude: number } | null) =>
+  useQuery({
+    queryKey: ["stores", "nearby", position?.latitude ?? null, position?.longitude ?? null],
+    queryFn: () => api<NearbyStore[]>("GET", "/stores/nearby", undefined, { lat: String(position!.latitude), lng: String(position!.longitude) }),
+    enabled: !!position,
+    staleTime: 10 * 60_000,
+  });
+/** Ajoute un magasin proche à « mes magasins » : suit celui déjà connu, ou le crée d'après OpenStreetMap. */
+export const addNearbyStore = (s: NearbyStore, favorite = false) =>
+  s.id !== null
+    ? followStore(s.id)
+    : createStore({ name: s.name, address: s.address, latitude: s.latitude, longitude: s.longitude, opening_hours: s.opening_hours, osm_id: s.osm_id, favorite, default_aisles: true });
 export const deleteStore = (id: number | string) => api<void>("DELETE", `/stores/${id}`);
 export const createAisle = (storeId: number | string, name: string) => api<Aisle>("POST", `/stores/${storeId}/aisles`, { name });
 export const renameAisle = (id: number, name: string) => api<Aisle>("PUT", `/aisles/${id}`, { name });

@@ -271,3 +271,25 @@ describe("Éditeur de rayons", () => {
     await waitFor(() => expect(s.called("DELETE /api/aisles/11")).toHaveLength(1));
   });
 });
+
+describe("Trouver un magasin", () => {
+  it("propose les magasins autour de soi et ajoute celui d'OpenStreetMap", async () => {
+    geolocation("ok", { latitude: 16.2411, longitude: -61.5331 });
+    const s = signedInServer({
+      "GET /api/stores": { body: [store()] },
+      "GET /api/stores/directory": { body: [] },
+      "GET /api/stores/nearby": {
+        body: [{ id: null, osm_id: "node/1", name: "Leader Price", address: "Les Abymes", latitude: 16.27, longitude: -61.5, opening_hours: "", distance_km: 4.8 }],
+      },
+      "POST /api/stores": ({ body }) => ({ status: 201, body: { id: 9, ...body } }),
+    });
+    renderApp("/stores");
+    await userEvent.click(await screen.findByRole("button", { name: "Find a known store" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Find stores near me" }));
+    const list = await screen.findByRole("list", { name: "Stores nearby" });
+    expect(within(list).getByText("4.8 km")).toBeInTheDocument();
+    await userEvent.click(within(list).getByRole("button", { name: "Add Leader Price" }));
+    await waitFor(() => expect(s.called("POST /api/stores")[0].body).toMatchObject({ name: "Leader Price", osm_id: "node/1", favorite: false }));
+    expect(await within(list).findByText("Added")).toBeInTheDocument();
+  });
+});

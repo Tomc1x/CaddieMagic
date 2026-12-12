@@ -131,13 +131,18 @@ describe("Onboarding du foyer", () => {
     await waitFor(() => expect(s.called("PUT /api/utensils/2")[0].body).toEqual({ owned: true }));
   });
 
-  it("propose les magasins connus les plus proches, puis en crée un", async () => {
+  it("propose les magasins proches (connus ou OpenStreetMap), puis en crée un à la main", async () => {
     Object.defineProperty(navigator, "geolocation", {
       value: { getCurrentPosition: (ok: (p: unknown) => void) => ok({ coords: { latitude: 16.2411, longitude: -61.5331 } }) },
       configurable: true,
     });
     const s = base({
-      "GET /api/stores/directory": { body: [{ id: 7, name: "Carrefour Destreland", address: "Baie-Mahault", latitude: 16.25, longitude: -61.58, opening_hours: "", favorite: false, distance_km: 1.8 }] },
+      "GET /api/stores/nearby": {
+        body: [
+          { id: null, osm_id: "way/65834243", name: "Super U", address: "Rue Jean Jaurès, 97110 Pointe-à-Pitre", latitude: 16.24, longitude: -61.53, opening_hours: "Mo-Sa 08:00-20:00", distance_km: 0.4 },
+          { id: 7, osm_id: "", name: "Carrefour Destreland", address: "Baie-Mahault", latitude: 16.25, longitude: -61.58, opening_hours: "", distance_km: 5.1 },
+        ],
+      },
       "POST /api/stores/7/follow": { status: 201, body: {} },
       "POST /api/stores": ({ body }) => ({ status: 201, body: { id: 8, ...body } }),
     });
@@ -146,13 +151,31 @@ describe("Onboarding du foyer", () => {
     await userEvent.click(screen.getByRole("button", { name: "Continue" }));
     await userEvent.click(await screen.findByRole("button", { name: "Continue" }));
     await userEvent.click(await screen.findByRole("button", { name: "Find stores near me" }));
-    const near = (await screen.findByText("Carrefour Destreland")).closest("li")!;
-    expect(s.called("GET /api/stores/directory")[0].path).toContain("lat=16.2411");
-    await userEvent.click(within(near).getByRole("button", { name: "Add" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Add Carrefour Destreland" }));
     await waitFor(() => expect(s.called("POST /api/stores/7/follow")).toHaveLength(1));
+    expect(s.called("GET /api/stores/nearby")[0].path).toContain("lat=16.2411");
+    await userEvent.click(screen.getByRole("button", { name: "Add Super U" }));
+    await waitFor(() =>
+      expect(s.called("POST /api/stores")[0].body).toMatchObject({ name: "Super U", osm_id: "way/65834243", latitude: 16.24, opening_hours: "Mo-Sa 08:00-20:00", default_aisles: true }),
+    );
+    expect(await screen.findAllByText("Added")).toHaveLength(2);
     await userEvent.type(screen.getByLabelText("Store name"), "Marché de Pointe-à-Pitre");
     await userEvent.click(screen.getByRole("button", { name: "Add this store" }));
-    await waitFor(() => expect(s.called("POST /api/stores")[0].body).toMatchObject({ name: "Marché de Pointe-à-Pitre", latitude: 16.2411, longitude: -61.5331, favorite: true }));
+    await waitFor(() => expect(s.called("POST /api/stores")[1].body).toMatchObject({ name: "Marché de Pointe-à-Pitre", latitude: 16.2411, longitude: -61.5331, favorite: true }));
+  });
+
+  it("dit quand aucun magasin n'est trouvé à proximité", async () => {
+    Object.defineProperty(navigator, "geolocation", {
+      value: { getCurrentPosition: (ok: (p: unknown) => void) => ok({ coords: { latitude: 16.2411, longitude: -61.5331 } }) },
+      configurable: true,
+    });
+    base({ "GET /api/stores/nearby": { body: [] } });
+    renderApp("/onboarding");
+    await screen.findByLabelText("Household name");
+    await userEvent.click(screen.getByRole("button", { name: "Continue" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Continue" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Find stores near me" }));
+    expect(await screen.findByText("No store found nearby. You can create it.")).toBeInTheDocument();
   });
 
   it("renvoie vers l'accueil si le foyer est déjà configuré", async () => {

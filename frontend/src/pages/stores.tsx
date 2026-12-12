@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { ArrowDown, ArrowUp, Crosshair, MagnifyingGlass, MapPin, PencilSimple, Plus, SortAscending, Star, Trash } from "@phosphor-icons/react";
 import { Button, Card, Chip, EmptyState, Field, IconButton, LinkButton, Money, PageHeader, Row, SectionTitle, Sheet, Skeleton } from "@/components/ui";
 import { GoButton } from "@/components/GoButton";
+import { NearbyStores } from "@/components/NearbyStores";
 import {
   assignAisle, createAisle, createStore, deleteAisle, deleteStore, followStore, orderAisles, renameAisle, storesKey, updateStore, useAisles, useStoreDirectory, useStores,
   useTrackedProducts, type Store, type StoreInput,
@@ -100,6 +101,18 @@ function DirectorySheet({ open, onClose }: { open: boolean; onClose: () => void 
   const [error, setError] = useState("");
   const query = useDebounced(q.trim());
   const found = useStoreDirectory(query, open);
+  const geoMessage = useGeoMessage();
+  const [position, setPosition] = useState<Position | null>(null);
+  const [geoNote, setGeoNote] = useState("");
+
+  async function locate() {
+    setGeoNote("");
+    try {
+      setPosition(await getPosition());
+    } catch (f) {
+      setGeoNote(geoMessage(f as GeoFailure, true));
+    }
+  }
 
   async function follow(s: Store) {
     setError("");
@@ -117,6 +130,8 @@ function DirectorySheet({ open, onClose }: { open: boolean; onClose: () => void 
       <div className="grid gap-3">
         <p className="text-sm text-ink-2">{t("Stores, aisles and prices are shared by every household: add one already known instead of creating it again.")}</p>
         {error && <p role="alert" className="rounded-field bg-clay-soft p-3 text-sm font-semibold text-up">{error}</p>}
+        {position ? <NearbyStores position={position} /> : <Button variant="secondary" onClick={() => void locate()}><Crosshair size={20} aria-hidden />{t("Find stores near me")}</Button>}
+        {geoNote && <p role="status" className="text-sm text-ink-2">{geoNote}</p>}
         <Field label={t("Name or address")} value={q} onChange={(e) => setQ(e.target.value)} />
         {found.isPending ? (
           <div role="status" aria-label={t("Loading")} className="grid gap-2"><Skeleton className="h-12" /><Skeleton className="h-12" /></div>

@@ -1,3 +1,6 @@
+from math import cos, radians
+
+from django.conf import settings
 from django.db import IntegrityError
 from django.db.models import Count, Max, Q
 from ninja import Field, Router, Schema, Status
@@ -6,6 +9,7 @@ from ninja.errors import HttpError
 from apps.core.auth import require_admin
 
 from . import aisles as aisle_rules
+from . import osm
 from .geo import distance_km
 from .models import Aisle, HouseholdStore, ProductAisle, Store
 
@@ -20,6 +24,7 @@ class StoreIn(Schema):
     opening_hours: str = Field("", max_length=120)
     favorite: bool = False
     default_aisles: bool = True  # crée les rayons habituels (modifiables) à la création du magasin
+    osm_id: str = Field("", max_length=32, pattern=r"^((node|way|relation)/\d+)?$")  # repris d'OpenStreetMap
 
 
 class StoreOut(Schema):
@@ -31,6 +36,20 @@ class StoreOut(Schema):
     opening_hours: str
     favorite: bool
     distance_km: float | None = None
+    osm_id: str = ""
+
+
+class NearbyOut(Schema):
+    """Un magasin proche : déjà connu (`id`) ou trouvé sur OpenStreetMap (`id` vide, créé à l'ajout)."""
+
+    id: int | None
+    osm_id: str
+    name: str
+    address: str
+    latitude: float
+    longitude: float
+    opening_hours: str
+    distance_km: float
 
 
 def _clean(data: StoreIn) -> dict:
@@ -79,6 +98,7 @@ def _out(s: Store, distance: float | None = None, favorite: bool = False) -> Sto
         opening_hours=s.opening_hours,
         favorite=favorite,
         distance_km=distance,
+        osm_id=s.osm_id,
     )
 
 
@@ -115,12 +135,72 @@ def directory(request, q: str = "", lat: float | None = None, lng: float | None 
     rows = Store.objects.exclude(id__in=household_store_ids(request.household))
     if q.strip():
         rows = rows.filter(Q(name__icontains=q.strip()) | Q(address__icontains=q.strip()))
-    return _ranked(rows[:50], set(), lat, lng)
+    if lat is None:
+        return _ranked(rows[:50], set(), lat, lng)
+    return _ranked(_within(rows, lat, lng), set(), lat, lng)[:50]
+
+
+def _within(rows, lat: float, lng: float) -> list[Store]:
+    """Les magasins situés dans le rayon de recherche (ceux sans coordonnées sont écartés)."""
+    radius = settings.STORES_NEARBY_RADIUS_KM
+    # pré-filtre grossier sur un carré (1° de latitude ≈ 111 km), puis distance exacte
+    box = radius / 111 + 0.01
+    lng_box = box / max(0.05, abs(cos(radians(lat))))
+    rows = rows.filter(latitude__range=(lat - box, lat + box), longitude__range=(lng - lng_box, lng + lng_box))
+    return [s for s in rows if distance_km(lat, lng, float(s.latitude), float(s.longitude)) <= radius]
+
+
+SAME_PLACE_KM = 0.15  # un magasin saisi à la main et un lieu OSM du même nom à moins de 150 m : le même magasin
+
+
+def _same_place(s: Store, p: osm.Place) -> bool:
+    close = distance_km(p.latitude, p.longitude, float(s.latitude), float(s.longitude)) <= SAME_PLACE_KM
+    return close and s.name.casefold() == p.name.casefold()
+
+
+@router.get("/stores/nearby", response=list[NearbyOut])
+def nearby(request, lat: float, lng: float):
+    """Les magasins d'alimentation autour de l'utilisateur que le foyer ne suit pas encore : ceux de la base commune,
+    complétés par OpenStreetMap. Du plus proche au plus loin."""
+    _check_position(lat, lng)
+    mine = household_store_ids(request.household)
+    near = _within(Store.objects.all(), lat, lng)
+    out = [
+        NearbyOut(
+            id=s.id,
+            osm_id=s.osm_id,
+            name=s.name,
+            address=s.address,
+            latitude=float(s.latitude),
+            longitude=float(s.longitude),
+            opening_hours=s.opening_hours,
+            distance_km=round(distance_km(lat, lng, float(s.latitude), float(s.longitude)), 2),
+        )
+        for s in near
+        if s.id not in mine
+    ]
+    places = osm.places_near(lat, lng, settings.STORES_NEARBY_RADIUS_KM)
+    known = set(Store.objects.filter(osm_id__in=[p.osm_id for p in places]).values_list("osm_id", flat=True))
+    for p in places:
+        if p.osm_id in known:
+            continue  # déjà dans la base : proposé ci-dessus, ou déjà suivi
+        if any(_same_place(s, p) for s in near):
+            continue
+        d = round(distance_km(lat, lng, p.latitude, p.longitude), 2)
+        if d <= settings.STORES_NEARBY_RADIUS_KM:
+            out.append(NearbyOut(id=None, distance_km=d, **p.__dict__))
+    out.sort(key=lambda s: (s.distance_km, s.name))
+    return out[:30]
 
 
 @router.post("/stores", response={201: StoreOut})
 def create_store(request, data: StoreIn):
-    store = Store.objects.create(**_clean(data))
+    """Crée un magasin. Repris d'OpenStreetMap et déjà connu d'un autre foyer : on suit simplement celui-là."""
+    existing = Store.objects.filter(osm_id=data.osm_id).first() if data.osm_id else None
+    if existing:
+        link = _follow(request.household, existing, data.favorite)
+        return Status(201, _out(existing, favorite=link.favorite))
+    store = Store.objects.create(**_clean(data), osm_id=data.osm_id)
     if data.default_aisles:
         aisle_rules.seed_default_aisles(store, request.user.language)
     _follow(request.household, store, data.favorite)

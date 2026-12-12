@@ -9,7 +9,8 @@ import { Logo } from "@/layout/Shell";
 import { useErrorText } from "@/lib/errors";
 import { useAuth } from "@/lib/auth";
 import { completeOnboarding, createInvitation, householdKey, inviteLink, saveHousehold, useHousehold, type InvitationCreated } from "@/lib/household";
-import { createStore, followStore, storesKey, useStoreDirectory, useStores, type Store } from "@/lib/catalog";
+import { createStore, storesKey, useStores } from "@/lib/catalog";
+import { NearbyStores } from "@/components/NearbyStores";
 import { getPosition, type GeoFailure, type Position } from "@/lib/geo";
 import { setUtensil, useUtensils, utensilsKey } from "@/lib/recipes";
 
@@ -210,7 +211,6 @@ function StoreStep({ onBack, onNext }: { onBack: () => void; onNext: () => void 
   const mine = useStores();
   const [position, setPosition] = useState<Position | null>(null);
   const [geoNote, setGeoNote] = useState("");
-  const nearby = useStoreDirectory("", !!position, position);
   const [name, setName] = useState("");
   const [address, setAddress] = useState("");
   const [nameError, setNameError] = useState("");
@@ -241,7 +241,6 @@ function StoreStep({ onBack, onNext }: { onBack: () => void; onNext: () => void 
     }
   }
 
-  const follow = (s: Store) => void run(() => followStore(s.id));
   const create = (e: FormEvent) => {
     e.preventDefault();
     if (!name.trim()) return setNameError(t("A name is required"));
@@ -254,7 +253,6 @@ function StoreStep({ onBack, onNext }: { onBack: () => void; onNext: () => void 
   };
 
   const added = mine.data ?? [];
-  const suggestions = (nearby.data ?? []).slice(0, 5);
 
   return (
     <div className="grid gap-4">
@@ -268,20 +266,7 @@ function StoreStep({ onBack, onNext }: { onBack: () => void; onNext: () => void 
       )}
       <Button variant="secondary" onClick={() => void locate()}><Crosshair size={20} aria-hidden />{t("Find stores near me")}</Button>
       {geoNote && <p role="status" className="text-sm text-ink-2">{geoNote}</p>}
-      {position && nearby.isPending && <div role="status" aria-label={t("Loading")}><Skeleton className="h-12" /></div>}
-      {position && suggestions.length > 0 && (
-        <Card className="py-1">
-          <ul>
-            {suggestions.map((s) => (
-              <li key={s.id} className="flex items-center gap-3 border-b border-dashed border-line py-2 last:border-0">
-                <div className="min-w-0 flex-1"><p className="truncate font-semibold">{s.name}</p>{s.address && <p className="truncate text-sm text-ink-2">{s.address}</p>}</div>
-                {s.distance_km !== null && <Chip><MapPin size={14} aria-hidden />{s.distance_km} km</Chip>}
-                <Button variant="secondary" disabled={pending} onClick={() => follow(s)}><Plus size={18} aria-hidden />{t("Add")}</Button>
-              </li>
-            ))}
-          </ul>
-        </Card>
-      )}
+      {position && <NearbyStores position={position} limit={6} />}
       <form className="grid gap-3" onSubmit={create} noValidate>
         <Field label={t("Store name")} value={name} onChange={(e) => setName(e.target.value)} error={nameError} />
         <Field label={t("Address")} value={address} onChange={(e) => setAddress(e.target.value)} hint={position ? t("Your position will be saved with the store.") : undefined} />

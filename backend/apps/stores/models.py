@@ -10,10 +10,12 @@ class Store(models.Model):
     latitude = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True)
     longitude = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True)
     opening_hours = models.CharField(max_length=120, blank=True)
+    osm_id = models.CharField(max_length=32, blank=True, default="")  # « node/123 » : magasin repris d'OpenStreetMap
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
         ordering = ["name"]
+        constraints = [models.UniqueConstraint(fields=["osm_id"], condition=~models.Q(osm_id=""), name="one_store_per_osm_place")]
 
     def __str__(self) -> str:
         return self.name
