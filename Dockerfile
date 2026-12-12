@@ -15,6 +15,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     PIP_NO_CACHE_DIR=1 \
     FRONTEND_DIST=/app/frontend/dist \
+    MEDIA_ROOT=/app/backend/media \
     OCR_PROVIDER=tesseract \
     TESSERACT_LANG=fra+eng
 # Tesseract (lecture des tickets) avec le français et l'anglais.
@@ -29,6 +30,7 @@ COPY --from=frontend /app/frontend/dist /app/frontend/dist
 COPY docker/entrypoint.sh /entrypoint.sh
 RUN chmod +x /entrypoint.sh \
     && DJANGO_SECRET_KEY=build-only DJANGO_ALLOWED_HOSTS=localhost python manage.py collectstatic --noinput \
+    && mkdir -p /app/backend/media \
     && useradd --create-home --uid 1000 caddie && chown -R caddie /app
 USER caddie
 EXPOSE 8000

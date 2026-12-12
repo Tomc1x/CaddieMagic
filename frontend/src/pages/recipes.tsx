@@ -4,6 +4,8 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { CalendarPlus, Check, Clock, CookingPot, DownloadSimple, Fire, LinkSimple, PencilSimple, Plus, Trash, Users, WarningCircle, X } from "@phosphor-icons/react";
 import { IngredientLinkSheet, type LinkedProduct } from "@/components/IngredientLink";
+import { PhotoField } from "@/components/PhotoField";
+import { removePhoto, uploadPhoto } from "@/lib/photo";
 import type { FoodRef } from "@/lib/foods";
 import { ChooseListSheet } from "@/components/ChooseList";
 import { MissingSheet, type Choices } from "@/components/MissingSheet";
@@ -248,6 +250,8 @@ function RecipeEditor({ recipe }: { recipe?: Recipe }) {
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
   const [linking, setLinking] = useState<number | null>(null);
+  const [photo, setPhoto] = useState<File | null>(null);
+  const [photoRemoved, setPhotoRemoved] = useState(false);
   const setRow = (i: number, patch: Partial<IngredientRow>) => setIngredients(ingredients.map((r, j) => (j === i ? { ...r, ...patch } : r)));
 
   async function submit(e: FormEvent) {
@@ -271,7 +275,9 @@ function RecipeEditor({ recipe }: { recipe?: Recipe }) {
     setError("");
     setPending(true);
     try {
-      const saved = recipe ? await updateRecipe(recipe.id, input) : await createRecipe(input);
+      let saved = recipe ? await updateRecipe(recipe.id, input) : await createRecipe(input);
+      if (photo) saved = await uploadPhoto<Recipe>(`/recipes/${saved.id}/photo`, photo);
+      else if (photoRemoved && saved.image_url) saved = await removePhoto<Recipe>(`/recipes/${saved.id}/photo`);
       await qc.invalidateQueries({ queryKey: recipesKey });
       toast(t("Recipe saved"));
       nav(`/recipes/${saved.id}`, { replace: true });
@@ -286,6 +292,8 @@ function RecipeEditor({ recipe }: { recipe?: Recipe }) {
       <PageHeader back title={recipe ? t("Edit the recipe") : t("New recipe")} />
       <form className="grid gap-4" onSubmit={submit} noValidate>
         {error && <Alert text={error} />}
+        <PhotoField current={recipe?.image_url ?? ""} picked={photo} removed={photoRemoved} emoji="🍳"
+          onPick={(f) => { setPhoto(f); setPhotoRemoved(false); }} onRemove={() => { setPhoto(null); setPhotoRemoved(true); }} />
         <Field label={t("Recipe name")} maxLength={200} value={name} onChange={(e) => setName(e.target.value)} error={errors.name} />
         <div className="grid grid-cols-2 items-start gap-3">
           <Field label={t("Servings")} inputMode="numeric" value={servings} onChange={(e) => setServings(e.target.value)} error={errors.servings} />

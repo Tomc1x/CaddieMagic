@@ -742,4 +742,8 @@ export const fr: Record<string, string> = {
   "Other": "Autres",
   "By choosing your stores, you saved {{amount}} this month compared with your other stores.": "En choisissant vos magasins, vous avez économisé {{amount}} ce mois-ci par rapport à vos autres magasins.",
   "This month, you didn't pay less than in your other stores.": "Ce mois-ci, vous n'avez pas payé moins cher que dans vos autres magasins.",
+  "Change the photo": "Changer la photo",
+  "Remove the photo": "Retirer la photo",
+  "Upload a photo (JPEG, PNG or WebP).": "Envoyez une photo (JPEG, PNG ou WebP).",
+  "Photo ready to send": "Photo prête à être envoyée",
 };

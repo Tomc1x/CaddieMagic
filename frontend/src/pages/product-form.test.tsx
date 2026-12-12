@@ -118,6 +118,33 @@ describe("Correction d'un produit", () => {
     expect(await screen.findByRole("heading", { name: "Semi-skimmed milk" })).toBeInTheDocument();
   });
 
+  it("garde la photo existante en corrigeant la fiche", async () => {
+    const s = signedInServer({
+      "GET /api/products/1": { body: product({ image_url: "https://images.openfoodfacts.org/milk.jpg" }) },
+      "PUT /api/products/1": ({ body }) => ({ body: product(body) }),
+    });
+    renderApp("/products/1/edit");
+    await screen.findByRole("heading", { name: "Correct product" });
+    await submit();
+    await waitFor(() => expect(s.called("PUT /api/products/1")[0].body.image_url).toBe("https://images.openfoodfacts.org/milk.jpg"));
+  });
+
+  it("envoie la photo choisie après l'enregistrement", async () => {
+    const s = signedInServer({
+      "GET /api/products/1": { body: product() },
+      "PUT /api/products/1": ({ body }) => ({ body: product(body) }),
+      "POST /api/products/1/photo": { body: product({ image_url: "/media/products/abc.jpg" }) },
+    });
+    renderApp("/products/1/edit");
+    await screen.findByRole("heading", { name: "Correct product" });
+    const file = new File([new Uint8Array([0xff, 0xd8, 0xff, 0xe0])], "milk.jpg", { type: "image/jpeg" });
+    await userEvent.upload(screen.getByLabelText("Add a photo"), file);
+    await submit();
+    await waitFor(() => expect(s.called("POST /api/products/1/photo")).toHaveLength(1));
+    expect(s.called("POST /api/products/1/photo")[0].body).toBeInstanceOf(FormData);
+    expect((s.called("POST /api/products/1/photo")[0].body as FormData).get("image")).toBeTruthy();
+  });
+
   it("indique si le produit à corriger n'existe pas", async () => {
     signedInServer({ "GET /api/products/9": { status: 404, body: { detail: "Product not found." } } });
     renderApp("/products/9/edit");

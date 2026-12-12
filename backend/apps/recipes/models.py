@@ -26,7 +26,7 @@ class Recipe(models.Model):
     minutes = models.PositiveSmallIntegerField(null=True, blank=True)
     kcal = models.PositiveIntegerField(null=True, blank=True)
     steps = models.JSONField(default=list, blank=True)
-    image_url = models.URLField(max_length=500, blank=True)
+    image_url = models.CharField(max_length=500, blank=True)  # adresse externe ou photo envoyée (/media/…)
     source = models.CharField(max_length=40, default="manual")
     external_id = models.CharField(max_length=60, blank=True)
     category = models.CharField(max_length=40, blank=True)

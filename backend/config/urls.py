@@ -4,6 +4,8 @@ from django.http import FileResponse, Http404
 from django.urls import path, re_path
 from django.views.decorators.cache import never_cache
 
+from apps.core import media
+
 from .api import api
 
 
@@ -19,5 +21,6 @@ def spa(request, path: str = ""):
 urlpatterns = [
     path("admin/", admin.site.urls),
     path("api/", api.urls),
-    re_path(r"^(?!api/|admin/|static/).*$", spa),
+    path("media/<path:path>", media.serve),
+    re_path(r"^(?!api/|admin/|static/|media/).*$", spa),
 ]

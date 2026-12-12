@@ -7,11 +7,14 @@ import { ApiError } from "@/lib/api";
 import { createProduct, productKey, updateProduct, useProduct, type Product, type ProductInput } from "@/lib/catalog";
 import { useErrorText } from "@/lib/errors";
 import { receiptKey, updateLine } from "@/lib/receipts";
+import { removePhoto, uploadPhoto } from "@/lib/photo";
+import { PhotoField } from "@/components/PhotoField";
 import type { Unit } from "@/lib/format";
 
 type Values = {
   barcode: string; name: string; brand: string; quantity: string; unit: Unit;
   kcal: string; fat: string; sugars: string; protein: string; salt: string; nutri_score: Product["nutri_score"]; allergens: string;
+  image_url: string;
 };
 type Errors = Partial<Record<keyof Values, string>>;
 const NUTRITION = ["kcal", "fat", "sugars", "protein", "salt"] as const;
@@ -20,6 +23,7 @@ const s = (n: number | null | undefined) => (n === null || n === undefined ? "" 
 const fromProduct = (p: Product): Values => ({
   barcode: p.barcode ?? "", name: p.name, brand: p.brand, quantity: s(p.quantity), unit: p.unit,
   kcal: s(p.kcal), fat: s(p.fat), sugars: s(p.sugars), protein: s(p.protein), salt: s(p.salt), nutri_score: p.nutri_score, allergens: p.allergens.join(", "),
+  image_url: p.image_url ?? "",
 });
 
 /** Nombre saisi (virgule ou point) : `null` si vide, `NaN` si illisible. */
@@ -42,7 +46,7 @@ export function ProductForm() {
   }
   const initial: Values = id && existing.data
     ? fromProduct(existing.data)
-    : { barcode: params.get("barcode") ?? "", name: params.get("name") ?? "", brand: "", quantity: "1", unit: "pc", kcal: "", fat: "", sugars: "", protein: "", salt: "", nutri_score: "", allergens: "" };
+    : { barcode: params.get("barcode") ?? "", name: params.get("name") ?? "", brand: "", quantity: "1", unit: "pc", kcal: "", fat: "", sugars: "", protein: "", salt: "", nutri_score: "", allergens: "", image_url: "" };
   return <Form key={id ?? "new"} id={id} initial={initial} />;
 }
 
@@ -56,6 +60,8 @@ function Form({ id, initial }: { id?: string; initial: Values }) {
   const [errors, setErrors] = useState<Errors>({});
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
+  const [photo, setPhoto] = useState<File | null>(null);
+  const [photoRemoved, setPhotoRemoved] = useState(false);
   const set = <K extends keyof Values>(k: K, val: Values[K]) => setV((x) => ({ ...x, [k]: val }));
 
   function validate(): { input?: ProductInput; errors: Errors } {
@@ -76,7 +82,7 @@ function Form({ id, initial }: { id?: string; initial: Values }) {
       input: {
         name: v.name.trim(), brand: v.brand.trim(), quantity: qty!, unit: v.unit, barcode: v.barcode.trim() || null,
         kcal: nutrition.kcal, fat: nutrition.fat, sugars: nutrition.sugars, protein: nutrition.protein, salt: nutrition.salt,
-        nutri_score: v.nutri_score, allergens: v.allergens.split(",").map((a) => a.trim()).filter(Boolean), image_url: "",
+        nutri_score: v.nutri_score, allergens: v.allergens.split(",").map((a) => a.trim()).filter(Boolean), image_url: v.image_url, // garder la photo existante
       },
     };
   }
@@ -90,7 +96,9 @@ function Form({ id, initial }: { id?: string; initial: Values }) {
     if (!r.input) return;
     setPending(true);
     try {
-      const saved = id ? await updateProduct(id, r.input) : await createProduct(r.input);
+      let saved = id ? await updateProduct(id, r.input) : await createProduct(r.input);
+      if (photo) saved = await uploadPhoto<Product>(`/products/${saved.id}/photo`, photo);
+      else if (photoRemoved && saved.image_url) saved = await removePhoto<Product>(`/products/${saved.id}/photo`);
       qc.setQueryData(productKey(saved.id), saved);
       void qc.invalidateQueries({ queryKey: ["products"] });
       const receipt = params.get("receipt");
@@ -113,6 +121,8 @@ function Form({ id, initial }: { id?: string; initial: Values }) {
       <PageHeader back title={id ? t("Correct product") : t("New product")} subtitle={id ? undefined : t("Saved for your household and reused on the next scan.")} />
       <form className="grid gap-4" onSubmit={submit} noValidate>
         {error && <p role="alert" className="rounded-field bg-clay-soft p-3 text-sm font-semibold text-up">{error}</p>}
+        <PhotoField current={v.image_url} picked={photo} removed={photoRemoved}
+          onPick={(f) => { setPhoto(f); setPhotoRemoved(false); }} onRemove={() => { setPhoto(null); setPhotoRemoved(true); }} />
         <Field label={t("Barcode")} inputMode="numeric" value={v.barcode} onChange={(e) => set("barcode", e.target.value)} error={errors.barcode} hint={t("Optional. 4 to 14 digits.")} />
         <Field label={t("Name")} value={v.name} onChange={(e) => set("name", e.target.value)} error={errors.name} />
         <Field label={t("Brand")} value={v.brand} onChange={(e) => set("brand", e.target.value)} />

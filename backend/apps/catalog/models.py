@@ -40,7 +40,7 @@ class Product(models.Model):
     salt = models.DecimalField(max_digits=6, decimal_places=2, null=True, blank=True)
     nutri_score = models.CharField(max_length=1, choices=NutriScore.choices, blank=True, default="")
     allergens = models.JSONField(default=list, blank=True)
-    image_url = models.URLField(max_length=500, blank=True)
+    image_url = models.CharField(max_length=500, blank=True)  # adresse externe ou photo envoyée (/media/…)
     source = models.CharField(max_length=40, default="manual")  # openfoodfacts, upcitemdb, manual…
     ready_meal = models.BooleanField(default=False)  # plat tout prêt : évité, sauf fabriqué dans le pays du foyer
     made_in = models.CharField(max_length=120, blank=True)  # lieu de fabrication, s'il est connu

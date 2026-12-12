@@ -5,9 +5,11 @@ from typing import Literal
 
 from django.db import IntegrityError
 from django.db.models import Q
-from ninja import Field, Query, Router, Schema, Status
+from ninja import Field, File, Query, Router, Schema, Status
 from ninja.errors import HttpError
+from ninja.files import UploadedFile
 
+from apps.core import media
 from apps.core.auth import can_delete_price, require_moderator
 from apps.foods import services as foods
 from apps.foods.api import FoodRef
@@ -262,6 +264,26 @@ def update_quality(request, product_id: int, data: QualityIn):
     p = _get(product_id)
     p.ready_meal, p.made_in = data.ready_meal, data.made_in.strip()
     p.save(update_fields=["ready_meal", "made_in"])
+    return _out(p)
+
+
+@router.post("/products/{product_id}/photo", response=ProductOut)
+def upload_photo(request, product_id: int, image: File[UploadedFile]):
+    """Photo prise par un membre : remplace celle d'avant (la fiche est commune à tous les foyers)."""
+    p = _get(product_id)
+    url = media.save_image(image, "products")
+    media.delete_local(p.image_url)
+    p.image_url = url
+    p.save(update_fields=["image_url"])
+    return _out(p)
+
+
+@router.delete("/products/{product_id}/photo", response=ProductOut)
+def remove_photo(request, product_id: int):
+    p = _get(product_id)
+    media.delete_local(p.image_url)
+    p.image_url = ""
+    p.save(update_fields=["image_url"])
     return _out(p)
 
 

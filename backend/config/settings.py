@@ -152,6 +152,11 @@ if FRONTEND_DIST.is_dir():
     WHITENOISE_ROOT = FRONTEND_DIST
 WHITENOISE_MAX_AGE = 3600
 
+# Photos envoyées (produits, recettes). En production : un volume persistant monté sur ce dossier.
+MEDIA_ROOT = Path(env("MEDIA_ROOT", str(BASE_DIR / "media")))
+MEDIA_URL = "/media/"
+MEDIA_MAX_BYTES = int(env("MEDIA_MAX_BYTES", str(8 * 1024 * 1024)) or 8 * 1024 * 1024)
+
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 # ── Sécurité ──

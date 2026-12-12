@@ -4,11 +4,13 @@ from typing import Literal
 
 from django.db import transaction
 from django.db.models import Q
-from ninja import Field, Query, Router, Schema, Status
+from ninja import Field, File, Query, Router, Schema, Status
 from ninja.errors import HttpError
+from ninja.files import UploadedFile
 
 from apps.catalog import pricing
 from apps.catalog.models import Product
+from apps.core import media
 from apps.foods import measures
 from apps.foods import services as foods
 from apps.foods.api import FoodRef, ref
@@ -452,8 +454,29 @@ def update_recipe(request, recipe_id: int, data: RecipeIn):
 
 @router.delete("/recipes/{recipe_id}", response={204: None})
 def delete_recipe(request, recipe_id: int):
-    _own(request, recipe_id).delete()
+    r = _own(request, recipe_id)
+    media.delete_local(r.image_url)
+    r.delete()
     return Status(204, None)
+
+
+@router.post("/recipes/{recipe_id}/photo", response=RecipeOut)
+def upload_recipe_photo(request, recipe_id: int, image: File[UploadedFile]):
+    r = _own(request, recipe_id)
+    url = media.save_image(image, "recipes")
+    media.delete_local(r.image_url)
+    r.image_url = url
+    r.save(update_fields=["image_url"])
+    return _detail(request.household, _get(request, r.id))
+
+
+@router.delete("/recipes/{recipe_id}/photo", response=RecipeOut)
+def remove_recipe_photo(request, recipe_id: int):
+    r = _own(request, recipe_id)
+    media.delete_local(r.image_url)
+    r.image_url = ""
+    r.save(update_fields=["image_url"])
+    return _detail(request.household, _get(request, r.id))
 
 
 def _choice_product(product: Product, needed: measures.Amount | None) -> ChoiceProduct:
