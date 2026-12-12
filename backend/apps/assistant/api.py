@@ -18,8 +18,8 @@ from apps.recipes.models import MealSlot
 from apps.shopping.models import ListItem, ShoppingList
 from apps.shopping.needs import add_need
 
-from . import llm, mcp, services, webhooks
-from .models import Integration, PlannedTrip
+from . import llm, mcp, push, services, webhooks
+from .models import Integration, PlannedTrip, PushSubscription
 
 router = Router(tags=["assistant"])
 MEAL_HOURS = {"morning": 8, "noon": 12, "evening": 19}
@@ -131,6 +131,43 @@ def update_alert_settings(request, data: AlertPrefs):
     return i.alerts
 
 
+# ───────── Notifications sur cet appareil (Web Push) ─────────
+class PushKeys(Schema):
+    p256dh: str = Field(max_length=200)
+    auth: str = Field(max_length=100)
+
+
+class PushIn(Schema):
+    endpoint: str = Field(max_length=1000, pattern=r"^https://")
+    keys: PushKeys
+
+
+class PushKeyOut(Schema):
+    public_key: str | None
+
+
+@router.get("/push/key", response=PushKeyOut)
+def push_key(request):
+    """Clé publique pour s'abonner ; vide si l'instance n'envoie pas de notifications."""
+    return PushKeyOut(public_key=settings.VAPID_PUBLIC_KEY if push.enabled() else None)
+
+
+@router.post("/push/subscriptions", response={201: None})
+def subscribe(request, data: PushIn):
+    if not push.enabled():
+        raise HttpError(404, "Notifications are not available on this server.")
+    PushSubscription.objects.update_or_create(
+        endpoint=data.endpoint, defaults={"user": request.user, "p256dh": data.keys.p256dh, "auth": data.keys.auth}
+    )
+    return Status(201, None)
+
+
+@router.delete("/push/subscriptions", response={204: None})
+def unsubscribe(request, endpoint: str):
+    PushSubscription.objects.filter(user=request.user, endpoint=endpoint).delete()
+    return Status(204, None)
+
+
 # ───────── Prochaines courses ─────────
 def _trip_out(s: services.Suggestion) -> TripOut:
     return TripOut(
@@ -161,6 +198,11 @@ def accept_trip(request, data: AcceptIn):
         product = Product.objects.filter(id=i.product_id).first() if i.product_id else None
         add_need(lst, name=i.name, food=i.food, product=product, amount=i.amount, note=i.note, fallback=i.quantity, user=request.user)
     PlannedTrip.objects.create(household=request.household, day=s.day, list=lst, store=s.store)
+    push.notify_household(
+        request.household,
+        push.text("trip_planned", name=request.user.name or request.user.email, date=s.day.isoformat()),
+        url=f"/lists/{lst.id}", exclude=request.user,
+    )  # fmt: skip
     webhooks.emit(request.household, "trip_planned", {"date": s.day.isoformat(), "list": lst.name, "items": len(s.items)})
     return Status(201, AcceptOut(list_id=lst.id))
 

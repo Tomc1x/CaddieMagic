@@ -74,7 +74,13 @@ def invitation(inv, token: str, request_url: str = "", language: str = "en") -> 
 
 
 def join_requested(req, request_url: str = "") -> bool:
+    from apps.assistant import push
+
     from .models import Role
+
+    name = req.user.name or req.user.email
+    admins_qs = req.household.members.filter(role=Role.ADMIN, is_active=True)
+    push.notify(admins_qs, push.text("join_requested", name=name, household=req.household.name), url="/settings/household")
 
     admins = list(req.household.members.filter(role=Role.ADMIN, is_active=True))
     sent = False
@@ -91,5 +97,9 @@ def join_decided(req, request_url: str = "") -> bool:
 
     kind = "join_accepted" if req.status == JoinStatus.ACCEPTED else "join_refused"
     user = req.user
+    if req.status == JoinStatus.ACCEPTED:
+        from apps.assistant import push
+
+        push.notify([user], push.text("join_accepted", household=req.household.name), url="/")
     name = user.name or user.email
     return _send(kind, user.language, [user.email], name=name, household=req.household.name, link=f"{base(request_url)}/")

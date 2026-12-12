@@ -1,3 +1,4 @@
+from django.conf import settings
 from django.db import models
 
 DEFAULT_ALERTS = {"expiry": True, "low": True, "price": True, "trip": True}
@@ -41,3 +42,30 @@ class Integration(models.Model):
     @property
     def alerts(self) -> dict[str, bool]:
         return {**DEFAULT_ALERTS, **self.alert_prefs}
+
+
+class PushSubscription(models.Model):
+    """Un appareil d'un membre qui accepte les notifications (Web Push). Supprimé dès que le navigateur le refuse."""
+
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="push_subscriptions")
+    endpoint = models.URLField(max_length=1000, unique=True)
+    p256dh = models.CharField(max_length=200)
+    auth = models.CharField(max_length=100)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self) -> str:
+        return f"{self.user} · {self.endpoint[:40]}"
+
+
+class SentAlert(models.Model):
+    """Mémoire des alertes déjà envoyées : chacune ne part qu'une fois (péremption d'un article à une date donnée…)."""
+
+    household = models.ForeignKey("accounts.Household", on_delete=models.CASCADE, related_name="sent_alerts")
+    key = models.CharField(max_length=120)
+    sent_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["household", "key"], name="one_sent_alert_per_household_and_key")]
+
+    def __str__(self) -> str:
+        return self.key

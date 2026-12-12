@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
@@ -8,6 +8,7 @@ import { Button, Card, Chip, EmptyState, Field, PageHeader, Row, SectionTitle, S
 import { ApiError } from "@/lib/api";
 import { acceptTrip, alertsKey, integrationsKey, newApiToken, saveAlertPrefs, saveIntegrations, tripAdvice, tripKey, useAlertPrefs, useAlerts, useIntegrations, useTrip, type Alert, type AlertPrefs, type Integrations as IntegrationData, type TripReason } from "@/lib/assistant";
 import { useErrorText } from "@/lib/errors";
+import { disablePush, enablePush, pushState, type PushState } from "@/lib/push";
 import { longDate, money, shortDate } from "@/lib/format";
 import { listsKey } from "@/lib/shopping";
 
@@ -151,8 +152,43 @@ function AlertSettings() {
     <div className="grid gap-2">
       {error && <AlertBox text={error} />}
       {(Object.keys(labels) as (keyof AlertPrefs)[]).map((k) => <Row key={k}><span className="flex-1 font-semibold">{labels[k]}</span><Switch label={labels[k]} checked={current[k]} onChange={(v) => void toggle(k, v)} /></Row>)}
-      <p className="text-sm text-ink-2">{t("Alerts appear in the app. Push notifications aren't available yet.")}</p>
+      <DeviceNotifications />
     </div>
+  );
+}
+
+/** Recevoir les alertes sur ce téléphone ou cet ordinateur, même application fermée. */
+function DeviceNotifications() {
+  const { t } = useTranslation();
+  const errorText = useErrorText();
+  const [state, setState] = useState<PushState | "loading">("loading");
+  const [error, setError] = useState("");
+  useEffect(() => {
+    pushState().then(setState).catch(() => setState("unavailable"));
+  }, []);
+  async function change(on: boolean) {
+    setError("");
+    try {
+      setState(on ? await enablePush() : await disablePush());
+    } catch (e) {
+      setError(errorText(e));
+    }
+  }
+  if (state === "loading") return null;
+  const note: Partial<Record<PushState, string>> = {
+    unsupported: t("This browser can't receive notifications. Alerts stay in the app."),
+    unavailable: t("Notifications aren't enabled on this server. Alerts stay in the app."),
+    denied: t("Notifications are blocked for this site: allow them in your browser settings."),
+  };
+  return (
+    <>
+      {error && <AlertBox text={error} />}
+      {state === "on" || state === "off" ? (
+        <Row><span className="flex-1 font-semibold">{t("Notifications on this device")}</span><Switch label={t("Notifications on this device")} checked={state === "on"} onChange={(v) => void change(v)} /></Row>
+      ) : (
+        <p className="text-sm text-ink-2">{note[state]}</p>
+      )}
+    </>
   );
 }
 

@@ -555,7 +555,6 @@ export const fr: Record<string, string> = {
   "Shopping planned on {{date}}": "Courses prévues le {{date}}",
   "A receipt is waiting to be checked": "Un ticket attend d'être vérifié",
   "We couldn't load your alerts": "Impossible de charger vos alertes",
-  "Alerts appear in the app. Push notifications aren't available yet.": "Les alertes s'affichent dans l'application. Les notifications push ne sont pas encore disponibles.",
   "Only an admin can change integrations": "Seul un admin peut modifier les intégrations",
   "Ask the admin of your household.": "Demandez à l'admin de votre foyer.",
   "We couldn't load your integrations": "Impossible de charger vos intégrations",
@@ -746,4 +745,9 @@ export const fr: Record<string, string> = {
   "Remove the photo": "Retirer la photo",
   "Upload a photo (JPEG, PNG or WebP).": "Envoyez une photo (JPEG, PNG ou WebP).",
   "Photo ready to send": "Photo prête à être envoyée",
+  "Notifications on this device": "Notifications sur cet appareil",
+  "This browser can't receive notifications. Alerts stay in the app.": "Ce navigateur ne peut pas recevoir de notifications. Les alertes restent dans l'application.",
+  "Notifications aren't enabled on this server. Alerts stay in the app.": "Les notifications ne sont pas activées sur ce serveur. Les alertes restent dans l'application.",
+  "Notifications are blocked for this site: allow them in your browser settings.": "Les notifications sont bloquées pour ce site : autorisez-les dans les réglages du navigateur.",
+  "Notifications are not available on this server.": "Les notifications ne sont pas disponibles sur ce serveur.",
 };

@@ -234,6 +234,12 @@ EMAIL_ENABLED = env_bool("EMAIL_ENABLED", bool(EMAIL_HOST))
 PASSWORD_RESET_ADMIN_TTL_HOURS = int(env("PASSWORD_RESET_ADMIN_TTL_HOURS", "24") or 24)
 PASSWORD_RESET_EMAIL_TTL_MINUTES = int(env("PASSWORD_RESET_EMAIL_TTL_MINUTES", "60") or 60)
 
+# Notifications sur les téléphones (Web Push). Sans clés, les alertes restent dans l'application.
+# Générer une paire : python manage.py vapid_keys
+VAPID_PUBLIC_KEY = env("VAPID_PUBLIC_KEY", "")
+VAPID_PRIVATE_KEY = env("VAPID_PRIVATE_KEY", "")
+VAPID_SUBJECT = env("VAPID_SUBJECT", "mailto:no-reply@localhost")
+
 LOGGING = {
     "version": 1,
     "disable_existing_loggers": False,

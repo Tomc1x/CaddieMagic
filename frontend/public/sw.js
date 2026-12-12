@@ -5,7 +5,7 @@
  * - Écritures (POST, PUT, DELETE) : jamais mises en cache ; hors ligne, l'interface prévient qu'il faut se reconnecter.
  * Les données d'un compte ne survivent pas à la déconnexion : le cache de l'API est vidé au logout (message "logout").
  */
-const VERSION = "v1";
+const VERSION = "v2";
 const SHELL = `caddiemagic-shell-${VERSION}`;
 const API = `caddiemagic-api-${VERSION}`;
 const PRECACHE = ["/", "/favicon.svg", "/manifest.webmanifest"];
@@ -70,4 +70,31 @@ self.addEventListener("fetch", (event) => {
   if (req.method === "GET" && (url.pathname.startsWith("/assets/") || url.pathname.startsWith("/media/") || PRECACHE.includes(url.pathname))) {
     return event.respondWith(shellFirst(req));
   }
+});
+
+/* ───────── Notifications (Web Push) ───────── */
+self.addEventListener("push", (event) => {
+  let data = {};
+  try {
+    data = event.data ? event.data.json() : {};
+  } catch {
+    data = { title: "CaddieMagic", body: event.data ? event.data.text() : "" };
+  }
+  event.waitUntil(
+    self.registration.showNotification(data.title || "CaddieMagic", {
+      body: data.body || "", tag: data.tag || undefined, icon: "/favicon.svg", badge: "/favicon.svg", data: { url: data.url || "/" },
+    }),
+  );
+});
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const url = new URL(event.notification.data?.url || "/", self.location.origin).href;
+  event.waitUntil(
+    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((windows) => {
+      const open = windows.find((w) => w.url.startsWith(self.location.origin));
+      if (open) return open.navigate(url).then((w) => (w || open).focus());
+      return self.clients.openWindow(url);
+    }),
+  );
 });

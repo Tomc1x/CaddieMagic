@@ -9,6 +9,7 @@ from django.dispatch import receiver
 
 from apps.inventory.models import StockMovement
 
+from . import push
 from .models import Integration
 
 log = logging.getLogger(__name__)
@@ -44,3 +45,8 @@ def _low_stock(sender, instance: StockMovement, created: bool, **kwargs) -> None
     if item.quantity <= item.min_quantity < before:
         data = {"name": item.product.name, "quantity": float(item.quantity), "min_quantity": float(item.min_quantity)}
         emit(item.household_id, "low_stock", data)
+        push.notify_household(
+            item.household,
+            push.text("low", name=item.product.name),
+            url=f"/stock/{item.id}", tag=f"low:{item.id}",
+        )  # fmt: skip
