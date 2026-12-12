@@ -3,4 +3,5 @@
 set -e
 python manage.py migrate --noinput
 python manage.py import_foods --if-empty || echo "Import des aliments reporté (réseau indisponible ?)"
+python manage.py load_house_recipes || echo "Recettes maison non chargées"
 exec "$@"

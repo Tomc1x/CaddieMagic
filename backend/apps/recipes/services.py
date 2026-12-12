@@ -1,13 +1,17 @@
 """Ce que le foyer peut cuisiner : correspondance entre ingrédients et stock, quantités comprises."""
 
+import time
 from dataclasses import dataclass
 from datetime import date, timedelta
 from decimal import Decimal
 
+from django.db.models.signals import post_delete, post_save
+
 from apps.foods import measures
 from apps.foods.measures import Amount
+from apps.foods.models import Food
 from apps.inventory.models import StockItem
-from apps.receipts.matching import LIST_THRESHOLD, similarity, tokens
+from apps.receipts.matching import LIST_THRESHOLD, normalize, similarity, tokens
 
 from .models import MealSlot, Recipe, RecipeIngredient
 
@@ -59,20 +63,118 @@ def _names(ingredient: str) -> list[str]:
     return [ingredient] if translated == " ".join(tokens(ingredient)) else [ingredient, translated]
 
 
+# ───────── Arbre des aliments (chargé une fois, rafraîchi toutes les minutes) ─────────
+_TREE: dict = {"at": 0.0, "parent": {}, "names": {}}
+TREE_SECONDS = 60
+
+
+def _tree() -> dict:
+    if time.monotonic() - _TREE["at"] > TREE_SECONDS:
+        parent, names = {}, {}
+        for fid, pid, name, name_en, key, aliases in Food.objects.values_list("id", "parent_id", "name", "name_en", "key", "aliases"):
+            parent[fid] = pid
+            names[fid] = {n for n in (normalize(name), normalize(name_en), key, *(normalize(a) for a in aliases or [])) if n}
+        _TREE.update(at=time.monotonic(), parent=parent, names=names)
+    return _TREE
+
+
+def forget_food_tree(*args, **kwargs) -> None:
+    """Un aliment a changé (créé, renommé, rangé ailleurs) : relire l'arbre au prochain appel."""
+    _TREE["at"] = 0.0
+
+
+post_save.connect(forget_food_tree, sender=Food, dispatch_uid="recipes-food-tree-save")
+post_delete.connect(forget_food_tree, sender=Food, dispatch_uid="recipes-food-tree-delete")
+
+
+def _ancestors(food_id: int | None) -> list[int]:
+    """L'aliment puis ses catégories, jusqu'à la racine : Lardon fumé → Lardons → Bacon → Viande de porc → Viande."""
+    parent, out = _tree()["parent"], []
+    while food_id is not None and food_id not in out:
+        out.append(food_id)
+        food_id = parent.get(food_id)
+    return out
+
+
+def related(wanted: int, have: int) -> bool:
+    """L'aliment `have` (au stock) répond-il à l'aliment `wanted` (de la recette) ?"""
+    if wanted == have:
+        return True
+    tree = _tree()
+    parent = tree["parent"]
+    if wanted in _ancestors(have):  # plus précis : des lardons fumés pour « bacon », des œufs plein air pour « œuf »
+        return True
+    up = parent.get(wanted)
+    if up is not None and up == have:  # le générique de la recette : des « pâtes » pour « spaghetti »
+        return True
+    if up is not None and up == parent.get(have) and parent.get(up) is not None:
+        return True  # voisins dans une même famille précise : crème entière pour « crème épaisse » (mais pas saucisse pour bacon)
+    return bool(tree["names"].get(wanted, set()) & tree["names"].get(have, set()))  # deux fiches au même nom
+
+
+# Familles interchangeables en cuisine, pour les aliments isolés (créés à l'import, sans catégorie)
+FAMILIES = {
+    "pasta": {
+        "pasta", "pates", "pate", "spaghetti", "fettuccine", "fettucine", "tagliatelle", "tagliatelles", "linguine", "penne",
+        "rigatoni", "fusilli", "farfalle", "macaroni", "tortiglioni", "coquillettes", "papardelle", "pappardelle",
+    },
+    "cream": {"cream", "creme"},
+    "bacon": {"bacon", "lardon", "lardons", "pancetta", "guanciale"},
+    "egg": {"egg", "eggs", "oeuf", "oeufs"},
+}  # fmt: skip
+NOT_FAMILY = {"cheese", "fromage", "ice", "glace", "coconut", "coco", "sour", "tartar", "chantilly"}  # « cream cheese », « ice cream »…
+
+
+def family(*texts: str) -> str | None:
+    words = {w for t in texts for w in tokens(t)}
+    if words & NOT_FAMILY:
+        return None
+    return next((f for f, keys in FAMILIES.items() if words & keys), None)
+
+
+def _food_texts(food_id: int | None) -> list[str]:
+    names = _tree()["names"]
+    return [n for fid in _ancestors(food_id)[:3] for n in names.get(fid, ())]
+
+
+# Basiques de cuisine : jamais au stock, toujours à la maison. Ils ne bloquent pas une recette.
+BASICS = {
+    "salt", "sea salt", "table salt", "sel", "sel fin", "gros sel", "pepper", "black pepper", "ground pepper", "poivre", "poivre noir",
+    "water", "cold water", "warm water", "hot water", "boiling water", "eau", "sugar", "caster sugar", "granulated sugar", "white sugar",
+    "sucre", "sucre en poudre", "oil", "olive oil", "extra virgin olive oil", "vegetable oil", "sunflower oil", "huile",
+    "huile olive", "huile vegetale", "huile tournesol", "salt and pepper", "sel et poivre", "sel poivre",
+}  # fmt: skip
+
+
+def is_basic(ingredient: RecipeIngredient) -> bool:
+    if ingredient.food_id and ingredient.food.staple:
+        return True
+    names = {normalize(ingredient.name)} | (_tree()["names"].get(ingredient.food_id, set()) if ingredient.food_id else set())
+    return bool(names & {normalize(b) for b in BASICS})
+
+
 def matches(ingredient: RecipeIngredient, item: StockItem) -> bool:
     if ingredient.product_id:
         return ingredient.product_id == item.product_id
     p = item.product
+    if ingredient.food_id and p.food_id and related(ingredient.food_id, p.food_id):
+        return True
+    wanted = family(ingredient.name, *_food_texts(ingredient.food_id))
+    if wanted and wanted == family(p.name, *_food_texts(p.food_id)):
+        return True
     if ingredient.food_id and p.food_id:
-        # Un aliment précis répond à un aliment général (demi-écrémé pour « lait »), jamais l'inverse ni entre voisins.
-        return ingredient.food_id == p.food_id or ingredient.food_id == p.food.parent_id
+        return False  # deux aliments connus et sans lien : les noms ne doivent pas les rapprocher par hasard
     return any(similarity(n, p.name, p.brand) >= LIST_THRESHOLD or _contains(n, p.name) for n in _names(ingredient.name))
 
 
 def _contains(ingredient: str, product_name: str) -> bool:
-    """« Chicken » → « Filet de poulet » : tous les mots de l'ingrédient se retrouvent dans le nom du produit."""
-    wanted, have = tokens(ingredient), tokens(product_name)
-    return bool(wanted) and all(any(h.startswith(w) or w.startswith(h) for h in have if len(h) >= 3) for w in wanted)
+    """« Chicken » → « Filet de poulet » : les mots de l'ingrédient se retrouvent dans le nom du produit, et en font l'essentiel
+    (« ail » ne désigne pas un « Boursin salade ail & fines herbes »)."""
+    wanted, have = tokens(ingredient), [h for h in tokens(product_name) if len(h) >= 3]
+    if not wanted or not have:
+        return False
+    found = [h for h in have if any(h.startswith(w) or w.startswith(h) for w in wanted)]
+    return all(any(h.startswith(w) or w.startswith(h) for h in have) for w in wanted) and len(found) * 2 >= len(have)
 
 
 @dataclass
@@ -101,7 +203,7 @@ def _available(items: list[StockItem], kind: str) -> tuple[list[StockItem], Deci
 
 def compare(ingredient: RecipeIngredient, needed: Amount | None, stock: list[StockItem], ratio: Decimal = Decimal(1)) -> Availability:
     """Confronte un besoin au stock. `needed` peut être le cumul de plusieurs recettes."""
-    if ingredient.food_id and ingredient.food.staple:
+    if is_basic(ingredient):
         return Availability(True, [], staple=True)
     measured = ingredient.quantity is None or needed is not None
     found = [i for i in stock if i.quantity > 0 and matches(ingredient, i)]

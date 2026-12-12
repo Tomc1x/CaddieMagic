@@ -1,0 +1,574 @@
+[
+ {
+  "id": "pates-creme-lardons",
+  "name": "Pâtes à la crème et aux lardons",
+  "minutes": 20,
+  "servings": 4,
+  "meal_type": "main",
+  "category": "French",
+  "ingredients": [
+   {
+    "name": "Pâtes",
+    "quantity": 400,
+    "unit": "g"
+   },
+   {
+    "name": "Lardons",
+    "quantity": 200,
+    "unit": "g"
+   },
+   {
+    "name": "Crème fraîche",
+    "quantity": 20,
+    "unit": "cl"
+   },
+   {
+    "name": "Oignon",
+    "quantity": 1,
+    "unit": ""
+   },
+   {
+    "name": "Fromage râpé",
+    "quantity": 50,
+    "unit": "g"
+   },
+   {
+    "name": "Sel",
+    "quantity": null,
+    "unit": ""
+   },
+   {
+    "name": "Poivre",
+    "quantity": null,
+    "unit": ""
+   }
+  ],
+  "steps": [
+   "Faire cuire les pâtes dans une grande casserole d'eau bouillante salée.",
+   "Pendant ce temps, faire revenir l'oignon émincé et les lardons à la poêle, sans matière grasse.",
+   "Ajouter la crème, poivrer et laisser frémir 2 minutes.",
+   "Égoutter les pâtes, les mélanger à la sauce et servir avec le fromage râpé."
+  ]
+ },
+ {
+  "id": "spaghetti-carbonara",
+  "name": "Spaghetti carbonara",
+  "minutes": 20,
+  "servings": 4,
+  "meal_type": "main",
+  "category": "French",
+  "ingredients": [
+   {
+    "name": "Spaghetti",
+    "quantity": 400,
+    "unit": "g"
+   },
+   {
+    "name": "Lardons",
+    "quantity": 150,
+    "unit": "g"
+   },
+   {
+    "name": "Œufs",
+    "quantity": 3,
+    "unit": ""
+   },
+   {
+    "name": "Parmesan",
+    "quantity": 60,
+    "unit": "g"
+   },
+   {
+    "name": "Poivre",
+    "quantity": null,
+    "unit": ""
+   },
+   {
+    "name": "Sel",
+    "quantity": null,
+    "unit": ""
+   }
+  ],
+  "steps": [
+   "Cuire les spaghetti al dente dans l'eau bouillante salée.",
+   "Faire dorer les lardons à la poêle.",
+   "Battre les œufs avec le parmesan râpé et beaucoup de poivre.",
+   "Hors du feu, mélanger les pâtes égouttées, les lardons et les œufs battus avec un peu d'eau de cuisson : la sauce doit napper sans cuire les œufs."
+  ]
+ },
+ {
+  "id": "pates-sauce-tomate",
+  "name": "Pâtes à la sauce tomate",
+  "minutes": 20,
+  "servings": 4,
+  "meal_type": "main",
+  "category": "French",
+  "ingredients": [
+   {
+    "name": "Pâtes",
+    "quantity": 400,
+    "unit": "g"
+   },
+   {
+    "name": "Sauce tomate",
+    "quantity": 400,
+    "unit": "g"
+   },
+   {
+    "name": "Ail",
+    "quantity": 1,
+    "unit": ""
+   },
+   {
+    "name": "Huile d'olive",
+    "quantity": 2,
+    "unit": "cs"
+   },
+   {
+    "name": "Fromage râpé",
+    "quantity": 50,
+    "unit": "g"
+   },
+   {
+    "name": "Sel",
+    "quantity": null,
+    "unit": ""
+   }
+  ],
+  "steps": [
+   "Cuire les pâtes dans l'eau bouillante salée.",
+   "Faire revenir l'ail haché dans l'huile, ajouter la sauce tomate et laisser mijoter 10 minutes.",
+   "Mélanger aux pâtes égouttées, parsemer de fromage."
+  ]
+ },
+ {
+  "id": "gratin-de-macaroni",
+  "name": "Gratin de macaronis",
+  "minutes": 40,
+  "servings": 4,
+  "meal_type": "main",
+  "category": "French",
+  "ingredients": [
+   {
+    "name": "Macaroni",
+    "quantity": 300,
+    "unit": "g"
+   },
+   {
+    "name": "Lait",
+    "quantity": 50,
+    "unit": "cl"
+   },
+   {
+    "name": "Beurre",
+    "quantity": 40,
+    "unit": "g"
+   },
+   {
+    "name": "Farine",
+    "quantity": 40,
+    "unit": "g"
+   },
+   {
+    "name": "Fromage râpé",
+    "quantity": 100,
+    "unit": "g"
+   },
+   {
+    "name": "Jambon",
+    "quantity": 4,
+    "unit": ""
+   },
+   {
+    "name": "Sel",
+    "quantity": null,
+    "unit": ""
+   },
+   {
+    "name": "Poivre",
+    "quantity": null,
+    "unit": ""
+   }
+  ],
+  "steps": [
+   "Cuire les macaronis 2 minutes de moins qu'indiqué, les égoutter.",
+   "Préparer une béchamel : faire fondre le beurre, ajouter la farine, puis le lait petit à petit en remuant jusqu'à épaississement.",
+   "Mélanger les macaronis, la béchamel et le jambon coupé en dés, verser dans un plat.",
+   "Couvrir de fromage râpé et gratiner 20 minutes au four à 200 °C."
+  ]
+ },
+ {
+  "id": "croque-monsieur",
+  "name": "Croque-monsieur",
+  "minutes": 15,
+  "servings": 2,
+  "meal_type": "main",
+  "category": "French",
+  "ingredients": [
+   {
+    "name": "Pain de mie",
+    "quantity": 4,
+    "unit": ""
+   },
+   {
+    "name": "Jambon",
+    "quantity": 2,
+    "unit": ""
+   },
+   {
+    "name": "Fromage râpé",
+    "quantity": 80,
+    "unit": "g"
+   },
+   {
+    "name": "Beurre",
+    "quantity": 20,
+    "unit": "g"
+   }
+  ],
+  "steps": [
+   "Beurrer les tranches de pain sur une face.",
+   "Garnir deux tranches de jambon et de fromage, refermer avec les deux autres, face beurrée à l'extérieur.",
+   "Dorer 3 à 4 minutes de chaque côté à la poêle, ou 10 minutes au four à 200 °C."
+  ]
+ },
+ {
+  "id": "crepes",
+  "name": "Crêpes",
+  "minutes": 30,
+  "servings": 4,
+  "meal_type": "dessert",
+  "category": "Dessert",
+  "ingredients": [
+   {
+    "name": "Farine",
+    "quantity": 250,
+    "unit": "g"
+   },
+   {
+    "name": "Œufs",
+    "quantity": 4,
+    "unit": ""
+   },
+   {
+    "name": "Lait",
+    "quantity": 50,
+    "unit": "cl"
+   },
+   {
+    "name": "Beurre",
+    "quantity": 50,
+    "unit": "g"
+   },
+   {
+    "name": "Sucre",
+    "quantity": 1,
+    "unit": "cs"
+   },
+   {
+    "name": "Sel",
+    "quantity": null,
+    "unit": ""
+   }
+  ],
+  "steps": [
+   "Verser la farine dans un saladier, creuser un puits et y casser les œufs.",
+   "Mélanger en ajoutant le lait petit à petit pour éviter les grumeaux, puis le beurre fondu, le sucre et une pincée de sel.",
+   "Laisser reposer la pâte 30 minutes si possible.",
+   "Cuire les crêpes une à une dans une poêle chaude légèrement beurrée."
+  ]
+ },
+ {
+  "id": "quiche-lorraine",
+  "name": "Quiche lorraine",
+  "minutes": 50,
+  "servings": 6,
+  "meal_type": "main",
+  "category": "French",
+  "ingredients": [
+   {
+    "name": "Pâte brisée",
+    "quantity": 1,
+    "unit": ""
+   },
+   {
+    "name": "Lardons",
+    "quantity": 200,
+    "unit": "g"
+   },
+   {
+    "name": "Œufs",
+    "quantity": 3,
+    "unit": ""
+   },
+   {
+    "name": "Crème fraîche",
+    "quantity": 20,
+    "unit": "cl"
+   },
+   {
+    "name": "Lait",
+    "quantity": 20,
+    "unit": "cl"
+   },
+   {
+    "name": "Sel",
+    "quantity": null,
+    "unit": ""
+   },
+   {
+    "name": "Poivre",
+    "quantity": null,
+    "unit": ""
+   }
+  ],
+  "steps": [
+   "Préchauffer le four à 180 °C et garnir un moule avec la pâte.",
+   "Faire revenir les lardons et les répartir sur la pâte.",
+   "Battre les œufs avec la crème et le lait, saler peu, poivrer, et verser sur les lardons.",
+   "Cuire 35 à 40 minutes, jusqu'à ce que la quiche soit dorée."
+  ]
+ },
+ {
+  "id": "omelette-fromage",
+  "name": "Omelette au fromage",
+  "minutes": 10,
+  "servings": 2,
+  "meal_type": "main",
+  "category": "French",
+  "ingredients": [
+   {
+    "name": "Œufs",
+    "quantity": 4,
+    "unit": ""
+   },
+   {
+    "name": "Fromage râpé",
+    "quantity": 50,
+    "unit": "g"
+   },
+   {
+    "name": "Beurre",
+    "quantity": 10,
+    "unit": "g"
+   },
+   {
+    "name": "Sel",
+    "quantity": null,
+    "unit": ""
+   },
+   {
+    "name": "Poivre",
+    "quantity": null,
+    "unit": ""
+   }
+  ],
+  "steps": [
+   "Battre les œufs, saler et poivrer.",
+   "Faire fondre le beurre dans une poêle, verser les œufs.",
+   "Quand l'omelette commence à prendre, ajouter le fromage, plier en deux et servir aussitôt."
+  ]
+ },
+ {
+  "id": "riz-cantonais",
+  "name": "Riz cantonais",
+  "minutes": 25,
+  "servings": 4,
+  "meal_type": "main",
+  "category": "French",
+  "ingredients": [
+   {
+    "name": "Riz",
+    "quantity": 300,
+    "unit": "g"
+   },
+   {
+    "name": "Œufs",
+    "quantity": 2,
+    "unit": ""
+   },
+   {
+    "name": "Jambon",
+    "quantity": 2,
+    "unit": ""
+   },
+   {
+    "name": "Petits pois",
+    "quantity": 150,
+    "unit": "g"
+   },
+   {
+    "name": "Oignon",
+    "quantity": 1,
+    "unit": ""
+   },
+   {
+    "name": "Sauce soja",
+    "quantity": 2,
+    "unit": "cs"
+   },
+   {
+    "name": "Huile",
+    "quantity": 2,
+    "unit": "cs"
+   }
+  ],
+  "steps": [
+   "Cuire le riz, l'égoutter et le laisser refroidir (idéalement la veille).",
+   "Faire une omelette fine, la couper en lanières.",
+   "Faire revenir l'oignon dans l'huile, ajouter le riz, les petits pois, le jambon en dés et la sauce soja.",
+   "Mélanger l'omelette au dernier moment et servir chaud."
+  ]
+ },
+ {
+  "id": "poulet-creme-champignons",
+  "name": "Poulet à la crème et aux champignons",
+  "minutes": 30,
+  "servings": 4,
+  "meal_type": "main",
+  "category": "French",
+  "ingredients": [
+   {
+    "name": "Blanc de poulet",
+    "quantity": 4,
+    "unit": ""
+   },
+   {
+    "name": "Champignons",
+    "quantity": 250,
+    "unit": "g"
+   },
+   {
+    "name": "Crème fraîche",
+    "quantity": 20,
+    "unit": "cl"
+   },
+   {
+    "name": "Oignon",
+    "quantity": 1,
+    "unit": ""
+   },
+   {
+    "name": "Beurre",
+    "quantity": 20,
+    "unit": "g"
+   },
+   {
+    "name": "Sel",
+    "quantity": null,
+    "unit": ""
+   },
+   {
+    "name": "Poivre",
+    "quantity": null,
+    "unit": ""
+   }
+  ],
+  "steps": [
+   "Couper le poulet en morceaux et le dorer dans le beurre, réserver.",
+   "Faire revenir l'oignon et les champignons émincés.",
+   "Remettre le poulet, ajouter la crème, saler, poivrer et laisser mijoter 10 minutes. Servir avec du riz ou des pâtes."
+  ]
+ },
+ {
+  "id": "hachis-parmentier",
+  "name": "Hachis parmentier",
+  "minutes": 60,
+  "servings": 4,
+  "meal_type": "main",
+  "category": "French",
+  "ingredients": [
+   {
+    "name": "Pommes de terre",
+    "quantity": 1,
+    "unit": "kg"
+   },
+   {
+    "name": "Bœuf haché",
+    "quantity": 500,
+    "unit": "g"
+   },
+   {
+    "name": "Oignon",
+    "quantity": 1,
+    "unit": ""
+   },
+   {
+    "name": "Lait",
+    "quantity": 20,
+    "unit": "cl"
+   },
+   {
+    "name": "Beurre",
+    "quantity": 40,
+    "unit": "g"
+   },
+   {
+    "name": "Fromage râpé",
+    "quantity": 60,
+    "unit": "g"
+   },
+   {
+    "name": "Sel",
+    "quantity": null,
+    "unit": ""
+   },
+   {
+    "name": "Poivre",
+    "quantity": null,
+    "unit": ""
+   }
+  ],
+  "steps": [
+   "Cuire les pommes de terre épluchées à l'eau salée, puis les écraser avec le lait et le beurre.",
+   "Faire revenir l'oignon et la viande hachée, saler, poivrer.",
+   "Dans un plat, étaler la viande puis la purée, parsemer de fromage.",
+   "Gratiner 20 minutes au four à 200 °C."
+  ]
+ },
+ {
+  "id": "pancakes",
+  "name": "Pancakes",
+  "minutes": 25,
+  "servings": 4,
+  "meal_type": "breakfast",
+  "category": "Breakfast",
+  "ingredients": [
+   {
+    "name": "Farine",
+    "quantity": 250,
+    "unit": "g"
+   },
+   {
+    "name": "Lait",
+    "quantity": 30,
+    "unit": "cl"
+   },
+   {
+    "name": "Œufs",
+    "quantity": 2,
+    "unit": ""
+   },
+   {
+    "name": "Beurre",
+    "quantity": 40,
+    "unit": "g"
+   },
+   {
+    "name": "Sucre",
+    "quantity": 2,
+    "unit": "cs"
+   },
+   {
+    "name": "Levure chimique",
+    "quantity": 1,
+    "unit": "cc"
+   }
+  ],
+  "steps": [
+   "Mélanger la farine, le sucre et la levure.",
+   "Ajouter les œufs, puis le lait et le beurre fondu, en fouettant.",
+   "Cuire de petites louches de pâte dans une poêle chaude légèrement beurrée, 2 minutes de chaque côté."
+  ]
+ }
+]

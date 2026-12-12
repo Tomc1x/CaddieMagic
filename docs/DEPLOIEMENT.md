@@ -74,3 +74,14 @@ docker compose -f docker-compose.dev.yml up -d   # Mailpit : http://localhost:80
 
 Dans `backend/.env` : `EMAIL_HOST=localhost`, `EMAIL_PORT=1025`, `EMAIL_USE_TLS=false`, et `MULTI_HOUSEHOLD=true` pour
 essayer le multi-foyer.
+
+## IA (facultative)
+
+Les variables `LLM_*` sont déjà présentes dans l'environnement du service `app` sur Dokploy. Pour activer l'IA :
+coller la clé OVHcloud AI Endpoints dans `LLM_API_KEY`, enregistrer, puis redéployer. Clé vide : l'IA reste désactivée
+et rien d'autre n'en dépend. `LLM_PRICE_INPUT` / `LLM_PRICE_OUTPUT` (€ par million de jetons) servent au suivi des coûts.
+
+## Recettes maison
+
+Au démarrage, `load_house_recipes` ajoute les recettes françaises du quotidien livrées avec l'application
+(`backend/apps/recipes/data/maison.json`). Une recette déjà présente est ignorée.

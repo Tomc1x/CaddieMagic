@@ -129,11 +129,16 @@ class TestRecipeNeeds:
         stock(product("Demi", "1", "L", f=skimmed))
         assert member.get_json(f"/recipes/{recipe(milk, '100', 'ml').id}").json()["ingredients"][0]["have"] is True
 
-    def test_a_general_stock_does_not_answer_a_precise_ingredient(self, member):
-        milk, skimmed = food("Lait"), food("Lait demi-écrémé")
-        skimmed.parent = milk
+    def test_a_general_stock_answers_a_precise_ingredient(self, member):
+        # en cuisine, du lait fait l'affaire pour « lait demi-écrémé » (comme des pâtes pour « spaghetti ») ; mais un seul niveau
+        dairy, milk, skimmed = food("Produits laitiers"), food("Lait"), food("Lait demi-écrémé")
+        milk.parent, skimmed.parent = dairy, milk
+        milk.save()
         skimmed.save()
         stock(product("Lait", "1", "L", f=milk))
+        assert member.get_json(f"/recipes/{recipe(skimmed, '100', 'ml').id}").json()["ingredients"][0]["have"] is True
+        StockItem.objects.all().delete()
+        stock(product("Crèmerie", "1", "L", f=dairy))
         assert member.get_json(f"/recipes/{recipe(skimmed, '100', 'ml').id}").json()["ingredients"][0]["have"] is False
 
     def test_what_cannot_be_compared_is_flagged(self, member):
