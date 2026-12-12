@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { api, ApiError } from "@/lib/api";
 import { Button, Skeleton } from "@/components/ui";
 import { setLang } from "@/i18n";
+import { forgetOfflineData } from "@/lib/pwa";
 
 export type AuthUser = {
   id: number;
@@ -102,6 +103,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       signup: async (data) => afterAuth(await signupM.mutateAsync(data)),
       logout: async () => {
         await logoutM.mutateAsync();
+        forgetOfflineData();
         qc.removeQueries({ predicate: (q) => q.queryKey[0] !== "status" });
         setLoggedOut(true);
         setUser(null);

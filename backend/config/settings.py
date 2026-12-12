@@ -149,6 +149,16 @@ FRONTEND_DIST = Path(env("FRONTEND_DIST", str(BASE_DIR.parent / "frontend" / "di
 if FRONTEND_DIST.is_dir():
     WHITENOISE_ROOT = FRONTEND_DIST
 WHITENOISE_MAX_AGE = 3600
+WHITENOISE_MIMETYPES = {".webmanifest": "application/manifest+json"}
+
+
+def _no_cache_for_the_service_worker(headers, path, url):
+    """Le service worker et le manifeste doivent toujours être relus : c'est par eux qu'arrivent les mises à jour."""
+    if url in ("/sw.js", "/manifest.webmanifest"):
+        headers["Cache-Control"] = "no-cache"
+
+
+WHITENOISE_ADD_HEADERS_FUNCTION = _no_cache_for_the_service_worker
 
 # Photos envoyées (produits, recettes). En production : un volume persistant monté sur ce dossier.
 MEDIA_ROOT = Path(env("MEDIA_ROOT", str(BASE_DIR / "media")))
