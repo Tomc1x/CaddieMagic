@@ -5,7 +5,7 @@ import pytest
 from django.db import IntegrityError, transaction
 
 from apps.catalog.models import PriceReading, Product
-from apps.stores.models import Store
+from apps.core.testing import make_store
 
 pytestmark = pytest.mark.django_db
 
@@ -32,7 +32,7 @@ def test_quantity_must_be_positive():
 
 
 def test_price_must_be_positive():
-    p, s = make_product(), Store.objects.create(name="Marché")
+    p, s = make_product(), make_store(name="Marché")
     with pytest.raises(IntegrityError), transaction.atomic():
         PriceReading.objects.create(product=p, store=s, price=Decimal("0"), observed_on=date(2026, 11, 1))
 
@@ -48,7 +48,7 @@ def test_unit_price_property_uses_package_quantity():
 
 
 def test_prices_are_ordered_by_date_and_deleted_with_product():
-    p, s = make_product(), Store.objects.create(name="Marché")
+    p, s = make_product(), make_store(name="Marché")
     PriceReading.objects.create(product=p, store=s, price=Decimal("1.10"), observed_on=date(2026, 9, 1))
     PriceReading.objects.create(product=p, store=s, price=Decimal("1.05"), observed_on=date(2026, 7, 1))
     assert [r.price for r in p.prices.all()] == [Decimal("1.05"), Decimal("1.10")]
@@ -57,5 +57,5 @@ def test_prices_are_ordered_by_date_and_deleted_with_product():
 
 
 def test_store_defaults():
-    s = Store.objects.create(name="Bio & Co", address="5 rue Garibaldi, Lyon")
-    assert s.favorite is False and s.latitude is None and s.longitude is None
+    s = make_store(name="Bio & Co", address="5 rue Garibaldi, Lyon")
+    assert s.latitude is None and s.longitude is None

@@ -11,7 +11,7 @@ from apps.catalog.models import Product
 from apps.receipts.matching import normalize
 
 from . import measures, services
-from .models import Food
+from .models import Food, FoodSetting
 
 router = Router(tags=["foods"])
 LIST_LIMIT = 50
@@ -202,8 +202,8 @@ def merge(request, food_id: int, data: MergeIn):
 def overview(request, food_id: int):
     """Tout sur un aliment : ce qu'il reste, les marques comparées au kilo ou au litre, les substituts."""
     food = get_food(food_id)
-    known = services.purchases()
-    level = services.level_of(food)
+    known = services.purchases(request.household)
+    level = services.level_of(request.household, food)
     rows = []
     for p in food.products.all():
         prices, cheapest = pricing.summarize(p)
@@ -223,8 +223,8 @@ def overview(request, food_id: int):
     base = _out(food).dict()
     return Overview(
         **base, total_amount=float(amount.value) if amount else 0.0, total_unit=amount.unit if amount else "g",
-        min_amount=float(food.min_amount) if food.min_amount is not None else None,
-        min_unit=measures.BASE_UNIT.get(food.min_kind), low=level.low, parent=ref(food.parent) if food.parent_id else None, products=rows,
+        min_amount=float(level.min_amount) if level.min_amount is not None else None,
+        min_unit=measures.BASE_UNIT.get(level.min_kind), low=level.low, parent=ref(food.parent) if food.parent_id else None, products=rows,
         cheapest_product_id=min(priced, key=lambda r: r.unit_price).id if priced and comparable else None,
         substitutes=[ref(f) for f in food.substitutes.all()],
     )  # fmt: skip
@@ -233,12 +233,13 @@ def overview(request, food_id: int):
 @router.put("/foods/{food_id}/minimum", response=FoodOut)
 def set_minimum(request, food_id: int, data: Minimum):
     food = get_food(food_id)
+    setting, _ = FoodSetting.objects.get_or_create(household=request.household, food=food)
     if data.amount is None:
-        food.min_amount, food.min_kind = None, ""
+        setting.min_amount, setting.min_kind = None, ""
     else:
         value, base = units.to_base(Decimal(str(data.amount)), data.unit)
-        food.min_amount, food.min_kind = value, measures.KIND_OF_BASE[base]
-    food.save(update_fields=["min_amount", "min_kind"])
+        setting.min_amount, setting.min_kind = value, measures.KIND_OF_BASE[base]
+    setting.save(update_fields=["min_amount", "min_kind"])
     return _out(food)
 
 
@@ -256,9 +257,9 @@ def stock_by_food(request):
     rows = [
         LevelOut(
             food_id=x.food.id, name=x.food.label, total_amount=float(x.amount.value), total_unit=x.amount.unit, product_count=x.products,
-            min_amount=float(x.food.min_amount) if x.food.min_amount is not None else None, low=x.low,
+            min_amount=float(x.min_amount) if x.min_amount is not None else None, low=x.low,
         )
-        for x in services.levels()
+        for x in services.levels(request.household)
     ]  # fmt: skip
     return sorted(rows, key=lambda r: r.name)
 

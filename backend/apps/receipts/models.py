@@ -11,6 +11,7 @@ class Status(models.TextChoices):
 class Receipt(models.Model):
     """Ticket de fin de courses. La photo n'est pas conservée : seul son texte l'est, pour revoir ce qui a été lu."""
 
+    household = models.ForeignKey("accounts.Household", on_delete=models.CASCADE, related_name="receipts")
     list = models.ForeignKey("shopping.ShoppingList", null=True, blank=True, on_delete=models.SET_NULL, related_name="receipts")
     store = models.ForeignKey("stores.Store", null=True, blank=True, on_delete=models.SET_NULL, related_name="receipts")
     purchased_on = models.DateField()
@@ -60,9 +61,13 @@ class ReceiptLine(models.Model):
 class ReceiptAlias(models.Model):
     """Mémoire des tickets : tel libellé normalisé désigne tel produit, pour ne plus le demander la fois suivante."""
 
-    text = models.CharField(max_length=200, unique=True)
+    household = models.ForeignKey("accounts.Household", on_delete=models.CASCADE, related_name="receipt_aliases")
+    text = models.CharField(max_length=200)
     product = models.ForeignKey("catalog.Product", on_delete=models.CASCADE, related_name="+")
     updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["household", "text"], name="one_alias_per_household_and_text")]
 
     def __str__(self) -> str:
         return f"{self.text} → {self.product}"

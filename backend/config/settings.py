@@ -1,6 +1,6 @@
 """Réglages CaddieMagic.
 
-Une instance = un foyer. Tout se configure par variables d'environnement
+Un foyer par instance, ou plusieurs avec `MULTI_HOUSEHOLD`. Tout se configure par variables d'environnement
 (voir `.env.example`) ; aucune clé d'API n'est nécessaire pour démarrer.
 """
 
@@ -115,6 +115,11 @@ def _database_from_url(url: str) -> dict:
 # SQLite par défaut : suffisant pour un petit foyer et pour développer sans rien installer.
 DATABASES = {"default": _database_from_url(env("DATABASE_URL", "sqlite:///db.sqlite3"))}
 
+# Cache : Redis s'il est configuré (verrouillage de connexion partagé entre workers), sinon mémoire locale.
+REDIS_URL = env("REDIS_URL", "")
+if REDIS_URL:
+    CACHES = {"default": {"BACKEND": "django.core.cache.backends.redis.RedisCache", "LOCATION": REDIS_URL}}
+
 AUTH_USER_MODEL = "accounts.User"
 AUTH_PASSWORD_VALIDATORS = [
     {"NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator"},
@@ -153,8 +158,11 @@ if not DEBUG:
     SECURE_HSTS_SECONDS = 31536000
 
 # ── Règles métier de l'instance ──
-# Une instance = un foyer. Le premier compte créé devient admin ; ensuite,
+# Sans MULTI_HOUSEHOLD : un seul foyer. Le premier compte créé devient admin ; ensuite,
 # on n'entre que par invitation, sauf si l'admin ouvre explicitement l'inscription.
+# Avec MULTI_HOUSEHOLD : chacun s'inscrit, puis crée son foyer ou demande à en rejoindre un (code + accord d'un admin).
+# Retirer la variable plus tard ne supprime rien : les foyers existants restent, on n'en crée simplement plus.
+MULTI_HOUSEHOLD = env_bool("MULTI_HOUSEHOLD", False)
 ALLOW_OPEN_SIGNUP = env_bool("ALLOW_OPEN_SIGNUP", False)
 INVITATION_TTL_DAYS = int(env("INVITATION_TTL_DAYS", "7") or 7)
 
@@ -184,11 +192,15 @@ OCR_TIMEOUT_SECONDS = int(env("OCR_TIMEOUT_SECONDS", "60") or 60)
 RECEIPT_MAX_BYTES = int(env("RECEIPT_MAX_BYTES", str(12 * 1024 * 1024)) or 12 * 1024 * 1024)
 
 # E-mail (facultatif) : sans EMAIL_HOST, rien n'est envoyé et la réinitialisation passe par l'admin.
+# En test, Mailpit attrape tout : EMAIL_HOST=mailpit, EMAIL_PORT=1025, EMAIL_USE_TLS=false.
 EMAIL_HOST = env("EMAIL_HOST", "")
 EMAIL_PORT = int(env("EMAIL_PORT", "587") or 587)
 EMAIL_HOST_USER = env("EMAIL_HOST_USER", "")
 EMAIL_HOST_PASSWORD = env("EMAIL_HOST_PASSWORD", "")
 EMAIL_USE_TLS = env_bool("EMAIL_USE_TLS", True)
+EMAIL_TIMEOUT = int(env("EMAIL_TIMEOUT", "10") or 10)
+# Adresse publique de l'application, pour les liens des e-mails (sinon : l'adresse de la requête).
+PUBLIC_URL = (env("PUBLIC_URL", "") or "").rstrip("/")
 DEFAULT_FROM_EMAIL = env("DEFAULT_FROM_EMAIL", "CaddieMagic <no-reply@localhost>")
 EMAIL_BACKEND = env(
     "EMAIL_BACKEND",
@@ -196,6 +208,8 @@ EMAIL_BACKEND = env(
 )
 # Lien de réinitialisation envoyé par e-mail : seulement si un SMTP est configuré (ou forcé par cette variable).
 PASSWORD_RESET_EMAIL_ENABLED = env_bool("PASSWORD_RESET_EMAIL_ENABLED", bool(EMAIL_HOST))
+# Invitations, demandes d'adhésion… : envoyées par e-mail dès qu'un SMTP est configuré.
+EMAIL_ENABLED = env_bool("EMAIL_ENABLED", bool(EMAIL_HOST))
 PASSWORD_RESET_ADMIN_TTL_HOURS = int(env("PASSWORD_RESET_ADMIN_TTL_HOURS", "24") or 24)
 PASSWORD_RESET_EMAIL_TTL_MINUTES = int(env("PASSWORD_RESET_EMAIL_TTL_MINUTES", "60") or 60)
 

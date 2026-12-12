@@ -95,21 +95,22 @@ def _out(it: StockItem) -> StockOut:
     )  # fmt: skip
 
 
-def _get(item_id: int) -> StockItem:
-    it = StockItem.objects.select_related("product").filter(id=item_id).first()
+def _get(request, item_id: int) -> StockItem:
+    it = StockItem.objects.select_related("product").filter(id=item_id, household=request.household).first()
     if it is None:
         raise HttpError(404, "Stock item not found.")
     return it
 
 
 def add_to_stock(
-    *, product: Product, quantity: Decimal, place: str = "", expires_on: date | None = None, user=None, reason: str = Reason.ADDED
+    *, household, product: Product, quantity: Decimal, place: str = "", expires_on: date | None = None, user=None,
+    reason: str = Reason.ADDED,
 ) -> StockItem:
     """Ajoute au stock : fusionne avec la ligne du même produit au même emplacement (date de péremption la plus proche conservée)."""
     place = place.strip()
     with transaction.atomic():
         it, created = StockItem.objects.select_for_update().get_or_create(
-            product=product, place=place, defaults={"quantity": quantity, "expires_on": expires_on}
+            household=household, product=product, place=place, defaults={"quantity": quantity, "expires_on": expires_on}
         )
         if not created:
             it.quantity += quantity
@@ -123,13 +124,13 @@ def add_to_stock(
 # ───────── Inventaire ─────────
 @router.get("/stock/summary", response=Summary)
 def summary(request):
-    flags = [_flags(i) for i in StockItem.objects.all()]
+    flags = [_flags(i) for i in StockItem.objects.filter(household=request.household)]
     return Summary(total=len(flags), expired=sum(f[0] for f in flags), expiring_soon=sum(f[1] for f in flags), low=sum(f[2] for f in flags))
 
 
 @router.get("/stock", response=list[StockOut])
 def list_stock(request, params: Query[Filters]):
-    out = [_out(i) for i in StockItem.objects.select_related("product")]
+    out = [_out(i) for i in StockItem.objects.filter(household=request.household).select_related("product")]
     if params.filter == "soon":
         out = [i for i in out if i.expired or i.expiring_soon]
     elif params.filter == "low":
@@ -143,23 +144,24 @@ def create_stock(request, data: StockIn):
     if product is None:
         raise HttpError(404, "Product not found.")
     it = add_to_stock(
-        product=product, quantity=Decimal(str(round(data.quantity, 3))), place=data.place, expires_on=data.expires_on, user=request.user
-    )
+        household=request.household, product=product, quantity=Decimal(str(round(data.quantity, 3))), place=data.place,
+        expires_on=data.expires_on, user=request.user,
+    )  # fmt: skip
     return Status(201, _out(StockItem.objects.select_related("product").get(id=it.id)))
 
 
 @router.get("/stock/{item_id}", response=StockOut)
 def stock_detail(request, item_id: int):
-    return _out(_get(item_id))
+    return _out(_get(request, item_id))
 
 
 @router.put("/stock/{item_id}", response=StockOut)
 def update_stock(request, item_id: int, data: StockPatch):
-    it = _get(item_id)
+    it = _get(request, item_id)
     sent = data.model_fields_set
     if data.place is not None:
         place = data.place.strip()
-        if StockItem.objects.filter(product=it.product, place=place).exclude(id=it.id).exists():
+        if StockItem.objects.filter(household_id=it.household_id, product=it.product, place=place).exclude(id=it.id).exists():
             raise HttpError(409, "This product is already in the stock at that place.")
         it.place = place
     if "expires_on" in sent:
@@ -180,7 +182,7 @@ def update_stock(request, item_id: int, data: StockPatch):
 def adjust_stock(request, item_id: int, data: AdjustIn):
     if data.delta == 0:
         raise HttpError(422, "The change cannot be zero.")
-    it = _get(item_id)
+    it = _get(request, item_id)
     delta = Decimal(str(round(data.delta, 3)))
     actual = max(delta, -it.quantity)  # on ne descend jamais sous zéro ; l'historique garde ce qui a réellement bougé
     if actual != 0:
@@ -192,13 +194,13 @@ def adjust_stock(request, item_id: int, data: AdjustIn):
 
 @router.delete("/stock/{item_id}", response={204: None})
 def delete_stock(request, item_id: int):
-    _get(item_id).delete()
+    _get(request, item_id).delete()
     return Status(204, None)
 
 
 @router.get("/stock/{item_id}/movements", response=list[MovementOut])
 def movements(request, item_id: int):
-    it = _get(item_id)
+    it = _get(request, item_id)
     return [
         MovementOut(id=m.id, delta=float(m.delta), reason=m.reason, created_at=m.created_at.isoformat()) for m in it.movements.all()[:50]
     ]
@@ -216,7 +218,7 @@ def move_checked_to_stock(lst: ShoppingList, user) -> tuple[int, int]:
     moved = 0
     for it in checked:
         if it.product_id:
-            add_to_stock(product=it.product, quantity=it.quantity, user=user, reason=Reason.FROM_LIST)
+            add_to_stock(household=lst.household, product=it.product, quantity=it.quantity, user=user, reason=Reason.FROM_LIST)
             it.delete()
             moved += 1
     lst.save(update_fields=["updated_at"])
@@ -226,7 +228,7 @@ def move_checked_to_stock(lst: ShoppingList, user) -> tuple[int, int]:
 @router.post("/lists/{list_id}/checked-to-stock", response=MovedOut)
 @transaction.atomic
 def checked_to_stock(request, list_id: int):
-    lst = ShoppingList.objects.filter(id=list_id).first()
+    lst = ShoppingList.objects.filter(id=list_id, household=request.household).first()
     if lst is None:
         raise HttpError(404, "List not found.")
     moved, kept = move_checked_to_stock(lst, request.user)

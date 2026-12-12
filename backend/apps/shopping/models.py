@@ -6,6 +6,7 @@ from django.db.models import Q
 class ShoppingList(models.Model):
     """Une liste de courses partagée par le foyer, éventuellement associée à un magasin."""
 
+    household = models.ForeignKey("accounts.Household", on_delete=models.CASCADE, related_name="lists")
     name = models.CharField(max_length=120)
     store = models.ForeignKey("stores.Store", null=True, blank=True, on_delete=models.SET_NULL, related_name="lists")
     archived = models.BooleanField(default=False)

@@ -3,14 +3,13 @@ from django.db.models.functions import Lower
 
 
 class Store(models.Model):
-    """Un magasin du foyer. Coordonnées facultatives : on peut tout saisir à la main."""
+    """Un magasin réel, commun à tous les foyers (ses prix et ses rayons aussi). Coordonnées facultatives."""
 
     name = models.CharField(max_length=120)
     address = models.CharField(max_length=255, blank=True)
     latitude = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True)
     longitude = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True)
     opening_hours = models.CharField(max_length=120, blank=True)
-    favorite = models.BooleanField(default=False)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -18,6 +17,21 @@ class Store(models.Model):
 
     def __str__(self) -> str:
         return self.name
+
+
+class HouseholdStore(models.Model):
+    """« Mes magasins » : les magasins que suit un foyer, et ses favoris."""
+
+    household = models.ForeignKey("accounts.Household", on_delete=models.CASCADE, related_name="store_links")
+    store = models.ForeignKey(Store, on_delete=models.CASCADE, related_name="household_links")
+    favorite = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["household", "store"], name="one_link_per_household_and_store")]
+
+    def __str__(self) -> str:
+        return f"{self.household} → {self.store}"
 
 
 class Aisle(models.Model):

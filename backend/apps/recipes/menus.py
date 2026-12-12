@@ -6,15 +6,15 @@ from dataclasses import dataclass, field
 from datetime import date, timedelta
 from decimal import Decimal
 
-from apps.accounts.models import Household
 from apps.catalog import pricing
 from apps.catalog.models import Product
 from apps.foods import measures
 from apps.foods.models import Food
+from apps.foods.services import avoided_ids
 from apps.inventory.models import StockItem
 from apps.receipts.matching import normalize
 
-from .models import MealSlot, Recipe, RecipeVote
+from .models import MealSlot, Recipe, RecipeVote, owned_utensil_ids, visible_recipes
 
 DAYS = {"week": 7, "month": 28}
 MEALS = ("noon", "evening")
@@ -44,13 +44,12 @@ PANTRY_WORDS = {
 }  # fmt: skip
 
 
-def habits() -> dict:
-    household = Household.get_solo()
+def habits(household) -> dict:
     return household.habits if household else {}
 
 
-def country() -> str:
-    return habits().get("country") or DEFAULT_COUNTRY
+def country(household) -> str:
+    return habits(household).get("country") or DEFAULT_COUNTRY
 
 
 def acceptable(product: Product, home: str) -> bool:
@@ -77,12 +76,13 @@ def tags_of(recipe: Recipe) -> list[str]:
     return tags
 
 
-def profile() -> tuple[dict[str, float], dict[int, int]]:
-    """Score de chaque étiquette, tiré des votes du foyer, et vote direct par recette."""
+def profile(household) -> tuple[dict[str, float], dict[int, int]]:
+    """Score de chaque étiquette, tiré des votes des membres du foyer, et vote direct par recette."""
     totals: Counter[str] = Counter()
     counts: Counter[str] = Counter()
     direct: Counter[int] = Counter()
-    for vote in RecipeVote.objects.select_related("recipe").prefetch_related("recipe__ingredients"):
+    votes = RecipeVote.objects.filter(user__household=household).select_related("recipe").prefetch_related("recipe__ingredients")
+    for vote in votes:
         direct[vote.recipe_id] += vote.value
         for tag in tags_of(vote.recipe):
             totals[tag] += vote.value
@@ -156,23 +156,25 @@ def _dish(recipe: Recipe, prices: dict, scores: dict, direct: dict, at_home: set
     )  # fmt: skip
 
 
-def candidates(home: str) -> list[Dish]:
+def candidates(household, home: str) -> list[Dish]:
     """Les plats admissibles : exclusions strictes d'abord, tout le reste n'est qu'une préférence."""
-    scores, direct = profile()
+    scores, direct = profile(household)
     prices = food_prices(home)
     limit = date.today() + timedelta(days=SOON_DAYS)
     at_home: set[int] = set()
     soon: set[int] = set()
-    for item in StockItem.objects.filter(quantity__gt=0, product__food__isnull=False).select_related("product"):
+    stock = StockItem.objects.filter(household=household, quantity__gt=0, product__food__isnull=False).select_related("product")
+    for item in stock:
         at_home.add(item.product.food_id)
         if item.expires_on and item.expires_on <= limit:
             soon.add(item.product.food_id)
-    avoided = set(Food.objects.filter(avoid=True).values_list("id", flat=True))
+    avoided = avoided_ids(household)
+    owned = owned_utensil_ids(household)
     out = []
-    for recipe in Recipe.objects.filter(meal_type="main").prefetch_related("ingredients__food", "utensils"):
+    for recipe in visible_recipes(household).filter(meal_type="main").prefetch_related("ingredients__food", "utensils"):
         if direct.get(recipe.id, 0) < 0:
             continue
-        if any(not u.owned for u in recipe.utensils.all()):
+        if any(u.id not in owned for u in recipe.utensils.all()):
             continue
         if any(i.food_id in avoided for i in recipe.ingredients.all()):
             continue
@@ -182,6 +184,7 @@ def candidates(home: str) -> list[Dish]:
 
 @dataclass
 class Options:
+    household: object
     start: date
     days: int
     people: int
@@ -256,9 +259,10 @@ def _fill(options: Options, dishes: list[Dish], taken: set[tuple[date, str]], co
 
 def propose(options: Options) -> tuple[Plan, bool]:
     """Sans budget, le premier passage suffit. Avec budget, le coût pèse de plus en plus lourd jusqu'à tenir la somme."""
-    dishes = candidates(country())
+    dishes = candidates(options.household, country(options.household))
     end = options.start + timedelta(days=options.days)
-    taken = set(MealSlot.objects.filter(day__gte=options.start, day__lt=end).values_list("day", "meal"))
+    slots = MealSlot.objects.filter(household=options.household, day__gte=options.start, day__lt=end)
+    taken = set(slots.values_list("day", "meal"))
     if not dishes:
         return Plan(), False
     weights = COST_WEIGHTS[options.mode]

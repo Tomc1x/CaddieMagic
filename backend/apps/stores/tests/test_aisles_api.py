@@ -4,14 +4,15 @@ from decimal import Decimal
 import pytest
 
 from apps.catalog.models import PriceReading, Product
-from apps.stores.models import Aisle, ProductAisle, Store
+from apps.core.testing import make_store
+from apps.stores.models import Aisle, ProductAisle
 
 pytestmark = pytest.mark.django_db
 
 
 @pytest.fixture
 def store():
-    return Store.objects.create(name="Marché du Centre")
+    return make_store(name="Marché du Centre")
 
 
 def aisle(store, name, position):
@@ -62,7 +63,7 @@ class TestCrud:
         assert member.post_json(f"/stores/{store.id}/aisles", {"name": "dairy"}).status_code == 409
 
     def test_same_name_is_fine_in_another_store(self, member, store):
-        other = Store.objects.create(name="Nord")
+        other = make_store(name="Nord")
         aisle(store, "Dairy", 1)
         assert member.post_json(f"/stores/{other.id}/aisles", {"name": "Dairy"}).status_code == 201
 
@@ -103,7 +104,7 @@ class TestOrder:
     @pytest.mark.parametrize("bad", ["missing", "extra", "duplicate", "foreign"])
     def test_order_must_list_exactly_the_stores_aisles(self, member, store, bad):
         a, b = aisle(store, "A", 1), aisle(store, "B", 2)
-        foreign = aisle(Store.objects.create(name="Nord"), "Z", 1)
+        foreign = aisle(make_store(name="Nord"), "Z", 1)
         ids = {"missing": [a.id], "extra": [a.id, b.id, 9999], "duplicate": [a.id, a.id], "foreign": [a.id, foreign.id]}[bad]
         assert member.put_json(f"/stores/{store.id}/aisles/order", {"ids": ids}).status_code == 422
         assert [x["name"] for x in member.get_json(f"/stores/{store.id}/aisles").json()] == ["A", "B"]
@@ -123,7 +124,7 @@ class TestProducts:
 
     def test_rejects_an_aisle_from_another_store_and_unknown_ids(self, member, store):
         p = milk()
-        foreign = aisle(Store.objects.create(name="Nord"), "Z", 1)
+        foreign = aisle(make_store(name="Nord"), "Z", 1)
         assert member.put_json(f"/stores/{store.id}/products/{p.id}/aisle", {"aisle_id": foreign.id}).status_code == 422
         assert member.put_json(f"/stores/{store.id}/products/9999/aisle", {"aisle_id": None}).status_code == 404
         assert member.put_json(f"/stores/999/products/{p.id}/aisle", {"aisle_id": None}).status_code == 404
@@ -139,7 +140,7 @@ class TestProducts:
         PriceReading.objects.create(product=priced, store=store, price=Decimal("1.15"), observed_on=date(2026, 10, 30))
         ProductAisle.objects.create(store=store, product=placed, aisle=a)
         PriceReading.objects.create(
-            product=ignored, store=Store.objects.create(name="Nord"), price=Decimal("2"), observed_on=date(2026, 10, 1)
+            product=ignored, store=make_store(name="Nord"), price=Decimal("2"), observed_on=date(2026, 10, 1)
         )
         r = member.get_json(f"/stores/{store.id}/products").json()
         by_name = {x["name"]: x for x in r}

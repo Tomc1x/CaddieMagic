@@ -9,7 +9,6 @@ from types import SimpleNamespace
 from django.db.models import Min, Sum
 from django.utils import timezone
 
-from apps.accounts.models import Household
 from apps.catalog.models import PriceReading
 from apps.foods import services as foods
 from apps.inventory.models import Reason, StockItem, StockMovement
@@ -17,6 +16,7 @@ from apps.receipts.models import Receipt, Status
 from apps.recipes.services import week_needs
 from apps.shopping import totals
 from apps.shopping.models import ListItem
+from apps.stores.api import household_stores
 from apps.stores.models import Store
 
 from .models import PlannedTrip
@@ -63,13 +63,15 @@ def _days_left(item: StockItem, used: Decimal, first_use, now) -> int:
     return int(item.quantity / (-used / period))
 
 
-def _candidates(start: date) -> tuple[dict[str, Item], list[tuple[str, int]]]:
+def _candidates(household, start: date) -> tuple[dict[str, Item], list[tuple[str, int]]]:
     now = timezone.now()
-    used = StockMovement.objects.filter(reason=Reason.USED, created_at__gte=now - timedelta(days=HISTORY_DAYS))
+    used = StockMovement.objects.filter(
+        item__household=household, reason=Reason.USED, created_at__gte=now - timedelta(days=HISTORY_DAYS)
+    )
     consumption = {row["item_id"]: row for row in used.values("item_id").annotate(total=Sum("delta"), first=Min("created_at"))}
     items: dict[str, Item] = {}
     soonest: list[tuple[str, int]] = []
-    for s in StockItem.objects.select_related("product"):
+    for s in StockItem.objects.filter(household=household).select_related("product"):
         key = f"p{s.product_id}"
         if s.min_quantity > 0 and s.quantity <= s.min_quantity:
             items[key] = Item(s.product.name, s.product_id, Decimal(max(1, math.ceil(s.min_quantity - s.quantity))), "low")
@@ -79,17 +81,17 @@ def _candidates(start: date) -> tuple[dict[str, Item], list[tuple[str, int]]]:
         if left is not None and left <= HORIZON_DAYS:
             items[key] = Item(s.product.name, s.product_id, Decimal(1), "runout")
             soonest.append((s.product.name, left))
-    for need in week_needs(start):
+    for need in week_needs(household, start):
         key = f"p{need.product_id}" if need.product_id else need.name.lower()
         items.setdefault(key, Item(need.name, need.product_id, need.quantity, "planner", need.food, need.missing or need.amount, need.note))
-    for level in foods.levels():
+    for level in foods.levels(household):
         if level.low:
             items.setdefault(f"f{level.food.id}", Item(level.food.label, None, Decimal(1), "low", level.food, level.to_buy))
     return items, soonest
 
 
-def _not_listed(items: dict[str, Item]) -> list[Item]:
-    open_items = ListItem.objects.filter(list__archived=False, checked=False)
+def _not_listed(household, items: dict[str, Item]) -> list[Item]:
+    open_items = ListItem.objects.filter(list__household=household, list__archived=False, checked=False)
     products = set(open_items.exclude(product=None).values_list("product_id", flat=True))
     labels = {x.lower() for x in open_items.filter(product=None).values_list("label", flat=True)}
     listed_foods = set(open_items.exclude(food=None).values_list("food_id", flat=True))
@@ -100,8 +102,8 @@ def _not_listed(items: dict[str, Item]) -> list[Item]:
     ]
 
 
-def _pick_store(s: Suggestion) -> None:
-    stores = list(Store.objects.all())
+def _pick_store(household, s: Suggestion) -> None:
+    stores = list(household_stores(household))
     known = [SimpleNamespace(product_id=i.product_id, quantity=i.quantity) for i in s.items if i.product_id]
     if not stores or not known:
         return
@@ -115,14 +117,13 @@ def _pick_store(s: Suggestion) -> None:
     s.reasons.append({"code": "cheapest", "store": s.store.name, "amount": s.saving or 0})
 
 
-def suggest(after: date | None = None) -> Suggestion:
+def suggest(household, after: date | None = None) -> Suggestion:
     today = date.today()
     start = max(today, after + timedelta(days=1)) if after else today
-    candidates, soonest = _candidates(start)
-    s = Suggestion(items=_not_listed(candidates))
+    candidates, soonest = _candidates(household, start)
+    s = Suggestion(items=_not_listed(household, candidates))
     if not s.items:
         return s
-    household = Household.get_solo()
     usual = (household.habits if household else {}).get("shopping_days", [])
     day = _next_day(start, usual)
     if day:
@@ -137,14 +138,14 @@ def suggest(after: date | None = None) -> Suggestion:
     if soonest:
         name, left = min(soonest, key=lambda x: x[1])
         s.reasons.append({"code": "runout", "name": name, "days": left})
-    _pick_store(s)
+    _pick_store(household, s)
     return s
 
 
-def alerts(prefs: dict[str, bool]) -> list[dict]:
+def alerts(household, prefs: dict[str, bool]) -> list[dict]:
     today = date.today()
     out: list[dict] = []
-    stock = list(StockItem.objects.select_related("product"))
+    stock = list(StockItem.objects.filter(household=household).select_related("product"))
     if prefs["expiry"]:
         for s in stock:
             if s.expires_on and s.expires_on <= today + timedelta(days=SOON_DAYS):
@@ -156,11 +157,12 @@ def alerts(prefs: dict[str, bool]) -> list[dict]:
             for s in stock
             if s.min_quantity > 0 and s.quantity <= s.min_quantity
         ]
-        out += [{"kind": "low", "name": x.food.label, "link": f"/foods/{x.food.id}"} for x in foods.levels() if x.low]
+        out += [{"kind": "low", "name": x.food.label, "link": f"/foods/{x.food.id}"} for x in foods.levels(household) if x.low]
     if prefs["price"]:
-        out += _price_alerts(today)
+        out += _price_alerts(household, today)
     if prefs["trip"]:
-        for t in PlannedTrip.objects.select_related("store").filter(day__gte=today, day__lte=today + timedelta(days=TRIP_NOTICE_DAYS)):
+        soon = today + timedelta(days=TRIP_NOTICE_DAYS)
+        for t in PlannedTrip.objects.select_related("store").filter(household=household, day__gte=today, day__lte=soon):
             out.append(
                 {
                     "kind": "trip",
@@ -171,14 +173,28 @@ def alerts(prefs: dict[str, bool]) -> list[dict]:
             )
     out += [
         {"kind": "receipt", "name": "", "date": r.purchased_on.isoformat(), "link": f"/receipts/{r.id}"}
-        for r in Receipt.objects.filter(status=Status.DRAFT)
+        for r in Receipt.objects.filter(household=household, status=Status.DRAFT)
     ]
     return out
 
 
-def _price_alerts(today: date) -> list[dict]:
-    """Variation notable entre les deux derniers relevés d'un produit dans un magasin."""
-    recent = PriceReading.objects.select_related("product", "store").filter(observed_on__gte=today - timedelta(days=PRICE_WINDOW_DAYS))
+def _followed_products(household) -> set[int]:
+    """Les produits qui concernent le foyer : en stock, sur ses listes, ou déjà achetés."""
+    stock = StockItem.objects.filter(household=household).values_list("product_id", flat=True)
+    listed = ListItem.objects.filter(list__household=household, product__isnull=False).values_list("product_id", flat=True)
+    return set(stock) | set(listed) | set(foods.purchases(household))
+
+
+def _price_alerts(household, today: date) -> list[dict]:
+    """Variation notable entre les deux derniers relevés d'un produit suivi par le foyer, dans l'un de ses magasins.
+
+    Les prix sont communs à tous les foyers : on ne signale que ce qui concerne celui-ci.
+    """
+    recent = PriceReading.objects.select_related("product", "store").filter(
+        observed_on__gte=today - timedelta(days=PRICE_WINDOW_DAYS),
+        store__household_links__household=household,
+        product_id__in=_followed_products(household),
+    )
     by_pair: dict[tuple[int, int], list[PriceReading]] = {}
     for r in recent.order_by("observed_on", "id"):
         by_pair.setdefault((r.product_id, r.store_id), []).append(r)

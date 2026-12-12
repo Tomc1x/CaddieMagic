@@ -6,6 +6,7 @@ from django.db.models import Q
 class StockItem(models.Model):
     """Ce que le foyer a en réserve : un produit à un emplacement (frigo, placard…). Quantité en nombre de conditionnements."""
 
+    household = models.ForeignKey("accounts.Household", on_delete=models.CASCADE, related_name="stock_items")
     product = models.ForeignKey("catalog.Product", on_delete=models.CASCADE, related_name="stock_items")
     quantity = models.DecimalField(max_digits=8, decimal_places=3, default=1)
     place = models.CharField(max_length=60, blank=True)
@@ -16,7 +17,7 @@ class StockItem(models.Model):
     class Meta:
         ordering = ["place", "product__name", "id"]
         constraints = [
-            models.UniqueConstraint(fields=["product", "place"], name="one_stock_line_per_product_and_place"),
+            models.UniqueConstraint(fields=["household", "product", "place"], name="one_stock_line_per_household_product_and_place"),
             models.CheckConstraint(condition=Q(quantity__gte=0), name="stock_quantity_not_negative"),
         ]
 

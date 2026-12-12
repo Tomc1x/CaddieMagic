@@ -5,11 +5,11 @@ import pytest
 from django.core.files.uploadedfile import SimpleUploadedFile
 
 from apps.catalog.models import PriceReading, Product
+from apps.core.testing import home, make_store
 from apps.inventory.models import StockItem, StockMovement
 from apps.receipts import ocr
 from apps.receipts.models import Receipt, ReceiptAlias
 from apps.shopping.models import ListItem, ShoppingList
-from apps.stores.models import Store
 
 pytestmark = pytest.mark.django_db
 
@@ -30,10 +30,10 @@ def product(name, **over):
 
 
 @pytest.fixture
-def world():
+def world(household):
     """Liste : Nutella coché, lait non coché, coca non coché, chips coché (pas sur le ticket). Beurre connu mais hors liste."""
-    store = Store.objects.create(name="Carrefour Market")
-    lst = ShoppingList.objects.create(name="Saturday shop", store=store)
+    store = make_store(name="Carrefour Market")
+    lst = ShoppingList.objects.create(household=home(), name="Saturday shop", store=store)
     nutella, milk, coca, chips = product("Nutella"), product("Lait demi-écrémé"), product("Coca-Cola Original"), product("Chips nature")
     butter = product("Beurre doux")
     ListItem.objects.create(list=lst, product=nutella, label="Nutella", checked=True)
@@ -80,7 +80,7 @@ class TestCompare:
         assert world.lst.items.filter(checked=True).count() == 2
 
     def test_a_learned_receipt_label_is_recognised_next_time(self, member, world, read):
-        ReceiptAlias.objects.create(text="snickers", product=product("Snickers barre"))
+        ReceiptAlias.objects.create(household=home(), text="snickers", product=product("Snickers barre"))
         assert by_label(upload(member, world.lst).json())["SNICKERS 50G"]["state"] == "known"
 
     def test_a_different_size_is_not_the_item_of_the_list(self, member, world, read):
@@ -154,7 +154,7 @@ class TestReview:
 
     def test_a_list_item_from_another_list_is_refused(self, member, world, read):
         b = self.draft(member, world)
-        other = ShoppingList.objects.create(name="Other")
+        other = ShoppingList.objects.create(household=home(), name="Other")
         item = ListItem.objects.create(list=other, label="x")
         line = by_label(b)["SNICKERS 50G"]
         assert member.put_json(f"/receipts/{b['id']}/lines/{line['id']}", {"list_item_id": item.id}).status_code == 422
@@ -168,7 +168,7 @@ class TestReview:
 
     def test_change_store_and_date(self, member, world, read):
         b = self.draft(member, world)
-        other = Store.objects.create(name="Bio & Co")
+        other = make_store(name="Bio & Co")
         r = member.put_json(f"/receipts/{b['id']}", {"store_id": other.id, "purchased_on": "2026-11-01"})
         assert (r.json()["store_id"], r.json()["purchased_on"]) == (other.id, "2026-11-01")
 

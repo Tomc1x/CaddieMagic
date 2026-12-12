@@ -12,7 +12,8 @@ from django.core.validators import validate_email
 from django.db import transaction
 from django.utils import timezone
 
-from .models import Household, Invitation, PasswordReset, Role, User
+from . import mail
+from .models import Household, Invitation, JoinRequest, JoinStatus, PasswordReset, Role, User
 
 MAX_FAILED_LOGINS = 5
 DEFAULT_HOUSEHOLD_NAMES = {"en": "My household", "fr": "Mon foyer"}
@@ -45,41 +46,129 @@ def _check_password(password: str, user: User | None = None) -> None:
         raise ServiceError(422, "This password is not strong enough.", list(e.messages)) from None
 
 
+def can_create_household() -> bool:
+    """Un foyer de plus est possible : en mode multi-foyer, ou tant que l'instance n'en a aucun."""
+    return settings.MULTI_HOUSEHOLD or not Household.objects.exists()
+
+
+def _default_name(lang: str) -> str:
+    return DEFAULT_HOUSEHOLD_NAMES.get(lang, DEFAULT_HOUSEHOLD_NAMES["en"])
+
+
 @transaction.atomic
 def signup(*, name: str, email: str, password: str, language: str = "en", invite_token: str | None = None) -> User:
     """Crée un compte.
 
-    - Premier compte de l'instance : devient admin et crée le foyer.
-    - Ensuite : uniquement via une invitation valide pour cet e-mail,
-      ou si `ALLOW_OPEN_SIGNUP` est activé.
+    - Avec une invitation valide pour cet e-mail : rejoint directement le foyer qui invite.
+    - Mode multi-foyer : inscription libre ; le compte choisit ensuite de créer ou de rejoindre un foyer.
+    - Un seul foyer : le premier compte devient admin et crée le foyer ; ensuite, sur invitation
+      (ou rejoint le foyer si `ALLOW_OPEN_SIGNUP` est activé).
     """
     email = _check_email(email)
     if User.objects.filter(email=email).exists():
         raise ServiceError(409, "An account already exists for this email.")
     lang = language if language in {"en", "fr"} else "en"
 
-    household = Household.get_solo()
-    if household is None:  # amorçage de l'instance
-        _check_password(password)
-        household = Household.objects.create(name=DEFAULT_HOUSEHOLD_NAMES.get(lang, DEFAULT_HOUSEHOLD_NAMES["en"]))
-        return User.objects.create_user(email, password, name=name.strip(), household=household, role=Role.ADMIN, language=lang)
-
-    role = Role.MEMBER
-    invitation = None
     if invite_token:
         invitation = Invitation.find_valid(invite_token)
         if invitation is None or invitation.email != email:
             raise ServiceError(403, "This invitation is invalid or has expired.")
-        role = invitation.role
-    elif not settings.ALLOW_OPEN_SIGNUP:
-        raise ServiceError(403, "Sign-up is by invitation only. Ask your household admin.")
-
-    _check_password(password)
-    user = User.objects.create_user(email, password, name=name.strip(), household=household, role=role, language=lang)
-    if invitation:
+        _check_password(password)
+        user = User.objects.create_user(
+            email, password, name=name.strip(), household=invitation.household, role=invitation.role, language=lang
+        )
         invitation.accepted_at = timezone.now()
         invitation.save(update_fields=["accepted_at"])
-    return user
+        return user
+
+    if settings.MULTI_HOUSEHOLD:
+        _check_password(password)
+        return User.objects.create_user(email, password, name=name.strip(), household=None, role=Role.MEMBER, language=lang)
+
+    if not Household.objects.exists():  # amorçage de l'instance
+        _check_password(password)
+        household = Household.objects.create(name=_default_name(lang))
+        return User.objects.create_user(email, password, name=name.strip(), household=household, role=Role.ADMIN, language=lang)
+
+    if not settings.ALLOW_OPEN_SIGNUP:
+        raise ServiceError(403, "Sign-up is by invitation only. Ask your household admin.")
+    _check_password(password)
+    oldest = Household.objects.order_by("id").first()
+    return User.objects.create_user(email, password, name=name.strip(), household=oldest, role=Role.MEMBER, language=lang)
+
+
+# ───────── Créer ou rejoindre un foyer ─────────
+def normalize_code(code: str) -> str:
+    raw = "".join(c for c in code.upper() if c.isalnum())
+    return f"{raw[:3]}-{raw[3:]}" if len(raw) == 6 else raw
+
+
+def _without_household(user: User) -> None:
+    if user.household_id is not None:
+        raise ServiceError(409, "You already belong to a household.")
+
+
+@transaction.atomic
+def create_household(*, user: User, name: str = "", people_count: int = 1) -> Household:
+    """Le compte crée son foyer et en devient l'admin."""
+    _without_household(user)
+    if not can_create_household():
+        raise ServiceError(403, "This instance can't have another household.")
+    household = Household.objects.create(name=name.strip()[:120] or _default_name(user.language), people_count=max(1, people_count))
+    JoinRequest.objects.filter(user=user, status=JoinStatus.PENDING).delete()
+    user.household, user.role = household, Role.ADMIN
+    user.save(update_fields=["household", "role"])
+    return household
+
+
+@transaction.atomic
+def request_join(*, user: User, code: str, base_url: str = "") -> JoinRequest:
+    """Demande à rejoindre le foyer de ce code ; ses admins sont prévenus et décident."""
+    _without_household(user)
+    household = Household.objects.filter(join_code=normalize_code(code)).first()
+    if household is None:
+        raise ServiceError(404, "No household has this code.")
+    JoinRequest.objects.filter(user=user, status=JoinStatus.PENDING).delete()
+    req = JoinRequest.objects.create(household=household, user=user)
+    mail.join_requested(req, base_url)
+    return req
+
+
+def pending_request(user: User) -> JoinRequest | None:
+    return JoinRequest.objects.select_related("household").filter(user=user, status=JoinStatus.PENDING).first()
+
+
+def cancel_join(*, user: User) -> None:
+    JoinRequest.objects.filter(user=user, status=JoinStatus.PENDING).delete()
+
+
+@transaction.atomic
+def decide_join(*, household: Household, actor: User, request_id: int, accept: bool, base_url: str = "") -> JoinRequest:
+    req = (
+        JoinRequest.objects.select_for_update()
+        .select_related("user")
+        .filter(id=request_id, household=household, status=JoinStatus.PENDING)
+        .first()
+    )
+    if req is None:
+        raise ServiceError(404, "Request not found.")
+    user = req.user
+    if accept:
+        if user.household_id is not None:
+            raise ServiceError(409, "This person already belongs to a household.")
+        user.household, user.role = household, Role.MEMBER
+        user.save(update_fields=["household", "role"])
+    req.status = JoinStatus.ACCEPTED if accept else JoinStatus.REFUSED
+    req.decided_at, req.decided_by = timezone.now(), actor
+    req.save(update_fields=["status", "decided_at", "decided_by"])
+    mail.join_decided(req, base_url)
+    return req
+
+
+def regenerate_code(household: Household) -> Household:
+    household.join_code = Household.unused_code()
+    household.save(update_fields=["join_code"])
+    return household
 
 
 def login(*, request, email: str, password: str) -> User:
@@ -121,17 +210,24 @@ def remove_member(*, household: Household, actor: User, target: User) -> None:
         raise ServiceError(409, "You can't remove yourself.")
     if target.role == Role.ADMIN and admin_count(household) <= 1:
         raise ServiceError(409, "The household needs at least one admin.")
+    if settings.MULTI_HOUSEHOLD:  # le compte reste : il pourra créer ou rejoindre un autre foyer
+        target.household, target.role = None, Role.MEMBER
+        target.save(update_fields=["household", "role"])
+        return
     target.delete()
 
 
-def invite(*, household: Household, actor: User, email: str, role: str) -> tuple[Invitation, str]:
+def invite(*, household: Household, actor: User, email: str, role: str, base_url: str = "") -> tuple[Invitation, str, bool]:
+    """Crée l'invitation ; l'envoie par e-mail si un SMTP est configuré. Renvoie (invitation, jeton, envoyée)."""
     email = _check_email(email)
     if role not in Role.values:
         raise ServiceError(422, "Unknown role.")
     if User.objects.filter(email=email).exists():
         raise ServiceError(409, "This person already has an account.")
     Invitation.objects.filter(household=household, email=email, accepted_at__isnull=True).delete()
-    return Invitation.issue(household=household, email=email, role=role, invited_by=actor)
+    inv, token = Invitation.issue(household=household, email=email, role=role, invited_by=actor)
+    sent = mail.invitation(inv, token, base_url, language=actor.language)
+    return inv, token, sent
 
 
 # ───────── Réinitialisation de mot de passe ─────────
@@ -174,7 +270,7 @@ def request_reset_by_email(*, email: str, base_url: str) -> None:
     minutes = settings.PASSWORD_RESET_EMAIL_TTL_MINUTES
     _, token = PasswordReset.issue(user=user, ttl=timedelta(minutes=minutes))
     subject, body = _RESET_MAIL.get(user.language, _RESET_MAIL["en"])
-    link = f"{base_url.rstrip('/')}/reset-password?token={token}"
+    link = f"{mail.base(base_url)}/reset-password?token={token}"
     send_mail(subject, body.format(name=user.name or user.email, minutes=minutes, link=link), settings.DEFAULT_FROM_EMAIL, [user.email])
 
 

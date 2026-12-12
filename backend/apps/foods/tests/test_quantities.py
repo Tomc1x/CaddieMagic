@@ -4,13 +4,13 @@ from types import SimpleNamespace
 import pytest
 
 from apps.catalog.models import PriceReading, Product
+from apps.core.testing import home, make_store
 from apps.foods import measures, services
 from apps.foods.measures import Amount
 from apps.inventory.models import Reason, StockItem, StockMovement
 from apps.receipts.models import Receipt, ReceiptLine
 from apps.recipes.models import MealSlot, Recipe, RecipeIngredient
 from apps.shopping.models import ListItem, ShoppingList
-from apps.stores.models import Store
 
 pytestmark = pytest.mark.django_db
 
@@ -81,7 +81,7 @@ def product(name, quantity="250", unit="g", f=None, **over):
 
 
 def stock(p, qty=1, place=""):
-    return StockItem.objects.create(product=p, quantity=Decimal(str(qty)), place=place)
+    return StockItem.objects.create(household=home(), product=p, quantity=Decimal(str(qty)), place=place)
 
 
 def bought(p, days_ago=1):
@@ -163,9 +163,9 @@ class TestChoices:
     def test_a_receipt_also_counts_as_bought_most_recent_first(self, member):
         butter = food("Beurre")
         old, recent = product("Ancien", f=butter), product("Récent", f=butter)
-        r = Receipt.objects.create(purchased_on="2026-01-01", status="confirmed")
+        r = Receipt.objects.create(household=home(), purchased_on="2026-01-01", status="confirmed")
         ReceiptLine.objects.create(receipt=r, label="x", price=1, product=old, decision="accepted")
-        r2 = Receipt.objects.create(purchased_on="2026-03-01", status="confirmed")
+        r2 = Receipt.objects.create(household=home(), purchased_on="2026-03-01", status="confirmed")
         ReceiptLine.objects.create(receipt=r2, label="y", price=1, product=recent, decision="accepted")
         b = member.get_json(f"/recipes/{recipe(butter).id}/missing").json()
         assert [p["name"] for p in b[0]["products"]] == ["Récent", "Ancien"]
@@ -173,7 +173,7 @@ class TestChoices:
     def test_a_draft_receipt_does_not_count(self, member):
         butter = food("Beurre")
         p = product("Brouillon", f=butter)
-        r = Receipt.objects.create(purchased_on="2026-01-01")
+        r = Receipt.objects.create(household=home(), purchased_on="2026-01-01")
         ReceiptLine.objects.create(receipt=r, label="x", price=1, product=p, decision="accepted")
         assert member.get_json(f"/recipes/{recipe(butter).id}/missing").json()[0]["products"] == []
 
@@ -181,7 +181,7 @@ class TestChoices:
         butter = food("Beurre")
         p = product("Président", f=butter)
         bought(p)
-        PriceReading.objects.create(product=p, store=Store.objects.create(name="Nord"), price=Decimal("2.50"))
+        PriceReading.objects.create(product=p, store=make_store(name="Nord"), price=Decimal("2.50"))
         row = member.get_json(f"/recipes/{recipe(butter).id}/missing").json()[0]["products"][0]
         assert (row["price"], row["unit_price"], row["unit_label"]) == (2.5, 10.0, "/kg")
 
@@ -193,7 +193,7 @@ class TestChoices:
 
 class TestToList:
     def lst(self):
-        return ShoppingList.objects.create(name="Samedi")
+        return ShoppingList.objects.create(household=home(), name="Samedi")
 
     def test_the_chosen_product_arrives_with_its_packs(self, member):
         butter = food("Beurre")
@@ -262,13 +262,13 @@ class TestWeekNeeds:
         butter = food("Beurre")
         stock(product("Président", "500", f=butter))
         for i, day in enumerate(("2026-11-03", "2026-11-04")):
-            MealSlot.objects.create(day=day, meal="evening", recipe=recipe(butter, "300", name=f"R{i}"), people=2)
+            MealSlot.objects.create(household=home(), day=day, meal="evening", recipe=recipe(butter, "300", name=f"R{i}"), people=2)
         member.post_json("/planner/shopping-list", {"start": "2026-11-02", "name": "S"})
         assert ListItem.objects.get().needed_amount == 100  # chacune tient seule, pas les deux
 
     def test_the_week_keeps_foods_without_a_brand(self, member):
         butter = food("Beurre")
-        MealSlot.objects.create(day="2026-11-03", meal="evening", recipe=recipe(butter), people=2)
+        MealSlot.objects.create(household=home(), day="2026-11-03", meal="evening", recipe=recipe(butter), people=2)
         member.post_json("/planner/shopping-list", {"start": "2026-11-02", "name": "S"})
         item = ListItem.objects.get()
         assert (item.food, item.product, item.needed_amount) == (butter, None, 300)
@@ -277,7 +277,7 @@ class TestWeekNeeds:
 class TestScanReplaces:
     def setup_item(self, amount="500", kind="mass"):
         butter = food("Beurre")
-        lst = ShoppingList.objects.create(name="Samedi")
+        lst = ShoppingList.objects.create(household=home(), name="Samedi")
         item = ListItem.objects.create(list=lst, food=butter, label="Beurre", needed_amount=Decimal(amount), needed_kind=kind)
         return butter, lst, item
 

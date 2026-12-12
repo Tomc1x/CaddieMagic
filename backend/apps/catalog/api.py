@@ -8,7 +8,7 @@ from django.db.models import Q
 from ninja import Field, Query, Router, Schema, Status
 from ninja.errors import HttpError
 
-from apps.core.auth import require_admin
+from apps.core.auth import can_delete_price, require_moderator
 from apps.foods import services as foods
 from apps.foods.api import FoodRef
 from apps.stores.models import Store
@@ -267,7 +267,7 @@ def update_quality(request, product_id: int, data: QualityIn):
 
 @router.delete("/products/{product_id}", response={204: None})
 def delete(request, product_id: int):
-    require_admin(request)  # supprime aussi tout l'historique de prix
+    require_moderator(request)  # fiche commune à tous les foyers : supprime aussi tout l'historique de prix
     _get(product_id).delete()
     return Status(204, None)
 
@@ -308,7 +308,7 @@ def _price_out(p: Product, r: PriceReading, user=None) -> PriceOut:
     return PriceOut(
         id=r.id, store_id=r.store_id, price=float(r.price), observed_on=r.observed_on.isoformat(), source=r.source,
         unit_price=float(value), unit_label=label,
-        can_delete=bool(user and (r.created_by_id == user.id or getattr(user, "is_household_admin", False))),
+        can_delete=bool(user and can_delete_price(user, r)),
     )  # fmt: skip
 
 
@@ -339,10 +339,10 @@ def add_price(request, product_id: int, data: PriceIn):
 
 @router.delete("/products/{product_id}/prices/{price_id}", response={204: None})
 def delete_price(request, product_id: int, price_id: int):
-    r = PriceReading.objects.filter(id=price_id, product_id=product_id).first()
+    r = PriceReading.objects.select_related("created_by").filter(id=price_id, product_id=product_id).first()
     if r is None:
         raise HttpError(404, "Price not found.")
-    if r.created_by_id != request.user.id:
-        require_admin(request)  # sinon : seulement l'auteur ou un admin
+    if not can_delete_price(request.user, r):
+        raise HttpError(403, "Admins only.")
     r.delete()
     return Status(204, None)

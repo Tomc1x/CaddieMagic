@@ -1,5 +1,5 @@
 from django.db import IntegrityError
-from django.db.models import Count, Max
+from django.db.models import Count, Max, Q
 from ninja import Field, Router, Schema, Status
 from ninja.errors import HttpError
 
@@ -7,7 +7,7 @@ from apps.core.auth import require_admin
 
 from . import aisles as aisle_rules
 from .geo import distance_km
-from .models import Aisle, ProductAisle, Store
+from .models import Aisle, HouseholdStore, ProductAisle, Store
 
 router = Router(tags=["stores"])
 
@@ -45,11 +45,31 @@ def _clean(data: StoreIn) -> dict:
         "latitude": data.latitude,
         "longitude": data.longitude,
         "opening_hours": data.opening_hours.strip(),
-        "favorite": data.favorite,
     }
 
 
-def _out(s: Store, distance: float | None = None) -> StoreOut:
+def household_store_ids(household) -> set[int]:
+    """Les magasins que suit ce foyer (« mes magasins »)."""
+    return set(HouseholdStore.objects.filter(household=household).values_list("store_id", flat=True))
+
+
+def household_stores(household):
+    return Store.objects.filter(household_links__household=household)
+
+
+def _follow(household, store: Store, favorite: bool | None = None) -> HouseholdStore:
+    link, _ = HouseholdStore.objects.get_or_create(household=household, store=store)
+    if favorite is not None and link.favorite != favorite:
+        link.favorite = favorite
+        link.save(update_fields=["favorite"])
+    return link
+
+
+def _favorites(household) -> set[int]:
+    return set(HouseholdStore.objects.filter(household=household, favorite=True).values_list("store_id", flat=True))
+
+
+def _out(s: Store, distance: float | None = None, favorite: bool = False) -> StoreOut:
     return StoreOut(
         id=s.id,
         name=s.name,
@@ -57,27 +77,45 @@ def _out(s: Store, distance: float | None = None) -> StoreOut:
         latitude=float(s.latitude) if s.latitude is not None else None,
         longitude=float(s.longitude) if s.longitude is not None else None,
         opening_hours=s.opening_hours,
-        favorite=s.favorite,
+        favorite=favorite,
         distance_km=distance,
     )
+
+
+def _check_position(lat: float | None, lng: float | None) -> None:
+    if (lat is None) != (lng is None):
+        raise HttpError(422, "Latitude and longitude go together.")
+    if lat is not None and not (-90 <= lat <= 90 and -180 <= lng <= 180):
+        raise HttpError(422, "Invalid position.")
+
+
+def _ranked(stores, favorites: set[int], lat: float | None, lng: float | None) -> list[StoreOut]:
+    out = []
+    for s in stores:
+        d = None
+        if lat is not None and s.latitude is not None:
+            d = round(distance_km(lat, lng, float(s.latitude), float(s.longitude)), 2)
+        out.append(_out(s, d, s.id in favorites))
+    if lat is not None:
+        out.sort(key=lambda s: (s.distance_km is None, s.distance_km or 0, s.name))
+    return out
 
 
 @router.get("/stores", response=list[StoreOut])
 def list_stores(request, lat: float | None = None, lng: float | None = None):
     """Magasins du foyer. Avec `lat`/`lng` (position de l'utilisateur) : distance et tri du plus proche au plus loin."""
-    if (lat is None) != (lng is None):
-        raise HttpError(422, "Latitude and longitude go together.")
-    if lat is not None and not (-90 <= lat <= 90 and -180 <= lng <= 180):
-        raise HttpError(422, "Invalid position.")
-    out = []
-    for s in Store.objects.all():
-        d = None
-        if lat is not None and s.latitude is not None:
-            d = round(distance_km(lat, lng, float(s.latitude), float(s.longitude)), 2)
-        out.append(_out(s, d))
-    if lat is not None:
-        out.sort(key=lambda s: (s.distance_km is None, s.distance_km or 0, s.name))
-    return out
+    _check_position(lat, lng)
+    return _ranked(household_stores(request.household), _favorites(request.household), lat, lng)
+
+
+@router.get("/stores/directory", response=list[StoreOut])
+def directory(request, q: str = "", lat: float | None = None, lng: float | None = None):
+    """Les magasins connus de tous les foyers que ce foyer ne suit pas encore, pour les ajouter sans les ressaisir."""
+    _check_position(lat, lng)
+    rows = Store.objects.exclude(id__in=household_store_ids(request.household))
+    if q.strip():
+        rows = rows.filter(Q(name__icontains=q.strip()) | Q(address__icontains=q.strip()))
+    return _ranked(rows[:50], set(), lat, lng)
 
 
 @router.post("/stores", response={201: StoreOut})
@@ -85,26 +123,36 @@ def create_store(request, data: StoreIn):
     store = Store.objects.create(**_clean(data))
     if data.default_aisles:
         aisle_rules.seed_default_aisles(store, request.user.language)
-    return Status(201, _out(store))
+    _follow(request.household, store, data.favorite)
+    return Status(201, _out(store, favorite=data.favorite))
+
+
+@router.post("/stores/{store_id}/follow", response={201: StoreOut})
+def follow_store(request, store_id: int):
+    """Ajoute un magasin déjà connu à « mes magasins »."""
+    store = _store(store_id)
+    link = _follow(request.household, store)
+    return Status(201, _out(store, favorite=link.favorite))
 
 
 @router.put("/stores/{store_id}", response=StoreOut)
 def update_store(request, store_id: int, data: StoreIn):
-    s = Store.objects.filter(id=store_id).first()
-    if s is None:
-        raise HttpError(404, "Store not found.")
+    s = _my_store(request, store_id)
     for k, v in _clean(data).items():
         setattr(s, k, v)
     s.save()
-    return _out(s)
+    link = _follow(request.household, s, data.favorite)
+    return _out(s, favorite=link.favorite)
 
 
 @router.delete("/stores/{store_id}", response={204: None})
 def delete_store(request, store_id: int):
-    require_admin(request)  # supprimer un magasin efface son historique de prix
-    deleted, _ = Store.objects.filter(id=store_id).delete()
-    if not deleted:
-        raise HttpError(404, "Store not found.")
+    """Retire le magasin de « mes magasins ». S'il n'est suivi par aucun autre foyer, il disparaît avec ses prix."""
+    require_admin(request)
+    store = _my_store(request, store_id)
+    HouseholdStore.objects.filter(household=request.household, store=store).delete()
+    if not store.household_links.exists():
+        store.delete()
     return Status(204, None)
 
 
@@ -145,7 +193,16 @@ class TrackedProduct(Schema):
 
 
 def _store(store_id: int) -> Store:
+    """Un magasin de la base commune (rayons et prix sont partagés entre foyers)."""
     store = Store.objects.filter(id=store_id).first()
+    if store is None:
+        raise HttpError(404, "Store not found.")
+    return store
+
+
+def _my_store(request, store_id: int) -> Store:
+    """Un magasin suivi par le foyer : seuls ceux-là se modifient ou se retirent."""
+    store = household_stores(request.household).filter(id=store_id).first()
     if store is None:
         raise HttpError(404, "Store not found.")
     return store

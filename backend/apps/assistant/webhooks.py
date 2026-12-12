@@ -26,8 +26,10 @@ def _dispatch(url: str, body: dict) -> None:
     threading.Thread(target=_send, args=(url, body), daemon=True).start()
 
 
-def emit(event: str, data: dict) -> None:
-    settings = Integration.solo()
+def emit(household, event: str, data: dict) -> None:
+    settings = Integration.objects.filter(household=household).first()
+    if settings is None:
+        return
     if settings.n8n_enabled and settings.n8n_url:
         _dispatch(settings.n8n_url, {"event": event, "data": data})
 
@@ -40,4 +42,5 @@ def _low_stock(sender, instance: StockMovement, created: bool, **kwargs) -> None
         return
     before = item.quantity - instance.delta
     if item.quantity <= item.min_quantity < before:
-        emit("low_stock", {"name": item.product.name, "quantity": float(item.quantity), "min_quantity": float(item.min_quantity)})
+        data = {"name": item.product.name, "quantity": float(item.quantity), "min_quantity": float(item.min_quantity)}
+        emit(item.household_id, "low_stock", data)

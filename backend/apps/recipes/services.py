@@ -125,8 +125,8 @@ def availability(ingredient: RecipeIngredient, ratio: Decimal, stock: list[Stock
     return compare(ingredient, needed, stock, ratio)
 
 
-def load_stock() -> list[StockItem]:
-    return list(StockItem.objects.select_related("product", "product__food"))
+def load_stock(household) -> list[StockItem]:
+    return list(StockItem.objects.filter(household=household).select_related("product", "product__food"))
 
 
 def fallback_quantity(ingredient: RecipeIngredient, ratio: Decimal) -> Decimal:
@@ -160,10 +160,12 @@ def _key(ingredient: RecipeIngredient) -> str:
     return f"f{ingredient.food_id}" if ingredient.food_id else ingredient.name.lower()
 
 
-def week_needs(start: date, days: int = 7) -> list[Need]:
+def week_needs(household, start: date, days: int = 7) -> list[Need]:
     """Ce qu'il manque pour la semaine : les besoins s'additionnent d'abord, le stock n'est déduit qu'une fois."""
     needs: dict[str, Need] = {}
-    slots = MealSlot.objects.filter(day__gte=start, day__lt=start + timedelta(days=days), recipe__isnull=False, from_leftovers=False)
+    slots = MealSlot.objects.filter(
+        household=household, day__gte=start, day__lt=start + timedelta(days=days), recipe__isnull=False, from_leftovers=False
+    )
     for slot in slots:
         recipe = Recipe.objects.prefetch_related("ingredients__food").get(id=slot.recipe_id)
         ratio = Decimal(slot.people + slot.leftovers) / Decimal(recipe.servings)
@@ -174,7 +176,7 @@ def week_needs(start: date, days: int = 7) -> list[Need]:
                 need.amount = Amount(amount.kind, (need.amount.value if need.amount else Decimal(0)) + amount.value)
             need.note = need.note or _note(ingredient, ratio)
             need.quantity += fallback_quantity(ingredient, ratio)
-    stock = load_stock()
+    stock = load_stock(household)
     missing = []
     for need in needs.values():
         state = compare(need.ingredient, need.amount, stock)

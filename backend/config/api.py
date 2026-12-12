@@ -1,10 +1,10 @@
 from ninja import NinjaAPI
-from ninja.security import django_auth
 
 from apps.accounts.api import router as accounts_router
 from apps.accounts.services import ServiceError
 from apps.assistant.api import router as assistant_router
 from apps.catalog.api import router as catalog_router
+from apps.core.tenancy import household_auth
 from apps.foods.api import router as foods_router
 from apps.inventory.api import router as inventory_router
 from apps.receipts.api import router as receipts_router
@@ -18,8 +18,8 @@ from apps.stores.api import router as stores_router
 api = NinjaAPI(
     title="CaddieMagic API",
     version="0.1.0",
-    description="API d'un foyer CaddieMagic (une instance = un foyer).",
-    auth=django_auth,
+    description="API CaddieMagic : chaque utilisateur ne voit que les données de son foyer.",
+    auth=household_auth,
     urls_namespace="api",
 )
 

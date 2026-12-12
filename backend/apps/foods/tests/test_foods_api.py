@@ -6,13 +6,14 @@ import pytest
 from django.core.management import call_command
 
 from apps.catalog.models import PriceReading, Product
+from apps.core.testing import home, make_store
 from apps.foods import services
 from apps.foods.models import Food
 from apps.inventory.models import StockItem, StockMovement
 from apps.receipts.models import Receipt, ReceiptAlias, ReceiptLine
 from apps.recipes.models import Recipe, RecipeIngredient
 from apps.shopping.models import ListItem, ShoppingList
-from apps.stores.models import Aisle, ProductAisle, Store
+from apps.stores.models import Aisle, ProductAisle
 
 pytestmark = pytest.mark.django_db
 
@@ -104,7 +105,7 @@ class TestIngredientsAndItems:
 
     def test_a_typed_list_item_gets_its_food_when_sure(self, member):
         f = food("Beurre")
-        lst = ShoppingList.objects.create(name="L")
+        lst = ShoppingList.objects.create(household=home(), name="L")
         member.post_json(f"/lists/{lst.id}/items", {"label": "beurre"})
         member.post_json(f"/lists/{lst.id}/items", {"label": "Éponges"})
         by = {i.label: i.food for i in lst.items.all()}
@@ -193,7 +194,7 @@ class TestMergeFoods:
         p = product(food=drop)
         r = Recipe.objects.create(name="Tarte")
         ing = RecipeIngredient.objects.create(recipe=r, name="Beurre doux", food=drop)
-        item = ListItem.objects.create(list=ShoppingList.objects.create(name="L"), label="Beurre doux", food=drop)
+        item = ListItem.objects.create(list=ShoppingList.objects.create(household=home(), name="L"), label="Beurre doux", food=drop)
         assert member.post_json(f"/foods/{drop.id}/merge", {"into_id": keep.id}).status_code == 200
         for row in (p, ing, item):
             row.refresh_from_db()
@@ -210,20 +211,20 @@ class TestMergeFoods:
 class TestMergeProducts:
     def test_moves_everything(self, member):
         keep, drop = product("Beurre A", barcode="1234"), product("Beurre B")
-        store = Store.objects.create(name="Nord")
-        a = StockItem.objects.create(product=keep, quantity=2, place="Frigo")
-        b = StockItem.objects.create(product=drop, quantity=3, place="Frigo")
-        c = StockItem.objects.create(product=drop, quantity=1, place="Cave")
+        store = make_store(name="Nord")
+        a = StockItem.objects.create(household=home(), product=keep, quantity=2, place="Frigo")
+        b = StockItem.objects.create(household=home(), product=drop, quantity=3, place="Frigo")
+        c = StockItem.objects.create(household=home(), product=drop, quantity=1, place="Cave")
         StockMovement.objects.create(item=b, delta=3, reason="added")
         PriceReading.objects.create(product=drop, store=store, price=Decimal("2.10"))
-        lst = ShoppingList.objects.create(name="L")
+        lst = ShoppingList.objects.create(household=home(), name="L")
         ListItem.objects.create(list=lst, product=keep, label="A", quantity=1)
         ListItem.objects.create(list=lst, product=drop, label="B", quantity=2)
         rec = Recipe.objects.create(name="R")
         RecipeIngredient.objects.create(recipe=rec, name="Beurre", product=drop)
-        receipt = Receipt.objects.create(purchased_on="2026-11-01")
+        receipt = Receipt.objects.create(household=home(), purchased_on="2026-11-01")
         ReceiptLine.objects.create(receipt=receipt, label="B", price=1, product=drop)
-        ReceiptAlias.objects.create(text="b", product=drop)
+        ReceiptAlias.objects.create(household=home(), text="b", product=drop)
         aisle = Aisle.objects.create(store=store, name="Frais")
         ProductAisle.objects.create(store=store, product=drop, aisle=aisle)
         assert member.post_json(f"/products/{drop.id}/merge", {"into_id": keep.id}).status_code == 200
@@ -300,10 +301,10 @@ class TestImport:
         p.refresh_from_db()
         assert p.food == mine
 
-    def test_attaches_recipes_and_lists_already_there(self, file):
+    def test_attaches_recipes_and_lists_already_there(self, file, household):
         rec = Recipe.objects.create(name="R")
         ing = RecipeIngredient.objects.create(recipe=rec, name="Butter")
-        item = ListItem.objects.create(list=ShoppingList.objects.create(name="L"), label="Beurre")
+        item = ListItem.objects.create(list=ShoppingList.objects.create(household=home(), name="L"), label="Beurre")
         self.run(file)
         ing.refresh_from_db()
         item.refresh_from_db()

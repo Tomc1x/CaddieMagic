@@ -32,14 +32,14 @@ class ToolError(Exception):
     pass
 
 
-def _get_list(list_id: int) -> ShoppingList:
-    lst = ShoppingList.objects.filter(id=list_id).first()
+def _get_list(household, list_id: int) -> ShoppingList:
+    lst = ShoppingList.objects.filter(id=list_id, household=household).first()
     if lst is None:
         raise ToolError("List not found.")
     return lst
 
 
-def _call(name: str, args: dict):
+def _call(household, name: str, args: dict):
     if name == "get_stock":
         return [
             {
@@ -48,26 +48,26 @@ def _call(name: str, args: dict):
                 "place": s.place,
                 "expires_on": s.expires_on.isoformat() if s.expires_on else None,
             }
-            for s in StockItem.objects.select_related("product")
+            for s in StockItem.objects.filter(household=household).select_related("product")
         ]
     if name == "get_lists":
-        return [{"id": x.id, "name": x.name} for x in ShoppingList.objects.filter(archived=False)]
+        return [{"id": x.id, "name": x.name} for x in ShoppingList.objects.filter(household=household, archived=False)]
     if name == "get_list":
-        items = _get_list(args["list_id"]).items.select_related("product")
+        items = _get_list(household, args["list_id"]).items.select_related("product")
         return [{"name": i.name, "quantity": float(i.quantity), "checked": i.checked} for i in items]
     if name == "add_to_list":
         label = str(args["label"]).strip()
         if not label:
             raise ToolError("A label is required.")
-        lst = _get_list(args["list_id"])
+        lst = _get_list(household, args["list_id"])
         ListItem.objects.create(list=lst, label=label[:200])
         lst.save(update_fields=["updated_at"])
         return {"added": label, "list": lst.name}
     if name == "get_meal_plan":
         today = date.today()
-        slots = MealSlot.objects.select_related("recipe").filter(day__gte=today, day__lt=today + timedelta(days=7))
+        slots = MealSlot.objects.select_related("recipe").filter(household=household, day__gte=today, day__lt=today + timedelta(days=7))
         return [{"day": s.day.isoformat(), "meal": s.meal, "name": s.name, "people": s.people} for s in slots]
-    s = services.suggest()
+    s = services.suggest(household)
     return {
         "date": s.day.isoformat() if s.day else None,
         "store": s.store.name if s.store else None,
@@ -76,7 +76,7 @@ def _call(name: str, args: dict):
     }
 
 
-def handle(message: dict) -> dict | None:
+def handle(household, message: dict) -> dict | None:
     """Réponse JSON-RPC à un message ; `None` pour une notification, qui n'attend pas de réponse."""
     method, params, rid = message.get("method"), message.get("params") or {}, message.get("id")
     if rid is None:
@@ -105,7 +105,7 @@ def handle(message: dict) -> dict | None:
         if name not in TOOLS:
             return err(-32602, f"Unknown tool: {name}")
         try:
-            text = json.dumps(_call(name, params.get("arguments") or {}), ensure_ascii=False)
+            text = json.dumps(_call(household, name, params.get("arguments") or {}), ensure_ascii=False)
         except (ToolError, KeyError, TypeError, ValueError) as e:
             return ok({"content": [{"type": "text", "text": str(e)}], "isError": True})
         return ok({"content": [{"type": "text", "text": text}], "isError": False})

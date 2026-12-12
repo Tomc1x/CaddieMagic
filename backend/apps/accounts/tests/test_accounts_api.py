@@ -36,7 +36,7 @@ def admin(client):
 
 
 def make_member(email="sam@example.com", role=Role.MEMBER):
-    return User.objects.create_user(email, PWD, name=email.split("@")[0], household=Household.get_solo(), role=role)
+    return User.objects.create_user(email, PWD, name=email.split("@")[0], household=Household.objects.order_by("id").first(), role=role)
 
 
 def login_as(email: str) -> Client:
@@ -49,7 +49,9 @@ def login_as(email: str) -> Client:
 # ───────── Amorçage et inscription ─────────
 @pytest.mark.django_db
 def test_status_before_and_after_bootstrap(client):
-    assert api(client, "get", "/auth/status").json() == {"initialized": False, "open_signup": False, "password_reset_email": False}
+    assert api(client, "get", "/auth/status").json() == {
+        "initialized": False, "open_signup": False, "multi_household": False, "can_create_household": True, "password_reset_email": False,
+    }  # fmt: skip
     api(client, "post", "/auth/signup", {"name": "Alex", "email": "alex@example.com", "password": PWD})
     assert api(client, "get", "/auth/status").json()["initialized"] is True
 
@@ -236,11 +238,15 @@ def test_remove_member_rules(client, admin):
 
 
 @pytest.mark.django_db
-def test_only_one_household_per_instance(admin):
-    from django.core.exceptions import ValidationError
-
-    with pytest.raises(ValidationError):
-        Household.objects.create(name="Second")
+def test_only_one_household_per_instance(admin, settings):
+    """Sans MULTI_HOUSEHOLD, un compte sans foyer ne peut pas en créer un second."""
+    settings.MULTI_HOUSEHOLD = False
+    loner = User.objects.create_user("loner@example.com", PWD, name="Loner")
+    c = Client()
+    c.force_login(loner)
+    r = api(c, "post", "/households", {"name": "Second"})
+    assert r.status_code == 403
+    assert Household.objects.count() == 1
 
 
 @pytest.mark.django_db
@@ -278,7 +284,7 @@ def test_member_cannot_complete_onboarding(admin):
     make_member()
     sam = login_as("sam@example.com")
     assert api(sam, "post", "/household/onboarded").status_code == 403
-    assert Household.get_solo().onboarded is False
+    assert Household.objects.order_by("id").first().onboarded is False
 
 
 # ───────── Lecture publique d'une invitation ─────────
@@ -400,4 +406,4 @@ def test_default_household_name_follows_signup_language(lang, expected):
     c = Client()
     c.cookies["csrftoken"] = "test"
     assert api(c, "post", "/auth/signup", {"name": "A", "email": "a@example.com", "password": PWD, "language": lang}).status_code == 201
-    assert Household.get_solo().name == expected
+    assert Household.objects.order_by("id").first().name == expected

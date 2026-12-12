@@ -4,6 +4,7 @@ from decimal import Decimal
 import pytest
 
 from apps.catalog.models import Product
+from apps.core.testing import home
 from apps.inventory.models import StockItem, StockMovement
 from apps.shopping.models import ListItem, ShoppingList
 
@@ -18,7 +19,7 @@ def product(name="Semi-skimmed milk", **over):
 
 
 def item(p=None, qty=1, place="Fridge", expires=None, minimum=0):
-    return StockItem.objects.create(
+    return StockItem.objects.create(household=home(), 
         product=p or product(), quantity=Decimal(str(qty)), place=place, expires_on=expires, min_quantity=Decimal(str(minimum))
     )
 
@@ -178,7 +179,7 @@ class TestDeleteAndHistory:
 
 class TestFromShoppingList:
     def setup_list(self):
-        lst = ShoppingList.objects.create(name="Saturday shop")
+        lst = ShoppingList.objects.create(household=home(), name="Saturday shop")
         milk, pasta = product(), product("Pasta", quantity=Decimal("500"), unit="g")
         ListItem.objects.create(list=lst, product=milk, label=milk.name, quantity=Decimal("2"), checked=True)
         ListItem.objects.create(list=lst, product=pasta, label=pasta.name, quantity=Decimal("1"), checked=False)
@@ -201,7 +202,7 @@ class TestFromShoppingList:
         assert StockItem.objects.count() == 1 and StockItem.objects.get().quantity == Decimal("3")
 
     def test_nothing_checked_is_a_noop(self, member):
-        lst = ShoppingList.objects.create(name="Empty")
+        lst = ShoppingList.objects.create(household=home(), name="Empty")
         assert member.post_json(f"/lists/{lst.id}/checked-to-stock").json() == {"moved": 0, "kept_free_items": 0}
 
     def test_unknown_list(self, member):

@@ -11,7 +11,6 @@ from ninja import Field, File, Query, Router, Schema, Status
 from ninja.errors import HttpError
 from ninja.files import UploadedFile
 
-from apps.accounts.models import Household
 from apps.catalog.models import PriceReading, PriceSource, Product
 from apps.inventory.api import add_to_stock, move_checked_to_stock
 from apps.inventory.models import Reason
@@ -179,30 +178,30 @@ def _out(r: m.Receipt) -> ReceiptOut:
     )  # fmt: skip
 
 
-def _get(receipt_id: int) -> m.Receipt:
-    r = m.Receipt.objects.select_related("list", "store").filter(id=receipt_id).first()
+def _get(request, receipt_id: int) -> m.Receipt:
+    r = m.Receipt.objects.select_related("list", "store").filter(id=receipt_id, household=request.household).first()
     if r is None:
         raise HttpError(404, "Receipt not found.")
     return r
 
 
-def _draft(receipt_id: int) -> m.Receipt:
-    r = _get(receipt_id)
+def _draft(request, receipt_id: int) -> m.Receipt:
+    r = _get(request, receipt_id)
     if r.status != m.Status.DRAFT:
         raise HttpError(409, "This receipt is already confirmed.")
     return r
 
 
-def _list(list_id: int) -> ShoppingList:
-    lst = ShoppingList.objects.select_related("store").filter(id=list_id).first()
+def _list(request, list_id: int) -> ShoppingList:
+    lst = ShoppingList.objects.select_related("store").filter(id=list_id, household=request.household).first()
     if lst is None:
         raise HttpError(404, "List not found.")
     return lst
 
 
-def _known_product(label: str) -> Product | None:
-    """Un libellé déjà appris, sinon un produit du catalogue au nom très proche."""
-    alias = m.ReceiptAlias.objects.select_related("product").filter(text=normalize(label)).first()
+def _known_product(household, label: str) -> Product | None:
+    """Un libellé déjà appris par ce foyer, sinon un produit du catalogue au nom très proche."""
+    alias = m.ReceiptAlias.objects.select_related("product").filter(household=household, text=normalize(label)).first()
     if alias:
         return alias.product
     same_size = [p for p in Product.objects.all() if size_fits(label, p)]
@@ -210,11 +209,13 @@ def _known_product(label: str) -> Product | None:
     return best if best and similarity(label, best.name, best.brand) >= CATALOG_THRESHOLD else None
 
 
-def _product_of_food(food, label: str) -> Product | None:
+def _product_of_food(household, food, label: str) -> Product | None:
     """Sur une ligne sans marque, le ticket dit quel produit a été pris : libellé appris, sinon le plus proche de la bonne taille."""
     if food is None:
         return None
-    alias = m.ReceiptAlias.objects.select_related("product").filter(text=normalize(label), product__food=food).first()
+    alias = (
+        m.ReceiptAlias.objects.select_related("product").filter(household=household, text=normalize(label), product__food=food).first()
+    )
     if alias:
         return alias.product
     same_size = [p for p in food.products.all() if size_fits(label, p)]
@@ -223,27 +224,27 @@ def _product_of_food(food, label: str) -> Product | None:
     return max(same_size, key=lambda p: similarity(label, p.name, p.brand), default=None)
 
 
-def _pair_by_food(lines: list[m.ReceiptLine], items: dict[int, ListItem], pairs: dict[int, int]) -> None:
+def _pair_by_food(household, lines: list[m.ReceiptLine], items: dict[int, ListItem], pairs: dict[int, int]) -> None:
     """Une ligne dont le libellé désigne un aliment de la liste rejoint cette ligne, même si les mots diffèrent."""
     used = set(pairs.values())
     open_foods = {i.food_id: i.id for i in items.values() if i.food_id and i.id not in used}
     for index, line in enumerate(lines):
         if index in pairs:
             continue
-        known = _known_product(line.label)
+        known = _known_product(household, line.label)
         food_id = known.food_id if known else None
         if food_id in open_foods:
             pairs[index] = open_foods.pop(food_id)
 
 
-def _attach(line: m.ReceiptLine, item: ListItem | None) -> None:
+def _attach(household, line: m.ReceiptLine, item: ListItem | None) -> None:
     """Relie une ligne à un article de la liste, ou à défaut à un produit connu. Un article coché est acquis d'office."""
     line.list_item = item
     if item is not None:
-        line.product = item.product or _product_of_food(item.food, line.label)
+        line.product = item.product or _product_of_food(household, item.food, line.label)
         line.decision = m.Decision.ACCEPTED if item.checked else m.Decision.PENDING
     else:
-        line.product = _known_product(line.label)
+        line.product = _known_product(household, line.label)
 
 
 def _unused_items(r: m.Receipt, label_used: set[int]) -> list[tuple[int, str, str]]:
@@ -257,16 +258,17 @@ def _new_receipt(lst: ShoppingList, text: str, user) -> m.Receipt:
     parsed = parse(text)
     with transaction.atomic():
         r = m.Receipt.objects.create(
-            list=lst, store=lst.store, purchased_on=parsed.purchased_on or date.today(), total=parsed.total, raw_text=text, created_by=user
-        )
+            household=lst.household, list=lst, store=lst.store, purchased_on=parsed.purchased_on or date.today(), total=parsed.total,
+            raw_text=text, created_by=user,
+        )  # fmt: skip
         lines = [
             m.ReceiptLine(receipt=r, raw=x.raw[:300], label=x.label[:200], quantity=x.quantity, price=x.price) for x in parsed.lines
         ]
         items = {i.id: i for i in lst.items.select_related("product")}
         pairs = pair_lines([x.label for x in lines], _unused_items(r, set()), fits=lambda label, cid: size_fits(label, items[cid].product))
-        _pair_by_food(lines, items, pairs)
+        _pair_by_food(lst.household, lines, items, pairs)
         for index, line in enumerate(lines):
-            _attach(line, items.get(pairs.get(index)))
+            _attach(lst.household, line, items.get(pairs.get(index)))
             line.save()
     return r
 
@@ -274,7 +276,7 @@ def _new_receipt(lst: ShoppingList, text: str, user) -> m.Receipt:
 # ───────── Lecture du ticket ─────────
 @router.post("/lists/{list_id}/receipts", response={201: ReceiptOut})
 def scan_receipt(request, list_id: int, image: File[UploadedFile]):
-    lst = _list(list_id)
+    lst = _list(request, list_id)
     data = image.read()
     if len(data) > settings.RECEIPT_MAX_BYTES:
         raise HttpError(422, "This photo is too large.")
@@ -289,12 +291,12 @@ def scan_receipt(request, list_id: int, image: File[UploadedFile]):
 
 @router.post("/lists/{list_id}/receipts/manual", response={201: ReceiptOut})
 def manual_receipt(request, list_id: int):
-    return Status(201, _out(_new_receipt(_list(list_id), "", request.user)))
+    return Status(201, _out(_new_receipt(_list(request, list_id), "", request.user)))
 
 
 @router.get("/receipts", response=list[ReceiptSummary])
 def receipts(request):
-    rows = m.Receipt.objects.select_related("store")[:30]
+    rows = m.Receipt.objects.filter(household=request.household).select_related("store")[:30]
     return [
         ReceiptSummary(
             id=r.id, store_name=r.store.name if r.store_id else None, purchased_on=r.purchased_on.isoformat(), status=r.status,
@@ -306,12 +308,12 @@ def receipts(request):
 
 @router.get("/receipts/{receipt_id}", response=ReceiptOut)
 def receipt_detail(request, receipt_id: int):
-    return _out(_get(receipt_id))
+    return _out(_get(request, receipt_id))
 
 
 @router.put("/receipts/{receipt_id}", response=ReceiptOut)
 def update_receipt(request, receipt_id: int, data: ReceiptPatch):
-    r = _draft(receipt_id)
+    r = _draft(request, receipt_id)
     sent = data.model_fields_set
     if "store_id" in sent:
         store = Store.objects.filter(id=data.store_id).first() if data.store_id else None
@@ -326,7 +328,7 @@ def update_receipt(request, receipt_id: int, data: ReceiptPatch):
 
 @router.delete("/receipts/{receipt_id}", response={204: None})
 def discard_receipt(request, receipt_id: int):
-    _draft(receipt_id).delete()
+    _draft(request, receipt_id).delete()
     return Status(204, None)
 
 
@@ -340,7 +342,7 @@ def _get_line(r: m.Receipt, line_id: int) -> m.ReceiptLine:
 
 @router.post("/receipts/{receipt_id}/lines", response={201: LineOut})
 def add_line(request, receipt_id: int, data: LineIn):
-    r = _draft(receipt_id)
+    r = _draft(request, receipt_id)
     line = m.ReceiptLine(
         receipt=r, label=data.label.strip(), quantity=Decimal(str(data.quantity)), price=Decimal(str(round(data.price, 2)))
     )
@@ -349,14 +351,14 @@ def add_line(request, receipt_id: int, data: LineIn):
     items = {i.id: i for i in r.list.items.select_related("product")} if r.list_id else {}
     pairs = pair_lines([line.label], candidates, LIST_THRESHOLD, fits=lambda label, cid: size_fits(label, items[cid].product))
     item = items[pairs[0]] if pairs else None
-    _attach(line, item)
+    _attach(r.household, line, item)
     line.save()
     return Status(201, _line_out(line))
 
 
 @router.put("/receipts/{receipt_id}/lines/{line_id}", response=LineOut)
 def update_line(request, receipt_id: int, line_id: int, data: LinePatch):
-    r = _draft(receipt_id)
+    r = _draft(request, receipt_id)
     line = _get_line(r, line_id)
     sent = data.model_fields_set
     if data.label is not None:
@@ -373,7 +375,7 @@ def update_line(request, receipt_id: int, line_id: int, data: LinePatch):
                 raise HttpError(422, "This item isn't on the list of this receipt.")
             r.lines.filter(list_item=item).exclude(id=line.id).update(list_item=None)
         line.decision = m.Decision.PENDING
-        _attach(line, item)
+        _attach(r.household, line, item)
     if "product_id" in sent:
         product = Product.objects.filter(id=data.product_id).first() if data.product_id else None
         if data.product_id and product is None:
@@ -388,7 +390,7 @@ def update_line(request, receipt_id: int, line_id: int, data: LinePatch):
 
 @router.delete("/receipts/{receipt_id}/lines/{line_id}", response={204: None})
 def delete_line(request, receipt_id: int, line_id: int):
-    r = _draft(receipt_id)
+    r = _draft(request, receipt_id)
     _get_line(r, line_id).delete()
     return Status(204, None)
 
@@ -411,7 +413,7 @@ def _record_price(line: m.ReceiptLine, r: m.Receipt, user) -> None:
 @transaction.atomic
 def confirm_receipt(request, receipt_id: int):
     """Valide le ticket : ce qui est accepté rejoint la liste cochée ou le stock ; une ligne sans réponse devient secondaire."""
-    r = _draft(receipt_id)
+    r = _draft(request, receipt_id)
     added = prices = secondary = 0
     lines = _lines(r)
     for line in lines:
@@ -429,10 +431,12 @@ def confirm_receipt(request, receipt_id: int):
                 item.quantity = line.quantity  # le ticket fait foi sur ce qui a été acheté
             item.save()
         elif line.product_id:
-            add_to_stock(product=line.product, quantity=line.quantity, user=request.user, reason=Reason.RECEIPT)
+            add_to_stock(household=r.household, product=line.product, quantity=line.quantity, user=request.user, reason=Reason.RECEIPT)
             added += 1
         if line.product_id:
-            m.ReceiptAlias.objects.update_or_create(text=normalize(line.label)[:200], defaults={"product": line.product})
+            m.ReceiptAlias.objects.update_or_create(
+                household=r.household, text=normalize(line.label)[:200], defaults={"product": line.product}
+            )
             if r.store_id and line.price > 0:
                 _record_price(line, r, request.user)
                 prices += 1
@@ -454,7 +458,7 @@ def _shift(month: date, delta: int) -> date:
 def spending(request, params: Query[SpendingQuery]):
     today = date.today()
     month = date(int(params.month[:4]), int(params.month[5:]), 1) if params.month else today.replace(day=1)
-    confirmed = m.Receipt.objects.filter(status=m.Status.CONFIRMED)
+    confirmed = m.Receipt.objects.filter(household=request.household, status=m.Status.CONFIRMED)
     first = _shift(month, -5)
     rows = confirmed.filter(purchased_on__gte=first, purchased_on__lt=_shift(month, 1))
     by_month = {x["m"].strftime("%Y-%m"): x["t"] for x in rows.annotate(m=TruncMonth("purchased_on")).values("m").annotate(t=Sum("amount"))}
@@ -462,7 +466,7 @@ def spending(request, params: Query[SpendingQuery]):
     current = confirmed.filter(purchased_on__gte=month, purchased_on__lt=_shift(month, 1))
     stores = current.values("store_id", "store__name").annotate(t=Sum("amount")).order_by("-t")
     secondary = m.ReceiptLine.objects.filter(receipt__in=current, decision=m.Decision.SECONDARY).aggregate(t=Sum("price"))["t"]
-    household = Household.get_solo()
+    household = request.household
     previous = _shift(month, -1)
     return SpendingOut(
         month=key, total=float(by_month.get(key, 0)), previous_total=float(by_month.get(previous.strftime("%Y-%m"), 0)),
@@ -475,7 +479,7 @@ def spending(request, params: Query[SpendingQuery]):
 
 @router.put("/spending/budget", response=BudgetOut)
 def set_budget(request, data: BudgetIn):
-    household = Household.get_solo()
+    household = request.household
     household.monthly_budget = Decimal(str(round(data.amount, 2))) if data.amount is not None else None
     household.save()
     return BudgetOut(amount=float(household.monthly_budget) if household.monthly_budget is not None else None)

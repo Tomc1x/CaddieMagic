@@ -5,10 +5,10 @@ from django.utils import translation
 
 
 class Utensil(models.Model):
-    """Ustensile ou appareil. `owned` : le foyer le possède, et les recettes qui l'exigent restent réalisables."""
+    """Ustensile ou appareil (liste commune). `owners` : les foyers qui le possèdent ; leurs recettes qui l'exigent restent réalisables."""
 
     name = models.CharField(max_length=80, unique=True)
-    owned = models.BooleanField(default=False)
+    owners = models.ManyToManyField("accounts.Household", blank=True, related_name="utensils")
 
     class Meta:
         ordering = ["name"]
@@ -18,8 +18,9 @@ class Utensil(models.Model):
 
 
 class Recipe(models.Model):
-    """Recette du foyer, personnelle ou copiée depuis une source externe (`source`, `external_id`)."""
+    """Recette personnelle d'un foyer (`household`), ou copiée d'une source externe et commune à tous (`household` vide)."""
 
+    household = models.ForeignKey("accounts.Household", null=True, blank=True, on_delete=models.CASCADE, related_name="recipes")
     name = models.CharField(max_length=200)
     servings = models.PositiveSmallIntegerField(default=4)
     minutes = models.PositiveSmallIntegerField(null=True, blank=True)
@@ -64,6 +65,15 @@ class Recipe(models.Model):
         return self.steps_fr if self.french else self.steps
 
 
+def visible_recipes(household):
+    """Les recettes que voit un foyer : les siennes et celles importées en ligne (communes à tous)."""
+    return Recipe.objects.filter(Q(household__isnull=True) | Q(household=household))
+
+
+def owned_utensil_ids(household) -> set[int]:
+    return set(Utensil.objects.filter(owners=household).values_list("id", flat=True))
+
+
 class RecipeIngredient(models.Model):
     recipe = models.ForeignKey(Recipe, on_delete=models.CASCADE, related_name="ingredients")
     name = models.CharField(max_length=120)
@@ -104,6 +114,7 @@ class Meal(models.TextChoices):
 class MealSlot(models.Model):
     """Un repas du planning : une recette ou un texte libre, pour un nombre de personnes."""
 
+    household = models.ForeignKey("accounts.Household", on_delete=models.CASCADE, related_name="meal_slots")
     day = models.DateField()
     meal = models.CharField(max_length=10, choices=Meal.choices)
     recipe = models.ForeignKey(Recipe, null=True, blank=True, on_delete=models.SET_NULL, related_name="slots")
@@ -115,7 +126,7 @@ class MealSlot(models.Model):
     class Meta:
         ordering = ["day", "meal"]
         constraints = [
-            models.UniqueConstraint(fields=["day", "meal"], name="one_meal_per_slot"),
+            models.UniqueConstraint(fields=["household", "day", "meal"], name="one_meal_per_household_slot"),
             models.CheckConstraint(condition=Q(people__gt=0), name="meal_people_positive"),
         ]
 
