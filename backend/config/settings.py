@@ -37,8 +37,6 @@ if not SECRET_KEY:
 # Développement : tout hôte accepté (le téléphone ouvre l'app par l'IP du PC sur le réseau local).
 # Production : liste explicite obligatoire (DJANGO_ALLOWED_HOSTS).
 ALLOWED_HOSTS = env_list("DJANGO_ALLOWED_HOSTS", "*" if DEBUG else "")
-# Le contrôle de santé du conteneur interroge l'application de l'intérieur (127.0.0.1).
-ALLOWED_HOSTS += [h for h in ("localhost", "127.0.0.1") if "*" not in ALLOWED_HOSTS and h not in ALLOWED_HOSTS]
 # Derrière un proxy de confiance (Vite en dev, Traefik/Dokploy en prod), l'hôte réel est dans X-Forwarded-Host :
 # sans cela, la vérification d'origine CSRF compare l'Origin du navigateur à l'hôte interne et refuse tout.
 USE_X_FORWARDED_HOST = env_bool("DJANGO_USE_X_FORWARDED_HOST", DEBUG)

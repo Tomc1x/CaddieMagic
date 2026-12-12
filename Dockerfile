@@ -34,6 +34,8 @@ RUN chmod +x /entrypoint.sh \
     && useradd --create-home --uid 1000 caddie && chown -R caddie /app
 USER caddie
 EXPOSE 8000
-HEALTHCHECK --interval=30s --timeout=5s --start-period=60s --retries=3 CMD curl -fsS http://127.0.0.1:8000/api/health || exit 1
+# Le contrôle interroge l'application de l'intérieur, avec le premier hôte autorisé (127.0.0.1 ne l'est pas en production).
+HEALTHCHECK --interval=30s --timeout=5s --start-period=60s --retries=3 \
+    CMD curl -fsS -H "Host: $(echo "${DJANGO_ALLOWED_HOSTS:-localhost}" | cut -d, -f1)" http://127.0.0.1:8000/api/health || exit 1
 ENTRYPOINT ["/entrypoint.sh"]
 CMD ["gunicorn", "config.wsgi:application", "--bind", "0.0.0.0:8000", "--workers", "3", "--timeout", "120", "--access-logfile", "-"]
